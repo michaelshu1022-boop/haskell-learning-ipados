@@ -34,6 +34,8 @@ private enum ScratchpadPaperStyle: String, CaseIterable, Identifiable {
 // MARK: - Pencil Scratchpad Persistence
 
 public enum ScratchpadStorage {
+    private static let ioQueue = DispatchQueue(label: "com.haskelllearning.scratchpad.io", qos: .utility)
+
     public static func fileURL(for chapterId: Int) -> URL? {
         FileManager.default
             .urls(for: .documentDirectory, in: .userDomainMask)
@@ -69,9 +71,24 @@ public enum ScratchpadStorage {
         try? data.write(to: url, options: .atomic)
     }
 
+    public static func saveDrawingAsync(_ drawing: PKDrawing, for chapterId: Int) {
+        guard let url = fileURL(for: chapterId) else { return }
+        let isEmpty = drawing.strokes.isEmpty
+        let data = isEmpty ? nil : drawing.dataRepresentation()
+        ioQueue.async {
+            if isEmpty {
+                try? FileManager.default.removeItem(at: url)
+            } else if let data {
+                try? data.write(to: url, options: .atomic)
+            }
+        }
+    }
+
     public static func clearDrawing(for chapterId: Int) {
         guard let url = fileURL(for: chapterId) else { return }
-        try? FileManager.default.removeItem(at: url)
+        ioQueue.async {
+            try? FileManager.default.removeItem(at: url)
+        }
     }
 }
 
@@ -94,6 +111,7 @@ public struct PencilScratchpadView: View {
     @State private var strokeCount: Int = 0
     @State private var showClearConfirmation: Bool = false
     @State private var toastMessage: String? = nil
+    @State private var toastDismissTask: Task<Void, Never>? = nil
     @State private var shareImageItem: ShareImagePayload? = nil
 
     public init(chapterId: Int) {
@@ -285,6 +303,8 @@ public struct PencilScratchpadView: View {
                     .presentationDetents([.medium, .large])
             }
             .onDisappear {
+                toastDismissTask?.cancel()
+                toastDismissTask = nil
                 canvasController.saveNow(for: chapterId)
             }
         }
@@ -318,6 +338,7 @@ public struct PencilScratchpadView: View {
     }
 
     private func showToast(_ message: String) {
+        toastDismissTask?.cancel()
         if reduceMotion {
             toastMessage = message
         } else {
@@ -325,8 +346,9 @@ public struct PencilScratchpadView: View {
                 toastMessage = message
             }
         }
-        Task {
+        toastDismissTask = Task {
             try? await Task.sleep(nanoseconds: 2_000_000_000)
+            guard !Task.isCancelled else { return }
             await MainActor.run {
                 if reduceMotion {
                     toastMessage = nil
@@ -552,6 +574,13 @@ private final class PencilCanvasController {
                     y += step
                 }
                 cg.strokePath()
+
+                let marginColor = UIColor(palette.accent.opacity(palette.isDark ? 0.20 : 0.16))
+                cg.setStrokeColor(marginColor.cgColor)
+                cg.setLineWidth(1.0)
+                cg.move(to: CGPoint(x: 56, y: 0))
+                cg.addLine(to: CGPoint(x: 56, y: exportRect.height))
+                cg.strokePath()
             case .blank:
                 break
             }
@@ -594,12 +623,14 @@ private struct PencilKitCanvasRepresentable: UIViewRepresentable {
         controller.lastInkingTool = defaultTool
 
         // Load persisted chapter drawing
+        context.coordinator.loadedChapterId = chapterId
         canvas.drawing = ScratchpadStorage.loadDrawing(for: chapterId)
         canvas.delegate = context.coordinator
 
         // Attach Apple Pencil double-tap interaction
         let pencilInteraction = UIPencilInteraction()
         pencilInteraction.delegate = context.coordinator
+        context.coordinator.pencilInteraction = pencilInteraction
         canvas.addInteraction(pencilInteraction)
 
         // Attach PKToolPicker (iPadOS 17+ retained instance)
@@ -615,8 +646,8 @@ private struct PencilKitCanvasRepresentable: UIViewRepresentable {
         }
 
         // Become first responder once attached to window so PKToolPicker appears cleanly
-        let coordinator = context.coordinator
-        Task { @MainActor in
+        Task { @MainActor [weak canvas, weak coordinator = context.coordinator] in
+            guard let canvas, let coordinator else { return }
             canvas.becomeFirstResponder()
             coordinator.syncState(from: canvas)
         }
@@ -626,25 +657,56 @@ private struct PencilKitCanvasRepresentable: UIViewRepresentable {
 
     func updateUIView(_ uiView: PKCanvasView, context: Context) {
         context.coordinator.parent = self
+
         let desiredStyle: UIUserInterfaceStyle = isDarkTheme ? .dark : .light
         if uiView.overrideUserInterfaceStyle != desiredStyle {
             uiView.overrideUserInterfaceStyle = desiredStyle
         }
+
+        if context.coordinator.loadedChapterId != chapterId {
+            let previousChapter = context.coordinator.loadedChapterId
+            ScratchpadStorage.saveDrawing(uiView.drawing, for: previousChapter)
+            context.coordinator.loadedChapterId = chapterId
+            context.coordinator.isReloadingChapter = true
+            uiView.drawing = ScratchpadStorage.loadDrawing(for: chapterId)
+            context.coordinator.isReloadingChapter = false
+            Task { @MainActor [weak uiView, weak coordinator = context.coordinator] in
+                guard let uiView, let coordinator else { return }
+                coordinator.syncState(from: uiView)
+            }
+        }
     }
 
     static func dismantleUIView(_ uiView: PKCanvasView, coordinator: Coordinator) {
-        ScratchpadStorage.saveDrawing(uiView.drawing, for: coordinator.parent.chapterId)
+        ScratchpadStorage.saveDrawing(uiView.drawing, for: coordinator.loadedChapterId)
+        uiView.delegate = nil
+        if let interaction = coordinator.pencilInteraction {
+            interaction.delegate = nil
+            uiView.removeInteraction(interaction)
+            coordinator.pencilInteraction = nil
+        }
         coordinator.toolPicker.setVisible(false, forFirstResponder: uiView)
         coordinator.toolPicker.removeObserver(uiView)
         coordinator.toolPicker.removeObserver(coordinator)
+        if uiView.isFirstResponder {
+            uiView.resignFirstResponder()
+        }
+        coordinator.parent.controller.onStateSync = nil
+        if coordinator.parent.controller.canvasView === uiView {
+            coordinator.parent.controller.canvasView = nil
+        }
     }
 
     final class Coordinator: NSObject, PKCanvasViewDelegate, PKToolPickerObserver, UIPencilInteractionDelegate {
         var parent: PencilKitCanvasRepresentable
+        var loadedChapterId: Int
+        var isReloadingChapter: Bool = false
+        weak var pencilInteraction: UIPencilInteraction?
         let toolPicker = PKToolPicker()
 
         init(parent: PencilKitCanvasRepresentable) {
             self.parent = parent
+            self.loadedChapterId = parent.chapterId
         }
 
         @MainActor
@@ -669,18 +731,20 @@ private struct PencilKitCanvasRepresentable: UIViewRepresentable {
         }
 
         func canvasViewDrawingDidChange(_ canvasView: PKCanvasView) {
-            let chapterId = parent.chapterId
+            guard !isReloadingChapter else { return }
+            let chapterId = loadedChapterId
             let drawing = canvasView.drawing
-            ScratchpadStorage.saveDrawing(drawing, for: chapterId)
-            Task { @MainActor in
+            ScratchpadStorage.saveDrawingAsync(drawing, for: chapterId)
+            Task { @MainActor [weak self, weak canvasView] in
+                guard let self, let canvasView else { return }
                 self.syncState(from: canvasView)
             }
         }
 
         func toolPickerSelectedToolDidChange(_ toolPicker: PKToolPicker) {
             let selected = toolPicker.selectedTool
-            Task { @MainActor in
-                guard let canvasView = self.parent.controller.canvasView else { return }
+            Task { @MainActor [weak self] in
+                guard let self, let canvasView = self.parent.controller.canvasView else { return }
                 if selected is PKInkingTool {
                     self.parent.controller.lastInkingTool = selected
                 }
@@ -689,7 +753,8 @@ private struct PencilKitCanvasRepresentable: UIViewRepresentable {
         }
 
         func pencilInteractionDidTap(_ interaction: UIPencilInteraction) {
-            Task { @MainActor in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
                 self.parent.controller.togglePenEraser(isDarkTheme: self.parent.isDarkTheme)
             }
         }

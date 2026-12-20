@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 // MARK: - Chapter Reader View
 
@@ -14,12 +15,14 @@ public struct ChapterReaderView: View {
     @Environment(\.legibilityWeight) private var legibilityWeight
 
     @State private var standaloneChapterId: Int?
+    @State private var internalSectionTarget: String? = nil
     @State private var isLearningGoalsExpanded: Bool = true
     @State private var revealedQuizHints: Set<String> = []
     @State private var revealedExerciseHints: Set<String> = []
     @State private var revealedExerciseSolutions: Set<String> = []
     @State private var checkedTakeaways: Set<String> = []
     @State private var hasSavedScratchpad: Bool = false
+    @State private var showStandaloneScratchpad: Bool = false
 
     public init(
         chapterIdOverride: Int? = nil,
@@ -39,7 +42,7 @@ public struct ChapterReaderView: View {
     }
 
     private var activeKnowledge: ChapterKnowledge? {
-        repository.knowledge(forChapter: effectiveChapterId)
+        repository.knowledge(forChapterId: effectiveChapterId)
     }
 
     private var isRegularWidth: Bool {
@@ -55,6 +58,51 @@ public struct ChapterReaderView: View {
     }
 
     public var body: some View {
+        Group {
+            if chapterIdOverride == nil {
+                EditorialDirectoryLayout(directoryTitle: "精读目录") {
+                    ChapterSidebarView(selectedSectionId: $internalSectionTarget)
+                } detail: {
+                    readerCanvas
+                }
+            } else {
+                readerCanvas
+            }
+        }
+        .sheet(isPresented: $showStandaloneScratchpad) {
+            PencilScratchpadView(chapterId: effectiveChapterId)
+                .presentationDetents([.large])
+        }
+        .onAppear {
+            if let initialTarget = scrollTargetSectionId, !initialTarget.isEmpty {
+                internalSectionTarget = initialTarget
+            }
+            refreshScratchpadStatus()
+        }
+        .onChange(of: scrollTargetSectionId) { _, externalTarget in
+            if let externalTarget, !externalTarget.isEmpty, internalSectionTarget != externalTarget {
+                internalSectionTarget = externalTarget
+            }
+        }
+        .onChange(of: effectiveChapterId) { _, _ in
+            refreshScratchpadStatus()
+        }
+        .onChange(of: store.showScratchpad) { _, isPresented in
+            if !isPresented {
+                refreshScratchpadStatus()
+            }
+        }
+        .onChange(of: showStandaloneScratchpad) { _, isPresented in
+            if !isPresented {
+                refreshScratchpadStatus()
+            }
+        }
+    }
+
+    // MARK: - Reader Canvas
+
+    @ViewBuilder
+    private var readerCanvas: some View {
         Group {
             if let chapter = activeChapter {
                 chapterScrollCanvas(chapter)
@@ -86,17 +134,6 @@ public struct ChapterReaderView: View {
             }
         }
         .background(palette.canvas)
-        .onAppear {
-            refreshScratchpadStatus()
-        }
-        .onChange(of: effectiveChapterId) { _, _ in
-            refreshScratchpadStatus()
-        }
-        .onChange(of: store.showScratchpad) { _, isPresented in
-            if !isPresented {
-                refreshScratchpadStatus()
-            }
-        }
     }
 
     // MARK: - Main ScrollViewReader Canvas
@@ -115,6 +152,13 @@ public struct ChapterReaderView: View {
                         chapterOpener(chapter)
                     }
 
+                    // 1.5 Core Mental Model Card (Monograph Conceptual Lens)
+                    if let mentalModel = activeKnowledge?.mentalModel {
+                        proseContainer {
+                            mentalModelCard(mentalModel)
+                        }
+                    }
+
                     // Compact quick section index strip
                     if !isRegularWidth && !chapter.sections.isEmpty {
                         proseContainer {
@@ -128,7 +172,7 @@ public struct ChapterReaderView: View {
                             .id(section.id)
                     }
 
-                    // 3. Chapter Knowledge Appendix (GHC Extensions, Deep Insights, Cross-Links, H-99)
+                    // 3. Chapter Knowledge Appendix (Key Laws, Engineering Bridge, Cross-Links, GHC Extensions, Deep Insights)
                     if let knowledge = activeKnowledge {
                         knowledgeAppendix(chapter: chapter, knowledge: knowledge)
                     }
@@ -179,10 +223,14 @@ public struct ChapterReaderView: View {
                     }
                 }
                 .padding(.top, isRegularWidth ? 28 : 16)
-                .padding(.bottom, 64)
+                .padding(.bottom, isRegularWidth ? 64 : 88)
                 .frame(maxWidth: .infinity)
             }
             .background(palette.canvas)
+            .onChange(of: internalSectionTarget) { _, targetId in
+                guard let targetId, !targetId.isEmpty else { return }
+                scrollToTarget(targetId, using: proxy)
+            }
             .onChange(of: scrollTargetSectionId) { _, targetId in
                 guard let targetId, !targetId.isEmpty else { return }
                 scrollToTarget(targetId, using: proxy)
@@ -230,7 +278,7 @@ public struct ChapterReaderView: View {
         let isBookmarked = store.bookmarkedChapterIds.contains(chapter.id)
 
         return VStack(alignment: .leading, spacing: 18) {
-            // Top eyebrow + chapter index plate
+            // Top eyebrow + static Sage completion badge (zero spinning animations)
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 Text("\(chapter.partNumber) · \(chapter.lyahTitle)")
                     .font(EditorialFonts.monoNumeral)
@@ -241,23 +289,8 @@ public struct ChapterReaderView: View {
                 Spacer(minLength: 8)
 
                 if isCompleted {
-                    HStack(spacing: 5) {
-                        LottieAnimationView(
-                            name: "chapter_complete_seal",
-                            loopMode: .playOnce,
-                            isDarkTheme: palette.isDark
-                        )
-                        .frame(width: 24, height: 24)
-                        .accessibilityHidden(true)
-
-                        Text("已精读")
-                            .font(EditorialFonts.monoBadge)
-                            .foregroundStyle(palette.verified)
-                    }
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .background(palette.verifiedTint, in: Capsule())
-                    .accessibilityLabel("本章已精读完成")
+                    EditorialBadge("已精读", tone: .verified, systemImage: "checkmark.seal.fill")
+                        .accessibilityLabel("本章已精读完成")
                 }
             }
 
@@ -319,10 +352,7 @@ public struct ChapterReaderView: View {
                 .accessibilityLabel(isBookmarked ? "取消收藏本章" : "收藏本章")
 
                 Button {
-                    if chapterIdOverride == nil {
-                        store.activeChapterId = chapter.id
-                    }
-                    store.showScratchpad = true
+                    openScratchpad(for: chapter.id)
                 } label: {
                     Label(
                         hasSavedScratchpad ? "草稿纸 · 有笔记" : "Pencil 草稿纸",
@@ -433,6 +463,106 @@ public struct ChapterReaderView: View {
         return .verified
     }
 
+    // MARK: - 1.5 Core Mental Model Card
+
+    private func mentalModelCard(_ model: ChapterMentalModel) -> some View {
+        HStack(alignment: .top, spacing: 0) {
+            // 3pt Botanical Pine editorial rule
+            Rectangle()
+                .fill(palette.accent)
+                .frame(width: 3)
+                .accessibilityHidden(true)
+
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(spacing: 8) {
+                    EditorialBadge("核心心智模型", tone: .accent, systemImage: "brain.head.profile")
+                    Text("MENTAL MODEL")
+                        .font(EditorialFonts.monoBadge)
+                        .foregroundStyle(palette.mutedInk)
+                        .tracking(0.6)
+                    Spacer(minLength: 4)
+                }
+
+                Text(model.title)
+                    .font(EditorialFonts.subheading)
+                    .fontWeight(EditorialFonts.weight(for: legibilityWeight, regular: .semibold, bold: .bold))
+                    .foregroundStyle(palette.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                Text(model.analogy)
+                    .font(EditorialFonts.bodyProse)
+                    .foregroundStyle(palette.secondaryInk)
+                    .lineSpacing(6)
+                    .textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                // Highlighted Monospace Core Formula Strip
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("核心公式 / 等价关系")
+                        .font(EditorialFonts.monoBadge)
+                        .foregroundStyle(palette.codeAccent)
+
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        Text(HaskellSyntaxHighlighter.highlight(model.coreFormula, highContrast: palette.isHighContrast))
+                            .font(EditorialFonts.codeInline)
+                            .textSelection(.enabled)
+                            .fixedSize(horizontal: true, vertical: false)
+                    }
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 11)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(
+                    RoundedRectangle(cornerRadius: EditorialMetrics.chipCornerRadius + 2, style: .continuous)
+                        .fill(palette.codeWell)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: EditorialMetrics.chipCornerRadius + 2, style: .continuous)
+                        .strokeBorder(palette.codeAccent.opacity(0.32), lineWidth: 1)
+                )
+
+                // Why It Matters Insight
+                HStack(alignment: .top, spacing: 10) {
+                    Image(systemName: "sparkles")
+                        .font(.subheadline)
+                        .foregroundStyle(palette.accent)
+                        .padding(.top, 2)
+                        .accessibilityHidden(true)
+
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("为何重要")
+                            .font(EditorialFonts.monoBadge)
+                            .foregroundStyle(palette.accent)
+
+                        Text(model.whyItMatters)
+                            .font(EditorialFonts.captionProse)
+                            .foregroundStyle(palette.ink.opacity(0.90))
+                            .lineSpacing(5)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(
+                    RoundedRectangle(cornerRadius: EditorialMetrics.chipCornerRadius, style: .continuous)
+                        .fill(palette.accentTint)
+                )
+            }
+            .padding(.horizontal, 18)
+            .padding(.vertical, 16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .background(palette.folio)
+        .clipShape(RoundedRectangle(cornerRadius: EditorialMetrics.plateCornerRadius, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: EditorialMetrics.plateCornerRadius, style: .continuous)
+                .strokeBorder(
+                    palette.accent.opacity(palette.isHighContrast ? 0.55 : 0.22),
+                    lineWidth: palette.isHighContrast ? 1.5 : 1
+                )
+        )
+    }
+
     // MARK: - Compact Quick Section Jump Strip
 
     private func compactSectionStrip(_ chapter: Chapter, proxy: ScrollViewProxy) -> some View {
@@ -445,7 +575,7 @@ public struct ChapterReaderView: View {
                 HStack(spacing: 8) {
                     ForEach(Array(chapter.sections.enumerated()), id: \.element.id) { idx, section in
                         Button {
-                            scrollTargetSectionId = section.id
+                            internalSectionTarget = section.id
                             scrollToTarget(section.id, using: proxy)
                         } label: {
                             HStack(spacing: 5) {
@@ -525,27 +655,14 @@ public struct ChapterReaderView: View {
             // Breakout Plates: Pitfall Callout
             if let pitfall = section.pitfall {
                 breakoutContainer {
-                    PitfallCalloutView(
-                        pitfall: pitfall,
-                        onRunRightCode: { code in
-                            store.openInGhci(code: code, command: .eval, autoRun: true)
-                        }
-                    )
+                    PitfallCalloutView(pitfall: pitfall)
                 }
             }
 
-            // Breakout Plates: Primary Code Snippet
+            // Breakout Plates: Primary Code Snippet (Syntax-Highlighted with inline Type & Output reveal)
             if let code = section.code {
                 breakoutContainer {
-                    CodePlateView(
-                        snippet: code,
-                        onRunInGhci: { snippetCode in
-                            store.openInGhci(code: snippetCode, command: .eval, autoRun: true)
-                        },
-                        onCheckType: { expr in
-                            store.openInGhci(code: expr, command: .type, autoRun: true)
-                        }
-                    )
+                    CodePlateView(snippet: code)
                 }
             }
 
@@ -553,15 +670,7 @@ public struct ChapterReaderView: View {
             if let extraCodes = section.extraCodes, !extraCodes.isEmpty {
                 ForEach(extraCodes) { extra in
                     breakoutContainer {
-                        CodePlateView(
-                            snippet: extra,
-                            onRunInGhci: { snippetCode in
-                                store.openInGhci(code: snippetCode, command: .eval, autoRun: true)
-                            },
-                            onCheckType: { expr in
-                                store.openInGhci(code: expr, command: .type, autoRun: true)
-                            }
-                        )
+                        CodePlateView(snippet: extra)
                     }
                 }
             }
@@ -574,7 +683,7 @@ public struct ChapterReaderView: View {
                 }
             }
 
-            // Breakout Plates: Embedded Lottie Interactive Animation
+            // Breakout Plates: Embedded Lottie Interactive Animation (autoPlay: false for locked 120fps scroll)
             if let animationKey = section.embedAnimation {
                 breakoutContainer {
                     embeddedAnimationPlate(for: animationKey)
@@ -702,29 +811,24 @@ public struct ChapterReaderView: View {
 
                 Spacer(minLength: 4)
 
-                if isHaskell {
-                    Button {
-                        store.openInGhci(code: code, command: .eval, autoRun: true)
-                    } label: {
-                        Label("GHCi", systemImage: "play.fill")
-                            .font(EditorialFonts.monoBadge)
-                            .foregroundStyle(Color(hex: "#0F1115"))
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 3)
-                            .background(palette.codeAccent, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
-                    }
-                    .buttonStyle(.plain)
-                    .hoverEffect(.highlight)
-                    .accessibilityLabel("在 GHCi 中运行对照 Haskell 代码")
-                }
+                ReaderCodeCopyChip(code: code, label: label)
             }
 
             ScrollView(.horizontal, showsIndicators: true) {
-                Text(code)
-                    .font(EditorialFonts.codeInline)
-                    .foregroundStyle(palette.codeInk)
-                    .textSelection(.enabled)
-                    .fixedSize(horizontal: true, vertical: false)
+                if isHaskell {
+                    Text(HaskellSyntaxHighlighter.highlight(code, highContrast: palette.isHighContrast))
+                        .font(EditorialFonts.codeInline)
+                        .lineSpacing(3)
+                        .textSelection(.enabled)
+                        .fixedSize(horizontal: true, vertical: false)
+                } else {
+                    Text(code)
+                        .font(EditorialFonts.codeInline)
+                        .foregroundStyle(palette.codeInk)
+                        .lineSpacing(3)
+                        .textSelection(.enabled)
+                        .fixedSize(horizontal: true, vertical: false)
+                }
             }
         }
         .padding(14)
@@ -842,7 +946,8 @@ public struct ChapterReaderView: View {
             title: resolved.title,
             subtitle: resolved.subtitle,
             concepts: resolved.concepts,
-            isDarkTheme: palette.isDark
+            isDarkTheme: palette.isDark,
+            autoPlay: false
         )
     }
 
@@ -870,16 +975,31 @@ public struct ChapterReaderView: View {
             fallbackTitle = "Zipper 二叉树焦点滑移与面包屑栈"
             fallbackSubtitle = "Focus Ring · Breadcrumbs 结构共享"
             fallbackConcepts = ["Zipper", "Breadcrumbs", "O(1) 局部更新"]
+        case "state-monad-threading":
+            lottieName = "state_monad_threading"
+            fallbackTitle = "State Monad 不可变状态穿线"
+            fallbackSubtitle = "s0 → s1 → s2 · 纯函数状态演化"
+            fallbackConcepts = ["State s a", "(>>=) 穿线", "零可变内存"]
+        case "functor-fusion-pipeline":
+            lottieName = "functor_fusion_pipeline"
+            fallbackTitle = "Functor 融合定律与零中间分配"
+            fallbackSubtitle = "fmap f . fmap g == fmap (f . g)"
+            fallbackConcepts = ["Functor 组合律", "单次遍历融合"]
+        case "typeclass-constellation":
+            lottieName = "typeclass_constellation"
+            fallbackTitle = "Typeclass 代数星图与超类脉动"
+            fallbackSubtitle = "Eq→Ord · Semigroup→Monoid · Functor→Monad"
+            fallbackConcepts = ["超类继承", "代数结构"]
         default:
             if let direct = repository.animationsManifest.first(where: {
                 $0.isLottie && ($0.id == key || $0.resourceName == key)
             }) {
                 return (direct.resourceName, direct.title, direct.subtitle, direct.concepts)
             }
-            lottieName = "lambda_masthead_pulse"
-            fallbackTitle = "λ 演算脉冲徽记"
-            fallbackSubtitle = "Lambda Calculus · 抽象与归约之源"
-            fallbackConcepts = ["Lambda", "Beta Reduction"]
+            lottieName = "lazy_thunk_sharing"
+            fallbackTitle = "惰性求值与 Thunk 图归约共享"
+            fallbackSubtitle = "Call-by-Need · 原地覆写一次求值"
+            fallbackConcepts = ["Thunk 悬置节点", "图归约共享", "WHNF"]
         }
 
         if let manifest = repository.animationsManifest.first(where: {
@@ -894,24 +1014,39 @@ public struct ChapterReaderView: View {
 
     @ViewBuilder
     private func knowledgeAppendix(chapter: Chapter, knowledge: ChapterKnowledge) -> some View {
+        let hasLaws = !knowledge.keyLaws.isEmpty
+        let hasBridge = !knowledge.engineeringBridge.isEmpty
         let hasExtensions = !knowledge.ghcExtensions.isEmpty
         let hasInsights = !knowledge.deepInsights.isEmpty
         let hasLinks = !knowledge.relatedReductionIds.isEmpty ||
             !knowledge.relatedTypeclassIds.isEmpty ||
             !chapter.hackageRefs.isEmpty
-        let hasH99 = !knowledge.relatedH99.isEmpty
 
-        if hasExtensions || hasInsights || hasLinks || hasH99 {
-            VStack(alignment: .center, spacing: 26) {
+        if hasLaws || hasBridge || hasExtensions || hasInsights || hasLinks {
+            VStack(alignment: .center, spacing: 28) {
                 proseContainer {
                     EditorialSectionHeader(
-                        eyebrow: "APPENDIX · 延伸典籍与生态联动",
-                        title: "GHC 扩展、深度洞察与跨模块跳转",
-                        subtitle: "结合 GHC User's Guide、HaskellWiki 经典讨论与 H-99 实战题巩固本章抽象。"
+                        eyebrow: "APPENDIX · 定律速查与现代工程视野",
+                        title: "核心定律、跨语言映射与典籍延伸",
+                        subtitle: "结合代数定律速查、现代工程对比、GHC User's Guide 与 HaskellWiki 深度洞察巩固本章抽象。"
                     )
                 }
 
-                // Cross-Link Interactive Chips
+                // Core Laws & Rules Quick Reference
+                if hasLaws {
+                    breakoutContainer {
+                        keyLawsSection(knowledge.keyLaws)
+                    }
+                }
+
+                // Modern Engineering Bridge (Swift / Rust / TypeScript / ...)
+                if hasBridge {
+                    breakoutContainer {
+                        engineeringBridgeSection(knowledge.engineeringBridge)
+                    }
+                }
+
+                // Cross-Link Interactive Chips (Reduction, Typeclass, Hackage)
                 if hasLinks {
                     proseContainer {
                         crossLinksCard(chapter: chapter, knowledge: knowledge)
@@ -922,9 +1057,12 @@ public struct ChapterReaderView: View {
                 if hasExtensions {
                     breakoutContainer {
                         VStack(alignment: .leading, spacing: 14) {
-                            Text("GHC 语言扩展（GHC User's Guide）")
-                                .font(EditorialFonts.subheading)
-                                .foregroundStyle(palette.ink)
+                            HStack(spacing: 8) {
+                                Text("GHC 语言扩展（GHC User's Guide）")
+                                    .font(EditorialFonts.subheading)
+                                    .foregroundStyle(palette.ink)
+                                EditorialBadge("\(knowledge.ghcExtensions.count) 项", tone: .neutral)
+                            }
 
                             ForEach(knowledge.ghcExtensions) { ext in
                                 ghcExtensionCard(ext)
@@ -937,9 +1075,12 @@ public struct ChapterReaderView: View {
                 if hasInsights {
                     breakoutContainer {
                         VStack(alignment: .leading, spacing: 14) {
-                            Text("HaskellWiki 深度洞察")
-                                .font(EditorialFonts.subheading)
-                                .foregroundStyle(palette.ink)
+                            HStack(spacing: 8) {
+                                Text("HaskellWiki 深度洞察")
+                                    .font(EditorialFonts.subheading)
+                                    .foregroundStyle(palette.ink)
+                                EditorialBadge("\(knowledge.deepInsights.count) 篇", tone: .neutral)
+                            }
 
                             ForEach(knowledge.deepInsights) { insight in
                                 deepInsightCard(insight)
@@ -947,30 +1088,153 @@ public struct ChapterReaderView: View {
                         }
                     }
                 }
+            }
+        }
+    }
 
-                // Curated H-99 Problem Cards
-                if hasH99 {
-                    breakoutContainer {
-                        VStack(alignment: .leading, spacing: 14) {
-                            Text("本章精选 H-99 实战题")
-                                .font(EditorialFonts.subheading)
+    // MARK: - Key Laws Cards
+
+    private func keyLawsSection(_ laws: [ChapterKeyLaw]) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Text("核心定律与规则速查")
+                    .font(EditorialFonts.subheading)
+                    .foregroundStyle(palette.ink)
+                EditorialBadge("\(laws.count) 条定律", tone: .accent, systemImage: "equal.circle")
+                Spacer(minLength: 4)
+            }
+
+            VStack(alignment: .leading, spacing: 12) {
+                ForEach(Array(laws.enumerated()), id: \.element.id) { idx, law in
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            Text("LAW \(String(format: "%02d", idx + 1))")
+                                .font(EditorialFonts.monoBadge)
+                                .foregroundStyle(palette.accent)
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 3)
+                                .background(palette.accentTint, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+
+                            Text(law.name)
+                                .font(EditorialFonts.cardTitle)
                                 .foregroundStyle(palette.ink)
+                                .fixedSize(horizontal: false, vertical: true)
 
-                            let columns = isRegularWidth
-                                ? [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)]
-                                : [GridItem(.flexible())]
-
-                            LazyVGrid(columns: columns, alignment: .leading, spacing: 14) {
-                                ForEach(knowledge.relatedH99) { item in
-                                    h99CrossLinkCard(item)
-                                }
-                            }
+                            Spacer(minLength: 4)
                         }
+
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            Text(HaskellSyntaxHighlighter.highlight(law.formula, highContrast: palette.isHighContrast))
+                                .font(EditorialFonts.codeInline)
+                                .textSelection(.enabled)
+                                .fixedSize(horizontal: true, vertical: false)
+                        }
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 9)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(
+                            RoundedRectangle(cornerRadius: EditorialMetrics.chipCornerRadius, style: .continuous)
+                                .fill(palette.codeWell)
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: EditorialMetrics.chipCornerRadius, style: .continuous)
+                                .strokeBorder(Color.white.opacity(0.10), lineWidth: 1)
+                        )
+
+                        Text(law.meaning)
+                            .font(EditorialFonts.captionProse)
+                            .foregroundStyle(palette.secondaryInk)
+                            .lineSpacing(5)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
+                    .padding(16)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(
+                        RoundedRectangle(cornerRadius: EditorialMetrics.plateCornerRadius, style: .continuous)
+                            .fill(palette.folio)
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: EditorialMetrics.plateCornerRadius, style: .continuous)
+                            .strokeBorder(palette.hairline, lineWidth: palette.isHighContrast ? 1.5 : 1)
+                    )
                 }
             }
         }
     }
+
+    // MARK: - Modern Engineering Bridge Grid
+
+    private func engineeringBridgeSection(_ bridges: [EngineeringBridgeItem]) -> some View {
+        let columns: [GridItem] = isRegularWidth
+            ? [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)]
+            : [GridItem(.flexible())]
+
+        return VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Text("现代工程映射")
+                    .font(EditorialFonts.subheading)
+                    .foregroundStyle(palette.ink)
+                EditorialBadge("Swift · Rust · TS", tone: .verified, systemImage: "arrow.triangle.2.circlepath")
+                Spacer(minLength: 4)
+            }
+
+            LazyVGrid(columns: columns, alignment: .leading, spacing: 14) {
+                ForEach(bridges) { item in
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack(spacing: 8) {
+                            EditorialBadge(
+                                item.ecosystem,
+                                tone: .accent,
+                                systemImage: ecosystemIcon(for: item.ecosystem)
+                            )
+                            Spacer(minLength: 4)
+                        }
+
+                        Text(item.concept)
+                            .font(EditorialFonts.cardTitle)
+                            .foregroundStyle(palette.ink)
+                            .fixedSize(horizontal: false, vertical: true)
+
+                        Text(item.comparison)
+                            .font(EditorialFonts.captionProse)
+                            .foregroundStyle(palette.secondaryInk)
+                            .lineSpacing(5)
+                            .fixedSize(horizontal: false, vertical: true)
+
+                        Spacer(minLength: 0)
+                    }
+                    .padding(16)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .background(
+                        RoundedRectangle(cornerRadius: EditorialMetrics.plateCornerRadius, style: .continuous)
+                            .fill(palette.folio)
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: EditorialMetrics.plateCornerRadius, style: .continuous)
+                            .strokeBorder(palette.hairline, lineWidth: palette.isHighContrast ? 1.5 : 1)
+                    )
+                }
+            }
+        }
+    }
+
+    private func ecosystemIcon(for ecosystem: String) -> String {
+        let lower = ecosystem.lowercased()
+        if lower.contains("swift") || lower.contains("tca") {
+            return "swift"
+        } else if lower.contains("rust") {
+            return "gearshape.2"
+        } else if lower.contains("typescript") || lower.contains("react") {
+            return "curlybraces"
+        } else if lower.contains("python") || lower.contains("scala") || lower.contains("clojure") {
+            return "chevron.left.forwardslash.chevron.right"
+        } else if lower.contains("分布式") || lower.contains("后端") {
+            return "server.rack"
+        }
+        return "square.stack.3d.up"
+    }
+
+    // MARK: - Cross Links Card
 
     private func crossLinksCard(chapter: Chapter, knowledge: ChapterKnowledge) -> some View {
         let hackageItems = repository.hackageSignatures(for: chapter.hackageRefs)
@@ -1026,7 +1290,7 @@ public struct ChapterReaderView: View {
                     EditorialWrapLayout(horizontalSpacing: 8, verticalSpacing: 8) {
                         ForEach(hackageItems) { sig in
                             Button {
-                                store.jumpToHackage(query: sig.name)
+                                store.jumpToHackage(query: sig.name, signatureId: sig.id)
                             } label: {
                                 Text(sig.name)
                                     .font(EditorialFonts.codeCaption)
@@ -1077,13 +1341,7 @@ public struct ChapterReaderView: View {
 
             CodePlateView(
                 title: "\(ext.name) 示例",
-                code: ext.example,
-                onRunInGhci: { code in
-                    store.openInGhci(code: code, command: .eval, autoRun: true)
-                },
-                onCheckType: { code in
-                    store.openInGhci(code: code, command: .type, autoRun: true)
-                }
+                code: ext.example
             )
         }
         .padding(18)
@@ -1120,14 +1378,8 @@ public struct ChapterReaderView: View {
 
             if let code = insight.code, !code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 CodePlateView(
-                    title: "验证代码",
-                    code: code,
-                    onRunInGhci: { snippet in
-                        store.openInGhci(code: snippet, command: .eval, autoRun: true)
-                    },
-                    onCheckType: { snippet in
-                        store.openInGhci(code: snippet, command: .type, autoRun: true)
-                    }
+                    title: "代码示例",
+                    code: code
                 )
             }
         }
@@ -1140,62 +1392,6 @@ public struct ChapterReaderView: View {
             RoundedRectangle(cornerRadius: EditorialMetrics.plateCornerRadius, style: .continuous)
                 .strokeBorder(palette.hairline, lineWidth: palette.isHighContrast ? 1.5 : 1)
         )
-    }
-
-    private func h99CrossLinkCard(_ item: RelatedH99Item) -> some View {
-        let isSolved = store.solvedH99Ids.contains(item.id)
-
-        return Button {
-            store.jumpToH99(item.id)
-        } label: {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 8) {
-                    EditorialBadge("H-99 #\(item.id)", tone: isSolved ? .verified : .accent)
-                    if let difficulty = item.difficulty, !difficulty.isEmpty {
-                        EditorialBadge(difficulty, tone: .neutral)
-                    }
-                    Spacer(minLength: 4)
-                    Image(systemName: isSolved ? "checkmark.circle.fill" : "arrow.up.right")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(isSolved ? palette.verified : palette.accent)
-                        .accessibilityHidden(true)
-                }
-
-                Text(item.title)
-                    .font(EditorialFonts.cardTitle)
-                    .foregroundStyle(palette.ink)
-                    .multilineTextAlignment(.leading)
-
-                Text(item.categoryZh)
-                    .font(EditorialFonts.monoBadge)
-                    .foregroundStyle(palette.mutedInk)
-
-                Text(item.why)
-                    .font(EditorialFonts.footnote)
-                    .foregroundStyle(palette.secondaryInk)
-                    .lineSpacing(4)
-                    .multilineTextAlignment(.leading)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .padding(15)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(
-                RoundedRectangle(cornerRadius: EditorialMetrics.plateCornerRadius, style: .continuous)
-                    .fill(palette.folio)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: EditorialMetrics.plateCornerRadius, style: .continuous)
-                    .strokeBorder(
-                        isSolved ? palette.verified.opacity(0.45) : palette.hairline,
-                        lineWidth: palette.isHighContrast ? 1.5 : 1
-                    )
-            )
-            .contentShape(RoundedRectangle(cornerRadius: EditorialMetrics.plateCornerRadius, style: .continuous))
-        }
-        .buttonStyle(.plain)
-        .hoverEffect(.highlight)
-        .accessibilityLabel("H-99 第 \(item.id) 题：\(item.title)，分类 \(item.categoryZh)\(isSolved ? "，已完成" : "")")
-        .accessibilityHint("轻点前往 H-99 练习场解答此题")
     }
 
     // MARK: - 4. Pitfalls Summary
@@ -1445,7 +1641,7 @@ public struct ChapterReaderView: View {
                 }
             }
 
-            // Action bar: Progressive Hint + GHCi Verification + Retry
+            // Action bar: Progressive Hint + Retry
             EditorialWrapLayout(horizontalSpacing: 8, verticalSpacing: 8) {
                 Button {
                     let toggle = {
@@ -1461,16 +1657,6 @@ public struct ChapterReaderView: View {
                 }
                 .buttonStyle(EditorialOutlineButtonStyle(compact: true))
                 .accessibilityLabel(showHint ? "隐藏本题提示" : "显示本题提示")
-
-                if let codeCheck = quiz.codeCheck, !codeCheck.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    Button {
-                        store.openInGhci(code: codeCheck, command: .eval, autoRun: true)
-                    } label: {
-                        Label("在 GHCi 验证", systemImage: "play.fill")
-                    }
-                    .buttonStyle(EditorialOutlineButtonStyle(compact: true, tint: palette.accent))
-                    .accessibilityLabel("在 GHCi 中运行验证表达式")
-                }
 
                 if isAnswered {
                     Button {
@@ -1501,7 +1687,7 @@ public struct ChapterReaderView: View {
             }
 
             if isAnswered {
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: 8) {
                     Label(
                         isCorrect ? "回答正确" : "再对照一下解析",
                         systemImage: isCorrect ? "checkmark.seal.fill" : "info.circle.fill"
@@ -1515,6 +1701,23 @@ public struct ChapterReaderView: View {
                         .foregroundStyle(palette.ink.opacity(0.92))
                         .lineSpacing(5)
                         .fixedSize(horizontal: false, vertical: true)
+
+                    if let expr = quiz.codeCheck?.trimmingCharacters(in: .whitespacesAndNewlines),
+                       !expr.isEmpty {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            Text(HaskellSyntaxHighlighter.highlight(expr, highContrast: palette.isHighContrast))
+                                .font(EditorialFonts.codeCaption)
+                                .textSelection(.enabled)
+                                .fixedSize(horizontal: true, vertical: false)
+                        }
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 7)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(
+                            RoundedRectangle(cornerRadius: EditorialMetrics.chipCornerRadius, style: .continuous)
+                                .fill(palette.codeWell)
+                        )
+                    }
                 }
                 .padding(14)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -1555,9 +1758,6 @@ public struct ChapterReaderView: View {
     private func exerciseCard(_ exercise: ChapterExercise, key: String, number: Int) -> some View {
         let showHint = revealedExerciseHints.contains(key)
         let showSolution = revealedExerciseSolutions.contains(key)
-        let runnableCode = (exercise.ghciCode?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false)
-            ? (exercise.ghciCode ?? exercise.solution)
-            : exercise.solution
 
         return VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .top, spacing: 10) {
@@ -1619,16 +1819,9 @@ public struct ChapterReaderView: View {
 
             if showSolution {
                 CodePlateView(
-                    title: "参考解答（点击运行将在 GHCi 执行测试用例）",
-                    code: runnableCode,
-                    displayCode: exercise.solution,
-                    description: exercise.ghciCode != nil ? "GHCi 测试表达式：\(runnableCode)" : nil,
-                    onRunInGhci: { code in
-                        store.openInGhci(code: code, command: .eval, autoRun: true)
-                    },
-                    onCheckType: { code in
-                        store.openInGhci(code: code, command: .type, autoRun: true)
-                    }
+                    title: "参考解答",
+                    code: exercise.solution,
+                    expectedOutput: exercise.expectedOutput
                 )
             }
         }
@@ -1658,10 +1851,7 @@ public struct ChapterReaderView: View {
                 subtitle: "文字笔记支持 Apple Pencil 随手写（Scribble）自动转文字；需要画归约树与类型图时可打开全屏草稿纸。"
             ) {
                 Button {
-                    if chapterIdOverride == nil {
-                        store.activeChapterId = chapter.id
-                    }
-                    store.showScratchpad = true
+                    openScratchpad(for: chapter.id)
                 } label: {
                     Label(
                         hasSavedScratchpad ? "继续手写草稿" : "打开草稿纸",
@@ -1880,6 +2070,7 @@ public struct ChapterReaderView: View {
 
     private func navigateToChapter(_ targetId: Int) {
         let clamped = min(max(targetId, 1), 14)
+        internalSectionTarget = nil
         scrollTargetSectionId = nil
         if chapterIdOverride != nil {
             standaloneChapterId = clamped
@@ -1888,8 +2079,69 @@ public struct ChapterReaderView: View {
         }
     }
 
+    private func openScratchpad(for chapterId: Int) {
+        if chapterIdOverride != nil {
+            showStandaloneScratchpad = true
+        } else {
+            store.activeChapterId = chapterId
+            store.showScratchpad = true
+        }
+    }
+
     private func refreshScratchpadStatus() {
         hasSavedScratchpad = ScratchpadStorage.hasSavedDrawing(for: effectiveChapterId)
+    }
+}
+
+// MARK: - Lightweight Copy Chip for Contrast Panes
+
+private struct ReaderCodeCopyChip: View {
+    @Environment(\.editorialPalette) private var palette
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    let code: String
+    let label: String
+
+    @State private var copied: Bool = false
+    @State private var resetTask: Task<Void, Never>? = nil
+
+    var body: some View {
+        Button {
+            UIPasteboard.general.string = code
+            if reduceMotion {
+                copied = true
+            } else {
+                withAnimation(.easeOut(duration: 0.14)) { copied = true }
+            }
+            resetTask?.cancel()
+            resetTask = Task {
+                try? await Task.sleep(nanoseconds: 1_500_000_000)
+                guard !Task.isCancelled else { return }
+                await MainActor.run {
+                    if reduceMotion {
+                        copied = false
+                    } else {
+                        withAnimation(.easeOut(duration: 0.18)) { copied = false }
+                    }
+                }
+            }
+        } label: {
+            Label(copied ? "已复制" : "复制", systemImage: copied ? "checkmark" : "doc.on.doc")
+                .font(EditorialFonts.monoBadge)
+                .foregroundStyle(copied ? palette.codeAccent : palette.codeMuted)
+                .padding(.horizontal, 7)
+                .padding(.vertical, 3)
+                .background(
+                    RoundedRectangle(cornerRadius: 4, style: .continuous)
+                        .fill(Color.white.opacity(0.07))
+                )
+        }
+        .buttonStyle(.plain)
+        .hoverEffect(.highlight)
+        .accessibilityLabel("复制\(label)代码")
+        .onDisappear {
+            resetTask?.cancel()
+        }
     }
 }
 

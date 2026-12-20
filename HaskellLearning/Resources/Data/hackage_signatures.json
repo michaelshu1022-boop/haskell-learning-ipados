@@ -6,7 +6,9 @@
     "signature": "map :: (a -> b) -> [a] -> [b]",
     "hackageUrl": "https://hackage.haskell.org/package/base/docs/Prelude.html",
     "category": "function",
-    "summary": "将一元函数逐元素应用于列表并保持结构长度不变。对于更一般的容器结构，对应操作为 Functor 的 fmap。"
+    "summary": "将一元函数逐元素应用于列表并保持结构长度不变。对于更一般的容器结构，对应操作为 Functor 的 fmap。",
+    "exampleUsage": "map (* 2) [1, 2, 3, 4]",
+    "expectedOutput": "[2, 4, 6, 8]"
   },
   {
     "id": "prelude-filter",
@@ -15,7 +17,9 @@
     "signature": "filter :: (a -> Bool) -> [a] -> [a]",
     "hackageUrl": "https://hackage.haskell.org/package/base/docs/Prelude.html",
     "category": "function",
-    "summary": "按给定谓词筛选列表，惰性地保留所有使谓词返回 True 的元素，支持在无限列表上按需消费。"
+    "summary": "按给定谓词筛选列表，惰性地保留所有使谓词返回 True 的元素，支持在无限列表上按需消费。",
+    "exampleUsage": "filter even [1..8]",
+    "expectedOutput": "[2, 4, 6, 8]"
   },
   {
     "id": "prelude-compose",
@@ -24,7 +28,9 @@
     "signature": "(.) :: (b -> c) -> (a -> b) -> a -> c",
     "hackageUrl": "https://hackage.haskell.org/package/base/docs/Prelude.html",
     "category": "function",
-    "summary": "右结合的函数组合运算符，定义为 (f . g) x = f (g x)，是从右向左串联纯函数转换管道的核心工具。"
+    "summary": "右结合的函数组合运算符，定义为 (f . g) x = f (g x)，是从右向左串联纯函数转换管道的核心工具。",
+    "exampleUsage": "(negate . (* 3)) 5",
+    "expectedOutput": "-15"
   },
   {
     "id": "prelude-apply",
@@ -33,7 +39,9 @@
     "signature": "($) :: (a -> b) -> a -> b",
     "hackageUrl": "https://hackage.haskell.org/package/base/docs/Prelude.html",
     "category": "function",
-    "summary": "最低优先级的右结合函数应用运算符（infixr 0 $），常用于消除深层嵌套括号，或作为高阶函数参与 map ($ 3) 等表达式。"
+    "summary": "最低优先级的右结合函数应用运算符（infixr 0 $），常用于消除深层嵌套括号，或作为高阶函数参与 map ($ 3) 等表达式。",
+    "exampleUsage": "sum $ filter (> 5) [2, 6, 9, 3]",
+    "expectedOutput": "15"
   },
   {
     "id": "foldable-foldr",
@@ -42,7 +50,9 @@
     "signature": "foldr :: Foldable t => (a -> b -> b) -> b -> t a -> b",
     "hackageUrl": "https://hackage.haskell.org/package/base/docs/Data-Foldable.html",
     "category": "foldable",
-    "summary": "右结合折叠。列表特化签名为 (a -> b -> b) -> b -> [a] -> b。将列表构造子 (:) 替换为函数 f、空列表 [] 替换为初始值 z；当 f 对第二参数惰性时可短路并支持无限列表流式消费。"
+    "summary": "右结合折叠。列表特化签名为 (a -> b -> b) -> b -> [a] -> b。将列表构造子 (:) 替换为函数 f、空列表 [] 替换为初始值 z；当 f 对第二参数惰性时可短路并支持无限列表流式消费。",
+    "exampleUsage": "foldr (:) [4, 5] [1, 2, 3]",
+    "expectedOutput": "[1, 2, 3, 4, 5]"
   },
   {
     "id": "foldable-foldl",
@@ -51,7 +61,9 @@
     "signature": "foldl :: Foldable t => (b -> a -> b) -> b -> t a -> b",
     "hackageUrl": "https://hackage.haskell.org/package/base/docs/Data-Foldable.html",
     "category": "foldable",
-    "summary": "惰性左折叠。列表特化签名为 (b -> a -> b) -> b -> [a] -> b。注意二元函数参数顺序为（累加器 -> 元素 -> 新累加器）。在大数据上会累积深层未求值 Thunk 导致空间泄漏，生产代码应优先使用 foldl'。"
+    "summary": "惰性左折叠。列表特化签名为 (b -> a -> b) -> b -> [a] -> b。注意二元函数参数顺序为（累加器 -> 元素 -> 新累加器）。在大数据上会累积深层未求值 Thunk 导致空间泄漏，生产代码应优先使用 foldl'。",
+    "exampleUsage": "foldl (-) 10 [1, 2, 3]",
+    "expectedOutput": "4  -- ((10 - 1) - 2) - 3"
   },
   {
     "id": "foldable-foldl-strict",
@@ -60,7 +72,9 @@
     "signature": "foldl' :: Foldable t => (b -> a -> b) -> b -> t a -> b",
     "hackageUrl": "https://hackage.haskell.org/package/base/docs/Data-Foldable.html",
     "category": "foldable",
-    "summary": "严格左折叠。列表特化签名为 (b -> a -> b) -> b -> [a] -> b。每一步均通过 seq 将累加器强制求值到 WHNF，以 O(1) 常数堆空间完成左结合归约。自 GHC 9.10 (base 4.20) 起已由 Prelude 直接导出。"
+    "summary": "严格左折叠。列表特化签名为 (b -> a -> b) -> b -> [a] -> b。每一步均通过 seq 将累加器强制求值到 WHNF，以 O(1) 常数堆空间完成左结合归约。自 GHC 9.10 (base 4.20) 起已由 Prelude 直接导出。",
+    "exampleUsage": "foldl' (+) 0 [1..1000]",
+    "expectedOutput": "500500  -- O(1) 常数堆空间"
   },
   {
     "id": "foldable-foldr1",
@@ -69,7 +83,9 @@
     "signature": "foldr1 :: Foldable t => (a -> a -> a) -> t a -> a",
     "hackageUrl": "https://hackage.haskell.org/package/base/docs/Data-Foldable.html",
     "category": "foldable",
-    "summary": "无初始值的右折叠，列表特化为 (a -> a -> a) -> [a] -> a。以最右侧元素作为起点，仅适用于非空结构；作用于空结构时会抛出运行时异常。"
+    "summary": "无初始值的右折叠，列表特化为 (a -> a -> a) -> [a] -> a。以最右侧元素作为起点，仅适用于非空结构；作用于空结构时会抛出运行时异常。",
+    "exampleUsage": "foldr1 max [3, 9, 4, 7]",
+    "expectedOutput": "9"
   },
   {
     "id": "foldable-foldl1",
@@ -78,7 +94,9 @@
     "signature": "foldl1 :: Foldable t => (a -> a -> a) -> t a -> a",
     "hackageUrl": "https://hackage.haskell.org/package/base/docs/Data-Foldable.html",
     "category": "foldable",
-    "summary": "无初始值的惰性左折叠，列表特化为 (a -> a -> a) -> [a] -> a。以最左侧元素作为初始累加器；作用于空结构时抛出运行时异常，且与 foldl 一样存在 Thunk 堆积风险。"
+    "summary": "无初始值的惰性左折叠，列表特化为 (a -> a -> a) -> [a] -> a。以最左侧元素作为初始累加器；作用于空结构时抛出运行时异常，且与 foldl 一样存在 Thunk 堆积风险。",
+    "exampleUsage": "foldl1 (-) [10, 3, 2]",
+    "expectedOutput": "5  -- (10 - 3) - 2"
   },
   {
     "id": "list-scanl",
@@ -87,7 +105,9 @@
     "signature": "scanl :: (b -> a -> b) -> b -> [a] -> [b]",
     "hackageUrl": "https://hackage.haskell.org/package/base/docs/Data-List.html",
     "category": "foldable",
-    "summary": "带历史轨迹的左扫描，将每一步的累加器值依次记录到结果列表中（首元素为初始值 z，末元素满足 last (scanl f z xs) == foldl f z xs），支持惰性消费无限列表。"
+    "summary": "带历史轨迹的左扫描，将每一步的累加器值依次记录到结果列表中（首元素为初始值 z，末元素满足 last (scanl f z xs) == foldl f z xs），支持惰性消费无限列表。",
+    "exampleUsage": "scanl (+) 0 [1, 2, 3, 4]",
+    "expectedOutput": "[0, 1, 3, 6, 10]"
   },
   {
     "id": "list-scanr",
@@ -96,7 +116,9 @@
     "signature": "scanr :: (a -> b -> b) -> b -> [a] -> [b]",
     "hackageUrl": "https://hackage.haskell.org/package/base/docs/Data-List.html",
     "category": "foldable",
-    "summary": "带历史轨迹的右扫描，初始值 z 位于结果列表末尾，首元素满足 head (scanr f z xs) == foldr f z xs。"
+    "summary": "带历史轨迹的右扫描，初始值 z 位于结果列表末尾，首元素满足 head (scanr f z xs) == foldr f z xs。",
+    "exampleUsage": "scanr (+) 0 [1, 2, 3, 4]",
+    "expectedOutput": "[10, 9, 7, 4, 0]"
   },
   {
     "id": "maybe-combinators",
@@ -105,7 +127,9 @@
     "signature": "maybe :: b -> (a -> b) -> Maybe a -> b\nfromMaybe :: a -> Maybe a -> a",
     "hackageUrl": "https://hackage.haskell.org/package/base/docs/Data-Maybe.html",
     "category": "function",
-    "summary": "安全解构可选值 Maybe a（Nothing | Just a）的标准组合子：maybe 对两种分支做完备消除，fromMaybe 在 Nothing 时回退到默认值，避免不安全的 fromJust。"
+    "summary": "安全解构可选值 Maybe a（Nothing | Just a）的标准组合子：maybe 对两种分支做完备消除，fromMaybe 在 Nothing 时回退到默认值，避免不安全的 fromJust。",
+    "exampleUsage": "(maybe 0 (* 2) (Just 6), fromMaybe 99 Nothing)",
+    "expectedOutput": "(12, 99)"
   },
   {
     "id": "either-combinator",
@@ -114,7 +138,9 @@
     "signature": "either :: (a -> c) -> (b -> c) -> Either a b -> c",
     "hackageUrl": "https://hackage.haskell.org/package/base/docs/Data-Either.html",
     "category": "function",
-    "summary": "Either a b 的完备分支消除函数。按惯例 Left a 承载错误或失败原因，Right b 承载成功结果；Functor/Applicative/Monad 实例均作用于右侧类型参数 b。"
+    "summary": "Either a b 的完备分支消除函数。按惯例 Left a 承载错误或失败原因，Right b 承载成功结果；Functor/Applicative/Monad 实例均作用于右侧类型参数 b。",
+    "exampleUsage": "either length (* 10) (Right 4)",
+    "expectedOutput": "40"
   },
   {
     "id": "typeclass-functor",
@@ -135,7 +161,9 @@
         "equation": "fmap (f . g) == fmap f . fmap g",
         "explanation": "先组合函数再映射一次，必须等价于连续映射两次，确保映射可安全融合优化。"
       }
-    ]
+    ],
+    "exampleUsage": "(+ 3) <$> Just 7",
+    "expectedOutput": "Just 10"
   },
   {
     "id": "typeclass-applicative",
@@ -166,7 +194,9 @@
         "equation": "u <*> pure y == pure ($ y) <*> u",
         "explanation": "将上下文函数应用于纯值 y，等价于把“喂入 y”这一纯函数应用于上下文函数 u。"
       }
-    ]
+    ],
+    "exampleUsage": "(+) <$> Just 3 <*> Just 4",
+    "expectedOutput": "Just 7"
   },
   {
     "id": "typeclass-semigroup",
@@ -182,7 +212,9 @@
         "equation": "(x <> y) <> z == x <> (y <> z)",
         "explanation": "合并括号的分组方式不影响最终结果，使归约可安全切分或并行执行。"
       }
-    ]
+    ],
+    "exampleUsage": "\"Haskell\" <> \" \" <> \"9.x\"",
+    "expectedOutput": "\"Haskell 9.x\""
   },
   {
     "id": "typeclass-monoid",
@@ -208,7 +240,9 @@
         "equation": "x <> (y <> z) == (x <> y) <> z",
         "explanation": "继承自 Semigroup 的结合律；且 mconcat 必须等价于 foldr (<>) mempty。"
       }
-    ]
+    ],
+    "exampleUsage": "mconcat [[1, 2], mempty, [3, 4]]",
+    "expectedOutput": "[1, 2, 3, 4]"
   },
   {
     "id": "typeclass-monad",
@@ -234,7 +268,9 @@
         "equation": "(m >>= k) >>= h == m >>= (\\x -> k x >>= h)",
         "explanation": "连续嵌套的 bind 链无论按哪种分组展开都保持语义一致，保证 do 代码块可自由重构提取子函数。"
       }
-    ]
+    ],
+    "exampleUsage": "Just 8 >>= (\\x -> if even x then Just (x `div` 2) else Nothing)",
+    "expectedOutput": "Just 4"
   },
   {
     "id": "typeclass-monadfail",
@@ -250,7 +286,9 @@
         "equation": "fail s >>= f == fail s",
         "explanation": "一旦进入 fail 失败分支，后续通过 (>>=) 连接的计算必须短路传播该失败。"
       }
-    ]
+    ],
+    "exampleUsage": "do { Just x <- Just Nothing; pure x } :: Maybe Int",
+    "expectedOutput": "Nothing"
   },
   {
     "id": "monad-join",
@@ -259,7 +297,9 @@
     "signature": "join :: Monad m => m (m a) -> m a",
     "hackageUrl": "https://hackage.haskell.org/package/base/docs/Control-Monad.html",
     "category": "monad",
-    "summary": "将两层嵌套的同构 Monad 展平为一层（join m = m >>= id）。从范畴论视角看，m >>= f 等价于 join (fmap f m)，直观揭示了 Monad 相比 Functor 多出的“压平”能力。"
+    "summary": "将两层嵌套的同构 Monad 展平为一层（join m = m >>= id）。从范畴论视角看，m >>= f 等价于 join (fmap f m)，直观揭示了 Monad 相比 Functor 多出的“压平”能力。",
+    "exampleUsage": "(join (Just (Just 42)), join [[1, 2], [3]])",
+    "expectedOutput": "(Just 42, [1, 2, 3])"
   },
   {
     "id": "monad-liftm",
@@ -268,7 +308,9 @@
     "signature": "liftM :: Monad m => (a -> b) -> m a -> m b",
     "hackageUrl": "https://hackage.haskell.org/package/base/docs/Control-Monad.html",
     "category": "monad",
-    "summary": "历史遗留的 Monad 函数提升工具（AMP 之前 Monad 尚无 Functor 超类约束）。在现代 GHC 中语义完全等价于 fmap，推荐直接编写 fmap 或 (<$>)。"
+    "summary": "历史遗留的 Monad 函数提升工具（AMP 之前 Monad 尚无 Functor 超类约束）。在现代 GHC 中语义完全等价于 fmap，推荐直接编写 fmap 或 (<$>)。",
+    "exampleUsage": "liftM (+ 1) (Just 9)",
+    "expectedOutput": "Just 10"
   },
   {
     "id": "monad-filterm",
@@ -277,7 +319,9 @@
     "signature": "filterM :: Applicative m => (a -> m Bool) -> [a] -> m [a]",
     "hackageUrl": "https://hackage.haskell.org/package/base/docs/Control-Monad.html",
     "category": "monad",
-    "summary": "带上下文谓词的列表过滤（现代 base 已放宽为 Applicative 约束）。经典用法包括配合 Writer 记录过滤日志，以及利用 List 上下文 filterM (const [True, False]) 一行求幂集。"
+    "summary": "带上下文谓词的列表过滤（现代 base 已放宽为 Applicative 约束）。经典用法包括配合 Writer 记录过滤日志，以及利用 List 上下文 filterM (const [True, False]) 一行求幂集。",
+    "exampleUsage": "filterM (const [True, False]) [1, 2]",
+    "expectedOutput": "[[1, 2], [1], [2], []]"
   },
   {
     "id": "monad-foldm",
@@ -286,7 +330,9 @@
     "signature": "foldM :: (Foldable t, Monad m) => (b -> a -> m b) -> b -> t a -> m b",
     "hackageUrl": "https://hackage.haskell.org/package/base/docs/Control-Monad.html",
     "category": "monad",
-    "summary": "foldl 的 Monadic 泛化版本，沿 Foldable 结构自左向右传递累加器。每步返回 m b，可在 Maybe 或 Either 中实现遇错即停的安全 RPN 求值与校验流程。"
+    "summary": "foldl 的 Monadic 泛化版本，沿 Foldable 结构自左向右传递累加器。每步返回 m b，可在 Maybe 或 Either 中实现遇错即停的安全 RPN 求值与校验流程。",
+    "exampleUsage": "foldM (\\acc x -> if x == 0 then Nothing else Just (acc + x)) 0 [1, 2, 3]",
+    "expectedOutput": "Just 6"
   },
   {
     "id": "monad-kleisli",
@@ -295,7 +341,9 @@
     "signature": "(<=<) :: Monad m => (b -> m c) -> (a -> m b) -> a -> m c\n(>=>) :: Monad m => (a -> m b) -> (b -> m c) -> a -> m c",
     "hackageUrl": "https://hackage.haskell.org/package/base/docs/Control-Monad.html",
     "category": "monad",
-    "summary": "Kleisli 箭头组合运算符（俗称“鱼运算符”）。(<=<) 对应纯函数右向左组合 (.)，(>=>) 则是从左到右的管道组合，令 Monad 三定律可直接写成单位元与结合律的标准范畴形式。"
+    "summary": "Kleisli 箭头组合运算符（俗称“鱼运算符”）。(<=<) 对应纯函数右向左组合 (.)，(>=>) 则是从左到右的管道组合，令 Monad 三定律可直接写成单位元与结合律的标准范畴形式。",
+    "exampleUsage": "let safeDiv2 n = if even n then Just (n `div` 2) else Nothing in (safeDiv2 >=> safeDiv2) 12",
+    "expectedOutput": "Just 3"
   },
   {
     "id": "trans-writer",
@@ -304,7 +352,9 @@
     "signature": "type Writer w = WriterT w Identity\nrunWriter :: Writer w a -> (a, w)\ntell :: Monad m => w -> WriterT w m ()",
     "hackageUrl": "https://hackage.haskell.org/package/transformers/docs/Control-Monad-Trans-Writer.html",
     "category": "monad",
-    "summary": "附加只写日志/审计流的 Monad。要求日志类型 w 是 Monoid，每步通过 tell 追加日志并自动以 (<>) 合并；对高频左结合追加建议使用 Difference List 或严格/CPS 变体以避免二次方开销。"
+    "summary": "附加只写日志/审计流的 Monad。要求日志类型 w 是 Monoid，每步通过 tell 追加日志并自动以 (<>) 合并；对高频左结合追加建议使用 Difference List 或严格/CPS 变体以避免二次方开销。",
+    "exampleUsage": "runWriter (tell [\"step1\"] >> tell [\"step2\"] >> pure 42)",
+    "expectedOutput": "(42, [\"step1\", \"step2\"])"
   },
   {
     "id": "trans-reader",
@@ -313,7 +363,9 @@
     "signature": "type Reader r = ReaderT r Identity\nrunReader :: Reader r a -> r -> a\nask :: Monad m => ReaderT r m r",
     "hackageUrl": "https://hackage.haskell.org/package/transformers/docs/Control-Monad-Trans-Reader.html",
     "category": "monad",
-    "summary": "共享只读环境/配置的 Monad（其函数原型即为 (->) r 实例）。通过 ask 读取隐式传入的环境 r，通过 local 在局部子计算中临时变换环境而不污染外层。"
+    "summary": "共享只读环境/配置的 Monad（其函数原型即为 (->) r 实例）。通过 ask 读取隐式传入的环境 r，通过 local 在局部子计算中临时变换环境而不污染外层。",
+    "exampleUsage": "runReader (do a <- ask; b <- local (+ 5) ask; pure (a, b)) 10",
+    "expectedOutput": "(10, 15)"
   },
   {
     "id": "trans-state",
@@ -322,6 +374,206 @@
     "signature": "type State s = StateT s Identity\nrunState :: State s a -> s -> (a, s)\nget :: Monad m => StateT s m s\nput :: Monad m => s -> StateT s m ()",
     "hackageUrl": "https://hackage.haskell.org/package/transformers/docs/Control-Monad-Trans-State.html",
     "category": "monad",
-    "summary": "纯函数式状态传递抽象，内部封装状态转换函数 s -> (a, s)。通过 get、put、modify 在不引入可变变量的前提下组合栈操作、伪随机数生成器等有状态流程。"
+    "summary": "纯函数式状态传递抽象，内部封装状态转换函数 s -> (a, s)。通过 get、put、modify 在不引入可变变量的前提下组合栈操作、伪随机数生成器等有状态流程。",
+    "exampleUsage": "runState (modify (+ 3) >> gets (* 2)) 4",
+    "expectedOutput": "(14, 7)"
+  },
+  {
+    "id": "traversable-traverse",
+    "name": "traverse",
+    "module": "Data.Traversable / Prelude",
+    "signature": "traverse :: (Traversable t, Applicative f) => (a -> f b) -> t a -> f (t b)",
+    "hackageUrl": "https://hackage.haskell.org/package/base/docs/Data-Traversable.html",
+    "category": "foldable",
+    "summary": "用带 Applicative 效应的函数自左向右保序映射容器每个元素，并将内外两层上下文翻转为 f (t b)，是批量校验、批量异步请求与安全解析的瑞士军刀。",
+    "exampleUsage": "traverse (\\x -> if x > 0 then Just (x * 10) else Nothing) [1, 2, 3]",
+    "expectedOutput": "Just [10, 20, 30]"
+  },
+  {
+    "id": "traversable-sequencea",
+    "name": "sequenceA",
+    "module": "Data.Traversable / Prelude",
+    "signature": "sequenceA :: (Traversable t, Applicative f) => t (f a) -> f (t a)",
+    "hackageUrl": "https://hackage.haskell.org/package/base/docs/Data-Traversable.html",
+    "category": "foldable",
+    "summary": "等价于 traverse id：把“装着效应的容器”翻转为“装着容器的效应”（如 [Maybe a] -> Maybe [a] 或 [IO a] -> IO [a]）。",
+    "exampleUsage": "(sequenceA [Just 1, Just 2], sequenceA [Just 1, Nothing])",
+    "expectedOutput": "(Just [1, 2], Nothing)"
+  },
+  {
+    "id": "foldable-foldmap",
+    "name": "foldMap",
+    "module": "Data.Foldable / Prelude",
+    "signature": "foldMap :: (Foldable t, Monoid m) => (a -> m) -> t a -> m",
+    "hackageUrl": "https://hackage.haskell.org/package/base/docs/Data-Foldable.html",
+    "category": "foldable",
+    "summary": "将容器 t 中的每个元素先映射进某个 Monoid m，再以 (<>) 与 mempty 归约为单一结果，是自定义二叉树等容器实现 Foldable 最简洁的最小定义。",
+    "exampleUsage": "getSum (foldMap (Sum . length) [\"hi\", \"haskell\"])",
+    "expectedOutput": "9"
+  },
+  {
+    "id": "function-fix",
+    "name": "fix",
+    "module": "Data.Function",
+    "signature": "fix :: (a -> a) -> a",
+    "hackageUrl": "https://hackage.haskell.org/package/base/docs/Data-Function.html",
+    "category": "function",
+    "summary": "不动点组合子（Y-Combinator 在惰性语言中的直接实现）：fix f = let x = f x in x，可用于无名递归、惰性打结（Tying the Knot）与循环数据结构构造。",
+    "exampleUsage": "fix (\\rec n -> if n == 0 then 1 else n * rec (n - 1)) 5",
+    "expectedOutput": "120"
+  },
+  {
+    "id": "prelude-const",
+    "name": "const",
+    "module": "Data.Function / Prelude",
+    "signature": "const :: a -> b -> a",
+    "hackageUrl": "https://hackage.haskell.org/package/base/docs/Data-Function.html",
+    "category": "function",
+    "summary": "常函数组合子（SKI 中的 K-组合子）：接收两个参数并永远返回第一个参数、忽略第二个参数（惰性下完全不求值第二参数）。",
+    "exampleUsage": "map (const 0) [10, 20, 30]",
+    "expectedOutput": "[0, 0, 0]"
+  },
+  {
+    "id": "prelude-flip",
+    "name": "flip",
+    "module": "Data.Function / Prelude",
+    "signature": "flip :: (a -> b -> c) -> b -> a -> c",
+    "hackageUrl": "https://hackage.haskell.org/package/base/docs/Data-Function.html",
+    "category": "function",
+    "summary": "交换二元函数前两个参数的位置，常配合部分应用与高阶管道调整参数槽位顺序（如 flip (:) 或 flip div 2）。",
+    "exampleUsage": "map (flip (-) 3) [10, 20, 30]",
+    "expectedOutput": "[7, 17, 27]"
+  },
+  {
+    "id": "function-on",
+    "name": "on",
+    "module": "Data.Function",
+    "signature": "on :: (b -> b -> c) -> (a -> b) -> a -> a -> c",
+    "hackageUrl": "https://hackage.haskell.org/package/base/docs/Data-Function.html",
+    "category": "function",
+    "summary": "按投影字段比较或合并两个值：(f `on` g) x y = f (g x) (g y)，搭配 sortBy (compare `on` snd) 或 groupBy ((==) `on` fst) 极为优雅。",
+    "exampleUsage": "((==) `on` length) \"cat\" \"dog\"",
+    "expectedOutput": "True"
+  },
+  {
+    "id": "function-revapply",
+    "name": "(&)",
+    "module": "Data.Function",
+    "signature": "(&) :: a -> (a -> b) -> b",
+    "hackageUrl": "https://hackage.haskell.org/package/base/docs/Data-Function.html",
+    "category": "function",
+    "summary": "反向函数应用运算符（infixl 1 &），等价于 flip ($)。允许像 Unix 管道或 Lens 链式更新一样从左向右喂入数据。",
+    "exampleUsage": "[1, 2, 3] & map (* 2) & sum",
+    "expectedOutput": "12"
+  },
+  {
+    "id": "functor-flipped-fmap",
+    "name": "(<&>)",
+    "module": "Data.Functor",
+    "signature": "(<&>) :: Functor f => f a -> (a -> b) -> f b",
+    "hackageUrl": "https://hackage.haskell.org/package/base/docs/Data-Functor.html",
+    "category": "typeclass",
+    "summary": "参数翻转版的 fmap（infixl 1 <&>），即 flip fmap。当先写出上下文表达式、后接大段 lambda 映射体时，比 (<$>) 更符合从左到右的阅读流。",
+    "exampleUsage": "Just 21 <&> (* 2)",
+    "expectedOutput": "Just 42"
+  },
+  {
+    "id": "applicative-lifta2",
+    "name": "liftA2",
+    "module": "Control.Applicative / Prelude",
+    "signature": "liftA2 :: Applicative f => (a -> b -> c) -> f a -> f b -> f c",
+    "hackageUrl": "https://hackage.haskell.org/package/base/docs/Control-Applicative.html",
+    "category": "typeclass",
+    "summary": "自 GHC 9.6 (base 4.18) 起由 Prelude 直接导出的 Applicative 核心方法，将二元纯函数直接提升进上下文，既简洁又常能避免中间闭包分配。",
+    "exampleUsage": "liftA2 (,) [1, 2] [\"a\", \"b\"]",
+    "expectedOutput": "[(1,\"a\"),(1,\"b\"),(2,\"a\"),(2,\"b\")]"
+  },
+  {
+    "id": "monad-guard",
+    "name": "guard",
+    "module": "Control.Monad",
+    "signature": "guard :: Alternative f => Bool -> f ()",
+    "hackageUrl": "https://hackage.haskell.org/package/base/docs/Control-Monad.html",
+    "category": "monad",
+    "summary": "条件剪枝守卫：条件为 True 时返回 pure () 放行后续计算，为 False 时返回 empty（Maybe 的 Nothing、列表的 []）立即终止当前分支。",
+    "exampleUsage": "do { x <- [1..6]; guard (even x); pure (x * x) }",
+    "expectedOutput": "[4, 16, 36]"
+  },
+  {
+    "id": "monad-when-unless",
+    "name": "when / unless",
+    "module": "Control.Monad",
+    "signature": "when   :: Applicative f => Bool -> f () -> f ()\nunless :: Applicative f => Bool -> f () -> f ()",
+    "hackageUrl": "https://hackage.haskell.org/package/base/docs/Control-Monad.html",
+    "category": "monad",
+    "summary": "条件执行返回 () 的副作用/状态动作：when 在条件为 True 时执行否则返回 pure ()，unless 反之；消除 do 块中冗长的 if cond then act else pure ()。",
+    "exampleUsage": "execState (when True (modify (+ 5)) >> unless True (modify (+ 99))) 10",
+    "expectedOutput": "15"
+  },
+  {
+    "id": "trans-lift",
+    "name": "lift",
+    "module": "Control.Monad.Trans.Class",
+    "signature": "lift :: (MonadTrans t, Monad m) => m a -> t m a",
+    "hackageUrl": "https://hackage.haskell.org/package/transformers/docs/Control-Monad-Trans-Class.html",
+    "category": "monad",
+    "summary": "Monad Transformer 核心提升算子，将紧邻内层单子 m 的计算无损提升恰好一层进入外层变换器栈 t m。",
+    "exampleUsage": "runReaderT (lift (Just 42)) \"config\"",
+    "expectedOutput": "Just 42"
+  },
+  {
+    "id": "monadio-liftio",
+    "name": "liftIO",
+    "module": "Control.Monad.IO.Class",
+    "signature": "liftIO :: MonadIO m => IO a -> m a",
+    "hackageUrl": "https://hackage.haskell.org/package/base/docs/Control-Monad-IO-Class.html",
+    "category": "monad",
+    "summary": "跨越任意深度的 Monad Transformer 栈，一步直达底层将 IO a 提升到当前业务单子 m 中执行。",
+    "exampleUsage": "runReaderT (liftIO (pure \"hello\")) ()",
+    "expectedOutput": "\"hello\"  -- 在 IO 上下文中执行"
+  },
+  {
+    "id": "bifunctor-bimap",
+    "name": "bimap",
+    "module": "Data.Bifunctor",
+    "signature": "bimap :: Bifunctor p => (a -> b) -> (c -> d) -> p a c -> p b d",
+    "hackageUrl": "https://hackage.haskell.org/package/base/docs/Data-Bifunctor.html",
+    "category": "typeclass",
+    "summary": "同时对双参数容器（如二元组 (a, c) 或 Either a c）的两个协变槽位施加纯函数转换；配套单侧转换器为 first 与 second。",
+    "exampleUsage": "(bimap (+ 1) (* 10) (3, 4), bimap length (* 2) (Left \"err\"))",
+    "expectedOutput": "((4, 40), Left 3)"
+  },
+  {
+    "id": "profunctor-dimap",
+    "name": "dimap",
+    "module": "Data.Profunctor",
+    "signature": "dimap :: Profunctor p => (a -> b) -> (c -> d) -> p b c -> p a d",
+    "hackageUrl": "https://hackage.haskell.org/package/profunctors/docs/Data-Profunctor.html",
+    "category": "typeclass",
+    "summary": "Profunctor 核心双端适配算子：第一参数逆变预处理输入，第二参数协变后处理输出；在纯函数 (->) 上即 dimap pre post f = post . f . pre。",
+    "exampleUsage": "dimap length (* 2) (+ 1) \"haskell\"",
+    "expectedOutput": "16  -- (7 + 1) * 2"
+  },
+  {
+    "id": "comonad-extract-extend",
+    "name": "extract / extend",
+    "module": "Control.Comonad",
+    "signature": "extract :: Comonad w => w a -> a\nextend  :: Comonad w => (w a -> b) -> w a -> w b",
+    "hackageUrl": "https://hackage.haskell.org/package/comonad/docs/Control-Comonad.html",
+    "category": "typeclass",
+    "summary": "Monad 的范畴对偶原语：extract 从非空聚焦上下文中必然取出当前值，extend 将依赖局部邻域上下文的函数广播到整个结构的每个位置。",
+    "exampleUsage": "extract (10 :| [20, 30])",
+    "expectedOutput": "10"
+  },
+  {
+    "id": "stm-atomically",
+    "name": "atomically / retry",
+    "module": "Control.Concurrent.STM",
+    "signature": "atomically :: STM a -> IO a\nretry      :: STM a",
+    "hackageUrl": "https://hackage.haskell.org/package/stm/docs/Control-Concurrent-STM.html",
+    "category": "monad",
+    "summary": "软件事务内存（STM）核心入口：atomically 以无锁乐观事务把组合后的 STM 动作原子提交至 IO；retry 在前置条件未满足时挂起线程直至相关 TVar 变化自动唤醒。",
+    "exampleUsage": "atomically (do { v <- newTVar 10; modifyTVar' v (+ 5); readTVar v })",
+    "expectedOutput": "15  -- 在 IO 中原子提交"
   }
 ]

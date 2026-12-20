@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Comprehensive pre-Xcode verification auditor for HaskellLearning (iPadOS 17.0+ / Xcode 26.6).
+Comprehensive pre-Xcode verification auditor for HaskellLearning V2 (iPadOS 17.0+ / Xcode 26.6).
 
 Checks:
   1. Every `.swift` file under `HaskellLearning/`:
@@ -9,19 +9,24 @@ Checks:
      - Valid Apple iPadOS 17 framework imports.
      - Zero unguarded iOS 18+ / 26+ APIs (`Tab(`, `sidebarAdaptable`, `MeshGradient`,
        `glassEffect`, `onScrollGeometryChange`, `navigationTransition`).
+     - Zero references to removed V1 GHCi / H-99 / spinning masthead symbols
+       (`H99ArenaView`, `GhciWorkbenchView`, `HaskellRuntimeService`, `lambda_masthead_pulse`).
+     - Zero `.onChange(of: timeline.date)` frame-invalidation anti-patterns in `LottiePlayerView.swift`.
   2. `HaskellLearning.xcodeproj/project.pbxproj` & `.xcscheme`:
      - Balanced delimiters, zero dangling 24-hex UUID references.
      - Every `.swift` file on disk is registered in `PBXSourcesBuildPhase`.
      - `Info.plist` is NOT in `PBXResourcesBuildPhase`.
-     - `Assets.xcassets` and `Data`/`JS`/`Lottie`/`Media` are in `PBXResourcesBuildPhase`.
+     - `Assets.xcassets` and `Data`/`Lottie`/`Media` are in `PBXResourcesBuildPhase` (NO `JS`).
      - Required Xcode 26.6 / iPadOS 17.0 / Swift 5.0 build settings are present.
      - Shared `.xcscheme` is valid XML matching the `PBXNativeTarget` UUID.
-  3. Bundled JSON, Lottie, JS, and Media resources:
-     - All JSON files under `Resources/Data/` and `Resources/Lottie/` parse cleanly.
-     - Every Lottie animation referenced in Swift code or `animations_manifest.json`
-       exists under `Resources/Lottie/`.
+  3. Bundled V2 JSON, Lottie, and Media resources:
+     - `Resources/Data/h99_problems.json` and `Resources/JS/` do NOT exist.
+     - All Data JSON datasets parse cleanly and match V2 enriched counts
+       (14 chapters, 14 knowledge, 12 reductions, 20 typeclasses / 15 holes,
+       12 FP patterns, 56 flashcards, 45 curated Hackage signatures, 11 animations).
+     - Exactly 8 Lottie JSONs under `Resources/Lottie/` (no `lambda_masthead_pulse.json`).
+     - Every Lottie animation referenced in Swift code or `animations_manifest.json` exists.
      - Every video in `animations_manifest.json` exists under `Resources/Media/`.
-     - `Resources/JS/ghci-offline-core.js` exists and is non-empty.
   4. `Info.plist` parsed with `plistlib`:
      - `UIRequiresFullScreen == False`
      - `UIApplicationSupportsMultipleScenes == True`
@@ -50,7 +55,6 @@ ALLOWED_IMPORTS: Set[str] = {
     "Combine",
     "CoreGraphics",
     "Foundation",
-    "JavaScriptCore",
     "Lottie",  # guarded via #if canImport(Lottie)
     "Observation",
     "OSLog",
@@ -70,6 +74,19 @@ FORBIDDEN_IOS18_PATTERNS: List[Tuple[str, re.Pattern[str]]] = [
     ("iOS 18 .onScrollGeometryChange", re.compile(r"\bonScrollGeometryChange\b")),
     ("iOS 18 .navigationTransition", re.compile(r"\bnavigationTransition\b")),
 ]
+
+FORBIDDEN_V1_SYMBOLS: List[Tuple[str, re.Pattern[str]]] = [
+    ("Deleted H99ArenaView", re.compile(r"\bH99ArenaView\b")),
+    ("Deleted GhciWorkbenchView", re.compile(r"\bGhciWorkbenchView\b")),
+    ("Deleted HaskellRuntimeService", re.compile(r"\bHaskellRuntimeService\b")),
+    ("Deleted lambda_masthead_pulse", re.compile(r"\blambda_masthead_pulse\b")),
+    ("Deleted openInGhci API", re.compile(r"\bopenInGhci\b")),
+    ("Deleted jumpToH99 API", re.compile(r"\bjumpToH99\b")),
+    ("Deleted showGhciInspector API", re.compile(r"\bshowGhciInspector\b")),
+    ("Deleted ghci-window scene", re.compile(r'"ghci-window"')),
+]
+
+EXPECTED_LOTTIE_COUNT = 8
 
 
 @dataclass
@@ -106,8 +123,6 @@ def strip_swift_comments_and_strings(source: str) -> Tuple[str, List[Tuple[str, 
     out: List[str] = []
     delims: List[Tuple[str, int]] = []
 
-    # Stack of active string literal contexts when inside string interpolation `\#*(...)`
-    # Each entry: (is_multiline, hash_count, paren_depth_inside_interp)
     interp_stack: List[Tuple[bool, int, int]] = []
 
     def enter_string_body(is_multiline: bool, hash_count: int) -> None:
@@ -120,7 +135,6 @@ def strip_swift_comments_and_strings(source: str) -> Tuple[str, List[Tuple[str, 
                 i += 1
                 continue
 
-            # Check closing delimiter
             if is_multiline:
                 if source[i : i + 3] == '"""' and source[i + 3 : i + 3 + hash_count] == "#" * hash_count:
                     out.append(" " * (3 + hash_count))
@@ -132,18 +146,15 @@ def strip_swift_comments_and_strings(source: str) -> Tuple[str, List[Tuple[str, 
                     i += 1 + hash_count
                     return
 
-            # Escape sequence or string interpolation `\#*(...)`
             if ch == "\\" and source[i + 1 : i + 1 + hash_count] == "#" * hash_count:
                 after_hashes = i + 1 + hash_count
                 if after_hashes < n and source[after_hashes] == "(":
-                    # Enter Swift code interpolation!
                     out.append(" " * (1 + hash_count))
                     out.append("(")
                     delims.append(("(", line))
                     interp_stack.append((is_multiline, hash_count, 1))
                     i = after_hashes + 1
                     return
-                # Normal escape sequence (skip next char if present)
                 step = min(2 + hash_count, n - i)
                 for c in source[i : i + step]:
                     if c == "\n":
@@ -196,7 +207,7 @@ def strip_swift_comments_and_strings(source: str) -> Tuple[str, List[Tuple[str, 
                     i += 1
             continue
 
-        # Raw or standard string literal: #*"..."#* or #*"""..."""#*
+        # Raw or standard string literal
         if ch == "#" or ch == '"':
             j = i
             while j < n and source[j] == "#":
@@ -214,7 +225,6 @@ def strip_swift_comments_and_strings(source: str) -> Tuple[str, List[Tuple[str, 
                     enter_string_body(is_multiline=False, hash_count=hash_count)
                     continue
 
-        # Regular code character
         out.append(ch)
         if ch in "{}()[]":
             delims.append((ch, line))
@@ -276,6 +286,7 @@ def audit_swift_files(repo_root: Path, report: AuditReport) -> Tuple[List[Path],
         re.DOTALL,
     )
     import_re = re.compile(r"^\s*(?:@preconcurrency\s+)?import\s+([A-Za-z_][A-Za-z0-9_]*)", re.MULTILINE)
+    timeline_onchange_re = re.compile(r"\.onChange\s*\(\s*of\s*:\s*timeline\.date\s*\)")
 
     for path in swift_files:
         rel = str(path.relative_to(repo_root))
@@ -302,6 +313,20 @@ def audit_swift_files(repo_root: Path, report: AuditReport) -> Tuple[List[Path],
                     line_no = cleaned.count("\n", 0, match.start()) + 1
                     report.error(f"{rel}:{line_no}: Unguarded {label} detected (deployment target is iPadOS 17.0)")
 
+        # Forbidden V1 deleted symbols check (run on full text to catch string literals like "lambda_masthead_pulse")
+        for label, pattern in FORBIDDEN_V1_SYMBOLS:
+            for match in pattern.finditer(text):
+                line_no = text.count("\n", 0, match.start()) + 1
+                report.error(f"{rel}:{line_no}: Forbidden V1 reference ({label}) still present")
+
+        # Zero-invalidation LottiePlayerView check
+        if path.name == "LottiePlayerView.swift":
+            for match in timeline_onchange_re.finditer(cleaned):
+                line_no = cleaned.count("\n", 0, match.start()) + 1
+                report.error(
+                    f"{rel}:{line_no}: Forbidden .onChange(of: timeline.date) detected in LottiePlayerView.swift"
+                )
+
         # Collect literal Lottie animation names referenced in Swift code
         for m in lottie_ref_re.finditer(text):
             name = m.group(1) or m.group(2)
@@ -312,7 +337,9 @@ def audit_swift_files(repo_root: Path, report: AuditReport) -> Tuple[List[Path],
         report.error(f"Expected exactly 1 @main entry point across Swift sources, found {main_count}")
 
     if balance_ok == len(swift_files):
-        report.ok(f"Swift syntax balance, imports, and iPadOS 17 API guard passed ({len(swift_files)} files)")
+        report.ok(
+            f"Swift syntax balance, imports, V2 symbol hygiene, Lottie zero-invalidation, and iPadOS 17 API guard passed ({len(swift_files)} files)"
+        )
 
     return swift_files, referenced_lotties
 
@@ -332,8 +359,8 @@ def audit_xcodeproj(repo_root: Path, swift_files: List[Path], report: AuditRepor
 
     content = pbxproj_path.read_text(encoding="utf-8")
 
-    # 1. Delimiter balance in pbxproj (ignoring /* ... */ comments and "..." strings)
-    cleaned_pbx, delims_pbx = strip_swift_comments_and_strings(content)
+    # 1. Delimiter balance in pbxproj
+    _, delims_pbx = strip_swift_comments_and_strings(content)
     check_balanced_delimiters(delims_pbx, "HaskellLearning.xcodeproj/project.pbxproj", report)
 
     # 2. Extract all defined 24-hex object UUIDs and all referenced 24-hex UUIDs
@@ -370,7 +397,6 @@ def audit_xcodeproj(repo_root: Path, swift_files: List[Path], report: AuditRepor
         report.error("project.pbxproj is missing one or more core PBX sections")
         return
 
-    # Map PBXFileReference uuid -> path
     fileref_paths: Dict[str, str] = {}
     for m in re.finditer(
         r"([0-9A-F]{24})\s*/\*.*?\*/\s*=\s*\{[^}]*?path\s*=\s*\"?([^;\"]+)\"?;",
@@ -378,7 +404,6 @@ def audit_xcodeproj(repo_root: Path, swift_files: List[Path], report: AuditRepor
     ):
         fileref_paths[m.group(1)] = m.group(2)
 
-    # Map PBXBuildFile uuid -> fileRef uuid
     buildfile_to_ref: Dict[str, str] = {}
     for m in re.finditer(
         r"([0-9A-F]{24})\s*/\*.*?\*/\s*=\s*\{[^}]*?fileRef\s*=\s*([0-9A-F]{24})",
@@ -410,7 +435,10 @@ def audit_xcodeproj(repo_root: Path, swift_files: List[Path], report: AuditRepor
     if "Info.plist" in registered_resource_names:
         report.error("Info.plist must NOT be in PBXResourcesBuildPhase (causes duplicate output error in Xcode)")
 
-    for required_res in ["Assets.xcassets", "Data", "JS", "Lottie", "Media"]:
+    if "JS" in registered_resource_names:
+        report.error("Deleted Resources/JS folder must NOT be registered in PBXResourcesBuildPhase")
+
+    for required_res in ["Assets.xcassets", "Data", "Lottie", "Media"]:
         if required_res not in registered_resource_names:
             report.error(f"Required resource '{required_res}' missing from PBXResourcesBuildPhase")
 
@@ -466,22 +494,68 @@ def audit_resources(repo_root: Path, referenced_lotties: Set[str], report: Audit
     data_dir = res_root / "Data"
     lottie_dir = res_root / "Lottie"
     media_dir = res_root / "Media"
-    js_file = res_root / "JS" / "ghci-offline-core.js"
+    js_dir = res_root / "JS"
+
+    # Verify deleted V1 artifacts are absent
+    if js_dir.exists():
+        report.error("Legacy HaskellLearning/Resources/JS directory should be removed in V2")
+    if (data_dir / "h99_problems.json").exists():
+        report.error("Legacy HaskellLearning/Resources/Data/h99_problems.json should be removed in V2")
 
     # Parse all Data JSON files
     data_jsons = sorted(data_dir.glob("*.json")) if data_dir.is_dir() else []
     if not data_jsons:
         report.error("No JSON datasets found in HaskellLearning/Resources/Data/")
-    manifest_data = None
+
+    parsed_datasets: Dict[str, object] = {}
     for jf in data_jsons:
         try:
-            parsed = json.loads(jf.read_text(encoding="utf-8"))
-            if jf.name == "animations_manifest.json":
-                manifest_data = parsed
+            parsed_datasets[jf.name] = json.loads(jf.read_text(encoding="utf-8"))
         except Exception as exc:
             report.error(f"Invalid JSON in {jf.relative_to(repo_root)}: {exc}")
 
-    # Parse all Lottie JSON files
+    # Validate V2 enriched dataset counts
+    expected_list_counts = {
+        "chapters.json": 14,
+        "chapter_knowledge.json": 14,
+        "reduction_scenarios.json": 12,
+        "fp_patterns.json": 12,
+        "flashcards.json": 56,
+        "hackage_signatures.json": 45,
+        "animations_manifest.json": 11,
+    }
+    for fname, expected_count in expected_list_counts.items():
+        data = parsed_datasets.get(fname)
+        if not isinstance(data, list):
+            report.error(f"Missing or non-list dataset: Resources/Data/{fname}")
+        elif len(data) != expected_count:
+            report.error(f"Resources/Data/{fname}: expected {expected_count} entries, found {len(data)}")
+
+    tc_graph = parsed_datasets.get("typeclass_graph.json")
+    if isinstance(tc_graph, dict):
+        if len(tc_graph.get("clusters", [])) != 4:
+            report.error(f"typeclass_graph.json: expected 4 clusters, found {len(tc_graph.get('clusters', []))}")
+        if len(tc_graph.get("nodes", [])) != 20:
+            report.error(f"typeclass_graph.json: expected 20 nodes, found {len(tc_graph.get('nodes', []))}")
+        if len(tc_graph.get("edges", [])) != 21:
+            report.error(f"typeclass_graph.json: expected 21 edges, found {len(tc_graph.get('edges', []))}")
+        if len(tc_graph.get("typedHoles", [])) != 15:
+            report.error(f"typeclass_graph.json: expected 15 typedHoles, found {len(tc_graph.get('typedHoles', []))}")
+    else:
+        report.error("Missing or invalid Resources/Data/typeclass_graph.json")
+
+    hackage_idx = parsed_datasets.get("hackage_index.json")
+    if isinstance(hackage_idx, dict):
+        sig_count = len(hackage_idx.get("signatures", []))
+        pkg_count = len(hackage_idx.get("packages", []))
+        if sig_count < 13000 or pkg_count < 1500:
+            report.error(
+                f"hackage_index.json unexpected size: {sig_count} signatures, {pkg_count} packages"
+            )
+    else:
+        report.error("Missing or invalid Resources/Data/hackage_index.json")
+
+    # Parse all Lottie JSON files (expect 8, zero lambda_masthead_pulse)
     lottie_jsons = sorted(lottie_dir.glob("*.json")) if lottie_dir.is_dir() else []
     available_lotties: Set[str] = set()
     for lf in lottie_jsons:
@@ -493,12 +567,21 @@ def audit_resources(repo_root: Path, referenced_lotties: Set[str], report: Audit
         except Exception as exc:
             report.error(f"Invalid Lottie JSON in {lf.relative_to(repo_root)}: {exc}")
 
+    if "lambda_masthead_pulse" in available_lotties:
+        report.error("Removed spinning asset Resources/Lottie/lambda_masthead_pulse.json must not exist")
+
+    if len(available_lotties) != EXPECTED_LOTTIE_COUNT:
+        report.error(
+            f"Expected {EXPECTED_LOTTIE_COUNT} Lottie JSONs under Resources/Lottie/, found {len(available_lotties)}"
+        )
+
     # Cross-check Swift Lottie references
     missing_lotties = sorted(referenced_lotties - available_lotties)
     for name in missing_lotties:
         report.error(f"Swift code references Lottie '{name}', but Resources/Lottie/{name}.json does not exist")
 
     # Cross-check animations_manifest.json entries
+    manifest_data = parsed_datasets.get("animations_manifest.json")
     if isinstance(manifest_data, list):
         for item in manifest_data:
             kind = str(item.get("kind", "")).lower()
@@ -509,16 +592,15 @@ def audit_resources(repo_root: Path, referenced_lotties: Set[str], report: Audit
             elif kind == "video":
                 video_path = media_dir / f"{stem}.mp4"
                 if not video_path.is_file() or video_path.stat().st_size == 0:
-                    report.error(f"animations_manifest.json references missing/empty video '{video_path.relative_to(repo_root)}'")
+                    report.error(
+                        f"animations_manifest.json references missing/empty video '{video_path.relative_to(repo_root)}'"
+                    )
 
-    # Offline JS engine
-    if not js_file.is_file() or js_file.stat().st_size == 0:
-        report.error("Missing or empty HaskellLearning/Resources/JS/ghci-offline-core.js")
-
-    report.ok(
-        f"Bundled resources validated ({len(data_jsons)} Data JSONs, {len(lottie_jsons)} Lottie JSONs, "
-        f"{len(referenced_lotties)} Swift Lottie refs matched)"
-    )
+    if not any("Resources/" in e or "Lottie" in e or "typeclass_graph" in e or "hackage_index" in e for e in report.errors):
+        report.ok(
+            f"Bundled V2 resources validated ({len(data_jsons)} Data JSONs, {len(lottie_jsons)} Lottie JSONs, "
+            f"{len(referenced_lotties)} Swift Lottie refs matched, 0 legacy JS/H-99 files)"
+        )
 
 
 def audit_info_plist(repo_root: Path, report: AuditReport) -> None:
@@ -596,7 +678,7 @@ def audit_assets(repo_root: Path, report: AuditReport) -> None:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Verify HaskellLearning iPadOS Swift project integrity.")
+    parser = argparse.ArgumentParser(description="Verify HaskellLearning V2 iPadOS Swift project integrity.")
     parser.add_argument(
         "--root",
         type=Path,
@@ -620,7 +702,7 @@ def main() -> int:
     audit_info_plist(repo_root, report)
     audit_assets(repo_root, report)
 
-    print("=== HaskellLearning iPadOS 17 / Xcode 26.6 Verification Report ===")
+    print("=== HaskellLearning V2 iPadOS 17 / Xcode 26.6 Verification Report ===")
     for item in report.checks_passed:
         print(f"  [PASS] {item}")
     for w in report.warnings:

@@ -3,30 +3,29 @@ import UIKit
 
 // MARK: - Equational Reduction Stepper View
 
-/// Interactive step-by-step equational reduction player for Haskell Call-by-Need,
-/// fold comparison, Monad desugaring, and lazy stream evaluation.
+/// High-performance 120fps step-by-step equational reduction player for Haskell
+/// Call-by-Need evaluation, fold comparison, Monad desugaring, fusion, and Lens/Zipper focus.
 ///
-/// Supports variant switching, `matchedGeometryEffect` active-redex transitions,
-/// rule kind semantic badges, heap/thunk annotations, auto-play timer respecting
-/// `accessibilityReduceMotion`, drag-and-drop expression export, and direct GHCi verification.
+/// Architectural guarantees for iPadOS 17.0+ ProMotion fluidity:
+/// - Zero layout-geometry thrashing inside `ScrollView`.
+/// - Lightweight GPU opacity transitions and crisp active-redex highlight capsule.
+/// - Isolated `.task(id: autoPlayTaskKey)` auto-play loop that cancels cleanly on disappear
+///   or whenever scenario/variant changes.
+/// - Tactile numbered step scrubber + continuous progress track for instant zero-lag seeking.
 public struct ReductionStepperView: View {
     public let scenario: ReductionScenario
     public var compact: Bool
 
-    @Environment(AppStateStore.self) private var store
     @Environment(\.editorialPalette) private var palette
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.legibilityWeight) private var legibilityWeight
-
-    @Namespace private var redexNamespace
-    @Namespace private var variantNamespace
 
     @State private var selectedVariantIndex: Int = 0
     @State private var currentStepIndex: Int = 0
     @State private var isAutoPlaying: Bool = false
     @State private var showAllSteps: Bool = false
     @State private var didCopyExpression: Bool = false
-    @State private var autoPlayTask: Task<Void, Never>? = nil
+    @State private var copyFeedbackNonce: Int = 0
 
     public init(scenario: ReductionScenario, compact: Bool = false) {
         self.scenario = scenario
@@ -35,10 +34,14 @@ public struct ReductionStepperView: View {
 
     // MARK: - Derived Safe State
 
+    private var safeVariantIndex: Int {
+        guard !scenario.variants.isEmpty else { return 0 }
+        return min(max(selectedVariantIndex, 0), scenario.variants.count - 1)
+    }
+
     private var activeVariant: ReductionVariant? {
         guard !scenario.variants.isEmpty else { return nil }
-        let safeIndex = min(max(selectedVariantIndex, 0), scenario.variants.count - 1)
-        return scenario.variants[safeIndex]
+        return scenario.variants[safeVariantIndex]
     }
 
     private var steps: [ReductionStep] {
@@ -68,8 +71,20 @@ public struct ReductionStepperView: View {
         steps.isEmpty || safeStepIndex >= steps.count - 1
     }
 
-    private var springAnimation: Animation? {
-        reduceMotion ? nil : .spring(response: 0.36, dampingFraction: 0.84)
+    private var progressFraction: Double {
+        guard steps.count > 1 else { return steps.isEmpty ? 0.0 : 1.0 }
+        return Double(safeStepIndex) / Double(steps.count - 1)
+    }
+
+    private var stepTransitionAnimation: Animation? {
+        reduceMotion ? nil : .easeOut(duration: 0.16)
+    }
+
+    private var autoPlayTaskKey: String {
+        guard isAutoPlaying, let variant = activeVariant, steps.count > 1 else {
+            return "idle"
+        }
+        return "play|\(scenario.id)|\(variant.id)|\(reduceMotion ? 1 : 0)"
     }
 
     // MARK: - Body
@@ -78,13 +93,13 @@ public struct ReductionStepperView: View {
         VStack(alignment: .leading, spacing: compact ? 12 : 16) {
             if let variant = activeVariant, let step = activeStep {
                 headerAndVariantStrip(variant: variant)
-                progressSection
+                tactileStepScrubber
                 expressionWell(step: step, variant: variant)
                 ruleDetailCard(step: step)
                 controlsBar(variant: variant)
 
                 if !compact {
-                    allStepsDisclosure
+                    fullTrajectoryDisclosure
                 }
             } else {
                 emptyScenarioPlaceholder
@@ -99,14 +114,68 @@ public struct ReductionStepperView: View {
             RoundedRectangle(cornerRadius: EditorialMetrics.plateCornerRadius + 4, style: .continuous)
                 .strokeBorder(palette.hairline, lineWidth: palette.isHighContrast ? 1.5 : 1)
         )
+        .task(id: autoPlayTaskKey) {
+            guard isAutoPlaying, steps.count > 1 else { return }
+            let intervalNanos: UInt64 = reduceMotion ? 2_200_000_000 : 1_500_000_000
+
+            while !Task.isCancelled && isAutoPlaying {
+                do {
+                    try await Task.sleep(nanoseconds: intervalNanos)
+                } catch {
+                    return
+                }
+
+                guard !Task.isCancelled, isAutoPlaying else { return }
+
+                if safeStepIndex < steps.count - 1 {
+                    let nextIndex = safeStepIndex + 1
+                    if reduceMotion {
+                        currentStepIndex = nextIndex
+                    } else {
+                        withAnimation(.easeOut(duration: 0.16)) {
+                            currentStepIndex = nextIndex
+                        }
+                    }
+
+                    if nextIndex >= steps.count - 1 {
+                        isAutoPlaying = false
+                        return
+                    }
+                } else {
+                    isAutoPlaying = false
+                    return
+                }
+            }
+        }
+        .task(id: copyFeedbackNonce) {
+            guard copyFeedbackNonce > 0 else { return }
+            do {
+                try await Task.sleep(nanoseconds: 1_600_000_000)
+            } catch {
+                return
+            }
+            guard !Task.isCancelled else { return }
+            if reduceMotion {
+                didCopyExpression = false
+            } else {
+                withAnimation(.easeOut(duration: 0.16)) {
+                    didCopyExpression = false
+                }
+            }
+        }
         .onChange(of: scenario.id) { _, _ in
-            stopAutoPlay()
+            isAutoPlaying = false
             selectedVariantIndex = 0
             currentStepIndex = 0
             showAllSteps = false
+            didCopyExpression = false
+        }
+        .onChange(of: selectedVariantIndex) { _, _ in
+            isAutoPlaying = false
+            currentStepIndex = 0
         }
         .onDisappear {
-            stopAutoPlay()
+            isAutoPlaying = false
         }
         .accessibilityElement(children: .contain)
     }
@@ -140,13 +209,17 @@ public struct ReductionStepperView: View {
                 Text("Step \(safeStepIndex + 1) / \(max(steps.count, 1))")
                     .font(EditorialFonts.monoNumeral)
                     .fontWeight(.semibold)
-                    .foregroundStyle(palette.accent)
+                    .foregroundStyle(isAtLastStep ? palette.verified : palette.accent)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 4)
-                    .background(palette.accentTint, in: Capsule())
+                    .background(isAtLastStep ? palette.verifiedTint : palette.accentTint, in: Capsule())
                     .overlay(
                         Capsule()
-                            .strokeBorder(palette.accent.opacity(palette.isHighContrast ? 0.65 : 0.30), lineWidth: 1)
+                            .strokeBorder(
+                                (isAtLastStep ? palette.verified : palette.accent)
+                                    .opacity(palette.isHighContrast ? 0.65 : 0.30),
+                                lineWidth: 1
+                            )
                     )
                     .accessibilityLabel("当前第 \(safeStepIndex + 1) 步，共 \(steps.count) 步")
             }
@@ -155,42 +228,35 @@ public struct ReductionStepperView: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
                         ForEach(Array(scenario.variants.enumerated()), id: \.element.id) { idx, item in
-                            let isSelected = idx == min(max(selectedVariantIndex, 0), scenario.variants.count - 1)
+                            let isSelected = idx == safeVariantIndex
                             Button {
                                 selectVariant(idx)
                             } label: {
-                                ZStack {
-                                    if isSelected {
+                                Text(compact ? item.shortLabel : item.label)
+                                    .font(EditorialFonts.codeCaption)
+                                    .fontWeight(isSelected ? .semibold : .medium)
+                                    .foregroundStyle(
+                                        isSelected
+                                            ? (palette.isDark ? Color(hex: "#0F1115") : Color(hex: "#FCFBF8"))
+                                            : palette.ink
+                                    )
+                                    .lineLimit(1)
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 8)
+                                    .background(
                                         RoundedRectangle(cornerRadius: EditorialMetrics.chipCornerRadius, style: .continuous)
-                                            .fill(palette.accent)
-                                            .matchedGeometryEffect(id: "activeVariantPill", in: variantNamespace)
-                                    } else {
+                                            .fill(isSelected ? palette.accent : palette.linen)
+                                    )
+                                    .overlay(
                                         RoundedRectangle(cornerRadius: EditorialMetrics.chipCornerRadius, style: .continuous)
-                                            .fill(palette.linen)
-                                    }
-
-                                    Text(compact ? item.shortLabel : item.label)
-                                        .font(EditorialFonts.codeCaption)
-                                        .fontWeight(isSelected ? .semibold : .medium)
-                                        .foregroundStyle(
-                                            isSelected
-                                                ? (palette.isDark ? Color(hex: "#0F1115") : Color(hex: "#FCFBF8"))
-                                                : palette.ink
-                                        )
-                                        .lineLimit(1)
-                                        .padding(.horizontal, 12)
-                                        .padding(.vertical, 8)
-                                }
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: EditorialMetrics.chipCornerRadius, style: .continuous)
-                                        .strokeBorder(
-                                            isSelected ? palette.accent : palette.hairline,
-                                            lineWidth: palette.isHighContrast ? 1.4 : 1
-                                        )
-                                )
+                                            .strokeBorder(
+                                                isSelected ? palette.accent : palette.hairline,
+                                                lineWidth: palette.isHighContrast ? 1.4 : 1
+                                            )
+                                    )
                             }
                             .buttonStyle(.plain)
-                            .frame(minHeight: 38)
+                            .frame(minHeight: 36)
                             .hoverEffect(.highlight)
                             .accessibilityLabel("归约变体：\(item.label)")
                             .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : [.isButton])
@@ -210,37 +276,90 @@ public struct ReductionStepperView: View {
         }
     }
 
-    // MARK: - Segmented Step Progress Bar
+    // MARK: - Tactile Step Scrubber (Numbered Pills + Progress Track)
 
-    private var progressSection: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 5) {
-                ForEach(Array(steps.enumerated()), id: \.offset) { idx, step in
-                    let isCurrent = idx == safeStepIndex
-                    let isCompleted = idx < safeStepIndex
-                    let barColor: Color = {
-                        if isCurrent { return palette.warn }
-                        if isCompleted { return palette.accent }
-                        return palette.hairline
-                    }()
+    private var tactileStepScrubber: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            // Clickable numbered step pills for zero-lag direct seeking
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) {
+                    ForEach(Array(steps.enumerated()), id: \.offset) { idx, step in
+                        let isCurrent = idx == safeStepIndex
+                        let isCompleted = idx < safeStepIndex
+                        let isFinal = idx == steps.count - 1
 
-                    Button {
-                        jumpToStep(idx)
-                    } label: {
-                        Capsule()
-                            .fill(barColor)
-                            .frame(height: isCurrent ? 7 : 5)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 6)
-                            .contentShape(Rectangle())
+                        let activeFill: Color = isFinal ? palette.verified : palette.warn
+                        let pillFill: Color = {
+                            if isCurrent { return activeFill }
+                            if isCompleted { return palette.accentTint }
+                            return palette.linen
+                        }()
+
+                        let pillForeground: Color = {
+                            if isCurrent {
+                                return palette.isDark ? Color(hex: "#0F1115") : Color(hex: "#FCFBF8")
+                            }
+                            if isCompleted { return palette.accent }
+                            return palette.mutedInk
+                        }()
+
+                        let pillBorder: Color = {
+                            if isCurrent { return activeFill }
+                            if isCompleted { return palette.accent.opacity(palette.isHighContrast ? 0.65 : 0.30) }
+                            return palette.hairline
+                        }()
+
+                        Button {
+                            jumpToStep(idx)
+                        } label: {
+                            HStack(spacing: 4) {
+                                Text(String(format: "%02d", idx + 1))
+                                    .font(EditorialFonts.monoNumeral)
+                                    .fontWeight(isCurrent ? .bold : .medium)
+
+                                if isCurrent && isFinal {
+                                    Image(systemName: "checkmark")
+                                        .font(.caption2.weight(.bold))
+                                }
+                            }
+                            .foregroundStyle(pillForeground)
+                            .padding(.horizontal, compact ? 9 : 11)
+                            .frame(minWidth: compact ? 32 : 36, minHeight: compact ? 30 : 34)
+                            .background(Capsule(style: .continuous).fill(pillFill))
+                            .overlay(
+                                Capsule(style: .continuous)
+                                    .strokeBorder(pillBorder, lineWidth: palette.isHighContrast ? 1.4 : 0.9)
+                            )
+                            .contentShape(Capsule(style: .continuous))
+                        }
+                        .buttonStyle(.plain)
+                        .hoverEffect(.highlight)
+                        .accessibilityLabel("跳转至第 \(idx + 1) 步：\(step.rule)")
+                        .accessibilityAddTraits(isCurrent ? [.isButton, .isSelected] : [.isButton])
                     }
-                    .buttonStyle(.plain)
-                    .hoverEffect(.highlight)
-                    .accessibilityLabel("跳转至第 \(idx + 1) 步：\(step.rule)")
-                    .accessibilityAddTraits(isCurrent ? [.isButton, .isSelected] : [.isButton])
                 }
+                .padding(.vertical, 1)
             }
-            .animation(springAnimation, value: safeStepIndex)
+
+            // Continuous progress track
+            GeometryReader { geo in
+                let totalWidth = max(geo.size.width, 1.0)
+                let fillWidth = max(totalWidth * CGFloat(progressFraction), steps.isEmpty ? 0 : 8)
+
+                ZStack(alignment: .leading) {
+                    Capsule(style: .continuous)
+                        .fill(palette.hairline.opacity(palette.isDark ? 0.85 : 0.9))
+                        .frame(height: 4)
+
+                    Capsule(style: .continuous)
+                        .fill(isAtLastStep ? palette.verified : palette.accent)
+                        .frame(width: fillWidth, height: 4)
+                        .animation(stepTransitionAnimation, value: safeStepIndex)
+                }
+                .frame(maxHeight: .infinity, alignment: .center)
+            }
+            .frame(height: 8)
+            .accessibilityHidden(true)
 
             HStack {
                 Text("起始表达式")
@@ -254,7 +373,7 @@ public struct ReductionStepperView: View {
                         .font(EditorialFonts.monoBadge)
                         .foregroundStyle(palette.verified)
                 } else {
-                    Text("轻点进度段可直达任意步骤")
+                    Text("轻点步号直达任意归约步骤")
                         .font(EditorialFonts.monoBadge)
                         .foregroundStyle(palette.mutedInk)
                 }
@@ -262,14 +381,14 @@ public struct ReductionStepperView: View {
         }
     }
 
-    // MARK: - Active Expression Well
+    // MARK: - Obsidian Active Expression Well (GPU-Only Transitions)
 
     private func expressionWell(step: ReductionStep, variant: ReductionVariant) -> some View {
         let style = RuleKindPresentation(kind: step.ruleKind, isFinalStep: isAtLastStep)
         let redexAccent = style.redexHighlightColor(in: palette)
 
         return VStack(alignment: .leading, spacing: 0) {
-            // Top bar inside obsidian well
+            // Top telemetry bar inside obsidian well
             HStack(spacing: 10) {
                 HStack(spacing: 6) {
                     Circle()
@@ -280,6 +399,11 @@ public struct ReductionStepperView: View {
                     Text(isAtLastStep ? "NORMAL FORM" : "ACTIVE REDEX")
                         .font(EditorialFonts.monoBadge)
                         .foregroundStyle(redexAccent)
+
+                    Text("· \(style.badgeTitle)")
+                        .font(EditorialFonts.monoBadge)
+                        .foregroundStyle(palette.codeMuted)
+                        .lineLimit(1)
                 }
 
                 Spacer(minLength: 8)
@@ -287,15 +411,18 @@ public struct ReductionStepperView: View {
                 Button {
                     copyExpression(step.fullExpression)
                 } label: {
-                    Label(didCopyExpression ? "已复制" : "复制当前式", systemImage: didCopyExpression ? "checkmark" : "doc.on.doc")
-                        .font(EditorialFonts.codeCaption)
-                        .foregroundStyle(didCopyExpression ? palette.codeAccent : palette.codeMuted)
-                        .padding(.horizontal, 9)
-                        .padding(.vertical, 5)
-                        .background(
-                            RoundedRectangle(cornerRadius: 5, style: .continuous)
-                                .fill(Color.white.opacity(0.07))
-                        )
+                    Label(
+                        didCopyExpression ? "已复制" : "复制当前式",
+                        systemImage: didCopyExpression ? "checkmark" : "doc.on.doc"
+                    )
+                    .font(EditorialFonts.codeCaption)
+                    .foregroundStyle(didCopyExpression ? palette.codeAccent : palette.codeMuted)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 5)
+                    .background(
+                        RoundedRectangle(cornerRadius: 5, style: .continuous)
+                            .fill(Color.white.opacity(0.07))
+                    )
                 }
                 .buttonStyle(.plain)
                 .hoverEffect(.highlight)
@@ -309,7 +436,7 @@ public struct ReductionStepperView: View {
                 .fill(Color.white.opacity(palette.isHighContrast ? 0.24 : 0.10))
                 .frame(height: 1)
 
-            // Previous step ghost preview for equational continuity
+            // Previous step ghost line for equational continuity
             if let prev = previousStep {
                 HStack(spacing: 8) {
                     Text("前一步")
@@ -329,7 +456,7 @@ public struct ReductionStepperView: View {
                 .accessibilityLabel("前一步表达式：\(prev.fullExpression)")
             }
 
-            // Main Active Expression with matchedGeometryEffect on the active redex
+            // Main active expression with GPU-only opacity transition and crisp redex capsule
             ScrollView(.horizontal, showsIndicators: true) {
                 HStack(alignment: .center, spacing: 0) {
                     if !step.before.isEmpty {
@@ -341,21 +468,24 @@ public struct ReductionStepperView: View {
 
                     if !step.redex.isEmpty {
                         Text(step.redex)
-                            .font(compact ? EditorialFonts.codeInline.weight(.semibold) : .system(.title3, design: .monospaced).weight(.semibold))
+                            .font(
+                                compact
+                                    ? EditorialFonts.codeInline.weight(.semibold)
+                                    : .system(.title3, design: .monospaced).weight(.semibold)
+                            )
                             .foregroundStyle(Color(hex: "#FCFBF8"))
-                            .padding(.horizontal, 8)
+                            .padding(.horizontal, 9)
                             .padding(.vertical, 4)
                             .background(
-                                ZStack {
-                                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                        .fill(redexAccent.opacity(0.26))
-                                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                        .strokeBorder(redexAccent, lineWidth: palette.isHighContrast ? 2.0 : 1.5)
-                                }
-                                .matchedGeometryEffect(id: "activeRedexPlate", in: redexNamespace)
+                                Capsule(style: .continuous)
+                                    .fill(redexAccent.opacity(0.28))
+                            )
+                            .overlay(
+                                Capsule(style: .continuous)
+                                    .strokeBorder(redexAccent, lineWidth: palette.isHighContrast ? 2.0 : 1.5)
                             )
                             .fixedSize(horizontal: true, vertical: false)
-                            .padding(.horizontal, (step.before.isEmpty && step.after.isEmpty) ? 0 : 2)
+                            .padding(.horizontal, (step.before.isEmpty && step.after.isEmpty) ? 0 : 3)
                     }
 
                     if !step.after.isEmpty {
@@ -365,9 +495,11 @@ public struct ReductionStepperView: View {
                             .fixedSize(horizontal: true, vertical: false)
                     }
                 }
+                .id("\(variant.id)-\(safeStepIndex)")
+                .transition(.opacity)
                 .padding(.horizontal, 16)
                 .padding(.vertical, compact ? 14 : 20)
-                .animation(springAnimation, value: safeStepIndex)
+                .frame(minHeight: compact ? 52 : 68, alignment: .leading)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -391,13 +523,10 @@ public struct ReductionStepperView: View {
             Button("复制原始表达式", systemImage: "text.alignleft") {
                 copyExpression(variant.expression)
             }
-            Button("在 GHCi 中验证", systemImage: "play.fill") {
-                store.openInGhci(code: variant.ghciCode)
-            }
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel("当前归约表达式：\(step.fullExpression)，活跃归约子项：\(step.redex)")
-        .accessibilityHint("可拖放此表达式至其他工作区或长按复制")
+        .accessibilityHint("可拖放此表达式或长按复制")
     }
 
     // MARK: - Rule Explanation & Heap Note Card
@@ -464,19 +593,19 @@ public struct ReductionStepperView: View {
         )
     }
 
-    // MARK: - Playback & GHCi Controls
+    // MARK: - Playback & Copy Controls Bar
 
     private func controlsBar(variant: ReductionVariant) -> some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 10) {
                 stepNavigationButtons
                 Spacer(minLength: 8)
-                ghciVerifyButton(variant: variant)
+                copyOriginalButton(variant: variant)
             }
 
             VStack(alignment: .leading, spacing: 10) {
                 stepNavigationButtons
-                ghciVerifyButton(variant: variant)
+                copyOriginalButton(variant: variant)
             }
         }
     }
@@ -514,11 +643,13 @@ public struct ReductionStepperView: View {
                 )
             }
             .buttonStyle(EditorialPrimaryButtonStyle(compact: compact))
+            .disabled(steps.count <= 1)
+            .opacity(steps.count <= 1 ? 0.45 : 1.0)
             .accessibilityLabel(isAutoPlaying ? "暂停自动归约步进" : "开始自动归约步进")
             .accessibilityHint(
                 reduceMotion
-                    ? "已开启减弱动态效果，将以较慢间隔静默切换步骤"
-                    : "每 1.4 秒自动推进一步归约"
+                    ? "已开启减弱动态效果，将以较慢间隔切换步骤"
+                    : "每 1.5 秒自动推进一步归约"
             )
 
             Button {
@@ -533,20 +664,19 @@ public struct ReductionStepperView: View {
         }
     }
 
-    private func ghciVerifyButton(variant: ReductionVariant) -> some View {
+    private func copyOriginalButton(variant: ReductionVariant) -> some View {
         Button {
-            store.openInGhci(code: variant.ghciCode, command: .eval, autoRun: true)
+            copyExpression(variant.expression)
         } label: {
-            Label("在 GHCi 验证", systemImage: "terminal")
+            Label("复制起始式", systemImage: "doc.on.doc")
         }
-        .buttonStyle(EditorialOutlineButtonStyle(compact: compact, tint: palette.accent))
-        .accessibilityLabel("在 GHCi 中验证表达式 \(variant.ghciCode)")
-        .accessibilityHint("打开 GHCi 面板并自动求值当前变体")
+        .buttonStyle(EditorialOutlineButtonStyle(compact: compact, tint: palette.secondaryInk))
+        .accessibilityLabel("复制起始表达式 \(variant.expression)")
     }
 
-    // MARK: - Expandable All Steps Timeline
+    // MARK: - Expandable Full Reduction Trajectory Timeline (!compact)
 
-    private var allStepsDisclosure: some View {
+    private var fullTrajectoryDisclosure: some View {
         VStack(alignment: .leading, spacing: 10) {
             HairlineDivider()
 
@@ -554,7 +684,7 @@ public struct ReductionStepperView: View {
                 if reduceMotion {
                     showAllSteps.toggle()
                 } else {
-                    withAnimation(.easeInOut(duration: 0.22)) {
+                    withAnimation(.easeOut(duration: 0.18)) {
                         showAllSteps.toggle()
                     }
                 }
@@ -565,7 +695,7 @@ public struct ReductionStepperView: View {
                         .foregroundStyle(palette.accent)
                         .frame(width: 14)
 
-                    Text("全部步骤一览")
+                    Text("完整归约轨迹")
                         .font(EditorialFonts.captionProse)
                         .fontWeight(EditorialFonts.weight(for: legibilityWeight, regular: .semibold, bold: .bold))
                         .foregroundStyle(palette.ink)
@@ -585,7 +715,7 @@ public struct ReductionStepperView: View {
             }
             .buttonStyle(.plain)
             .hoverEffect(.highlight)
-            .accessibilityLabel(showAllSteps ? "收起全部归约步骤一览" : "展开全部 \(steps.count) 步归约一览")
+            .accessibilityLabel(showAllSteps ? "收起完整归约轨迹" : "展开完整归约轨迹，共 \(steps.count) 步")
 
             if showAllSteps {
                 VStack(alignment: .leading, spacing: 8) {
@@ -642,6 +772,7 @@ public struct ReductionStepperView: View {
                         .accessibilityAddTraits(isCurrent ? [.isButton, .isSelected] : [.isButton])
                     }
                 }
+                .transition(.opacity)
             }
         }
     }
@@ -657,15 +788,15 @@ public struct ReductionStepperView: View {
         .padding(.vertical, 12)
     }
 
-    // MARK: - Actions & Auto-Play
+    // MARK: - Actions
 
     private func selectVariant(_ index: Int) {
-        stopAutoPlay()
+        isAutoPlaying = false
         if reduceMotion {
             selectedVariantIndex = index
             currentStepIndex = 0
         } else {
-            withAnimation(springAnimation) {
+            withAnimation(.easeOut(duration: 0.14)) {
                 selectedVariantIndex = index
                 currentStepIndex = 0
             }
@@ -673,113 +804,76 @@ public struct ReductionStepperView: View {
     }
 
     private func jumpToStep(_ index: Int) {
-        stopAutoPlay()
+        isAutoPlaying = false
         let clamped = min(max(index, 0), max(steps.count - 1, 0))
         if reduceMotion {
             currentStepIndex = clamped
         } else {
-            withAnimation(springAnimation) {
+            withAnimation(stepTransitionAnimation) {
                 currentStepIndex = clamped
             }
         }
     }
 
     private func resetSteps() {
-        stopAutoPlay()
+        isAutoPlaying = false
         if reduceMotion {
             currentStepIndex = 0
         } else {
-            withAnimation(springAnimation) {
+            withAnimation(stepTransitionAnimation) {
                 currentStepIndex = 0
             }
         }
     }
 
     private func stepBackward() {
-        stopAutoPlay()
+        isAutoPlaying = false
         guard safeStepIndex > 0 else { return }
+        let target = safeStepIndex - 1
         if reduceMotion {
-            currentStepIndex = safeStepIndex - 1
+            currentStepIndex = target
         } else {
-            withAnimation(springAnimation) {
-                currentStepIndex = safeStepIndex - 1
+            withAnimation(stepTransitionAnimation) {
+                currentStepIndex = target
             }
         }
     }
 
     private func stepForward() {
-        stopAutoPlay()
+        isAutoPlaying = false
         guard safeStepIndex < steps.count - 1 else { return }
+        let target = safeStepIndex + 1
         if reduceMotion {
-            currentStepIndex = safeStepIndex + 1
+            currentStepIndex = target
         } else {
-            withAnimation(springAnimation) {
-                currentStepIndex = safeStepIndex + 1
+            withAnimation(stepTransitionAnimation) {
+                currentStepIndex = target
             }
         }
     }
 
     private func toggleAutoPlay() {
+        guard steps.count > 1 else { return }
         if isAutoPlaying {
-            stopAutoPlay()
+            isAutoPlaying = false
             return
         }
-
         if isAtLastStep {
             currentStepIndex = 0
         }
-
         isAutoPlaying = true
-        let stepIntervalNanos: UInt64 = reduceMotion ? 2_400_000_000 : 1_400_000_000
-
-        autoPlayTask?.cancel()
-        autoPlayTask = Task {
-            while !Task.isCancelled {
-                try? await Task.sleep(nanoseconds: stepIntervalNanos)
-                guard !Task.isCancelled else { break }
-
-                let shouldContinue = await MainActor.run { () -> Bool in
-                    guard isAutoPlaying else { return false }
-                    if currentStepIndex < steps.count - 1 {
-                        if reduceMotion {
-                            currentStepIndex += 1
-                        } else {
-                            withAnimation(.spring(response: 0.36, dampingFraction: 0.84)) {
-                                currentStepIndex += 1
-                            }
-                        }
-                        return currentStepIndex < steps.count - 1
-                    } else {
-                        isAutoPlaying = false
-                        return false
-                    }
-                }
-
-                if !shouldContinue {
-                    await MainActor.run {
-                        isAutoPlaying = false
-                    }
-                    break
-                }
-            }
-        }
-    }
-
-    private func stopAutoPlay() {
-        autoPlayTask?.cancel()
-        autoPlayTask = nil
-        isAutoPlaying = false
     }
 
     private func copyExpression(_ text: String) {
         UIPasteboard.general.string = text
-        didCopyExpression = true
-        Task {
-            try? await Task.sleep(nanoseconds: 1_600_000_000)
-            await MainActor.run {
-                didCopyExpression = false
+        if reduceMotion {
+            didCopyExpression = true
+        } else {
+            withAnimation(.easeOut(duration: 0.14)) {
+                didCopyExpression = true
             }
         }
+        copyFeedbackNonce += 1
     }
 }
 

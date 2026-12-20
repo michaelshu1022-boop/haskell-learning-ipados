@@ -1,20 +1,5 @@
 [
   {
-    "id": "lottie-lambda-masthead-pulse",
-    "title": "λ 演算脉冲徽记",
-    "subtitle": "Lambda Calculus · 抽象与归约之源",
-    "description": "以植物松青与墨炭勾勒的几何 λ 字形描边与双层轨道环，象征函数抽象（Abstraction）与 β-归约（Application）的静谧数学韵律。",
-    "kind": "lottie",
-    "resourceName": "lambda_masthead_pulse",
-    "durationLabel": "0:03",
-    "concepts": [
-      "λ 抽象",
-      "纯函数无副作用",
-      "引用透明"
-    ],
-    "relatedChapterId": 1
-  },
-  {
     "id": "lottie-fold-reduction-flow",
     "title": "Fold 归约轨迹：foldr 与 foldl' 实时对比",
     "subtitle": "右结合构造括号 vs 严格滑动累加器",
@@ -90,10 +75,40 @@
     "relatedChapterId": 3
   },
   {
+    "id": "lottie-state-monad-threading",
+    "title": "State Monad 不可变状态穿线",
+    "subtitle": "s0 → s1 → s2 · 纯函数状态演化",
+    "description": "直观演示 State s a 如何把看似可变的局部状态化作不可变令牌 s0 → s1 → s2，经由 (>>=) 沿纯函数管道依次穿线并在每步产出 (a, s') 二元组。",
+    "kind": "lottie",
+    "resourceName": "state_monad_threading",
+    "durationLabel": "0:04",
+    "concepts": [
+      "s -> (a, s) 状态转换",
+      "(>>=) 隐式穿线",
+      "零可变内存"
+    ],
+    "relatedChapterId": 13
+  },
+  {
+    "id": "lottie-functor-fusion-pipeline",
+    "title": "Functor 融合定律与零中间分配",
+    "subtitle": "fmap f . fmap g == fmap (f . g)",
+    "description": "对照未融合的两次遍历（构造并丢弃中间列表）与融合后的单次直通管道 fmap (f . g)，展示范畴组合律如何直接驱动 GHC 流融合优化。",
+    "kind": "lottie",
+    "resourceName": "functor_fusion_pipeline",
+    "durationLabel": "0:04",
+    "concepts": [
+      "Functor 组合律",
+      "单次遍历融合",
+      "零中间结构分配"
+    ],
+    "relatedChapterId": 11
+  },
+  {
     "id": "lottie-chapter-complete-seal",
     "title": "章节研读完成印章",
     "subtitle": "Editorial Monograph Seal",
-    "description": "手绘描边圆印与植物松青校验勾号，辅以八道细微墨线放射星芒，用于庆祝章节精读、测验满分与 H-99 题解通过。",
+    "description": "手绘描边圆印与植物松青校验勾号，辅以八道细微墨线放射星芒，用于庆祝章节精读完成、测验满分与类型空洞挑战通关。",
     "kind": "lottie",
     "resourceName": "chapter_complete_seal",
     "durationLabel": "0:01.5",

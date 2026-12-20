@@ -12,7 +12,7 @@ private enum ChapterSidebarFilter: String, CaseIterable, Identifiable {
     var label: String {
         switch self {
         case .all: return "全部"
-        case .bookmarked: return "已收藏"
+        case .bookmarked: return "收藏"
         case .unread: return "未读"
         }
     }
@@ -41,12 +41,15 @@ public struct ChapterSidebarView: View {
     @Environment(\.legibilityWeight) private var legibilityWeight
 
     @State private var searchText: String = ""
-    @State private var activeFilter: ChapterSidebarFilter = .all
+    @State private var activeFilterRaw: String = ChapterSidebarFilter.all.rawValue
     @State private var expandedChapterIds: Set<Int> = []
-    @FocusState private var isSearchFocused: Bool
 
     public init(selectedSectionId: Binding<String?> = .constant(nil)) {
         self._selectedSectionId = selectedSectionId
+    }
+
+    private var activeFilter: ChapterSidebarFilter {
+        ChapterSidebarFilter(rawValue: activeFilterRaw) ?? .all
     }
 
     private var completedCount: Int {
@@ -57,9 +60,33 @@ public struct ChapterSidebarView: View {
         max(repository.chapters.count, 14)
     }
 
+    private var unreadCount: Int {
+        max(0, repository.chapters.count - store.completedChapterIds.count)
+    }
+
     private var progressFraction: Double {
         guard totalChapters > 0 else { return 0 }
         return min(1.0, max(0.0, Double(completedCount) / Double(totalChapters)))
+    }
+
+    private var filterChipItems: [EditorialFilterChipItem] {
+        [
+            EditorialFilterChipItem(
+                id: ChapterSidebarFilter.all.rawValue,
+                label: ChapterSidebarFilter.all.label,
+                count: repository.chapters.count
+            ),
+            EditorialFilterChipItem(
+                id: ChapterSidebarFilter.bookmarked.rawValue,
+                label: ChapterSidebarFilter.bookmarked.label,
+                count: store.bookmarkedChapterIds.count
+            ),
+            EditorialFilterChipItem(
+                id: ChapterSidebarFilter.unread.rawValue,
+                label: ChapterSidebarFilter.unread.label,
+                count: unreadCount
+            )
+        ]
     }
 
     private var filteredChapters: [Chapter] {
@@ -117,7 +144,25 @@ public struct ChapterSidebarView: View {
 
     public var body: some View {
         VStack(spacing: 0) {
-            sidebarHeader
+            // Unified Editorial Directory Header
+            EditorialDirectoryHeader(
+                kicker: "MONOGRAPH · 14 章",
+                title: "精读目录",
+                countText: "\(completedCount)/\(totalChapters)",
+                searchText: $searchText,
+                searchPlaceholder: "搜索章节、小节或主题…"
+            )
+
+            // Hairline reading completion progress strip
+            readingProgressStrip
+
+            // Unified Filter Chip Bar (全部 / 收藏 / 未读)
+            EditorialFilterChipBar(
+                items: filterChipItems,
+                selection: $activeFilterRaw,
+                horizontalPadding: 14
+            )
+
             HairlineDivider()
 
             if !repository.isCoreLoaded && repository.chapters.isEmpty {
@@ -129,7 +174,7 @@ public struct ChapterSidebarView: View {
                         .foregroundStyle(palette.secondaryInk)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(palette.canvas)
+                .background(palette.folio)
             } else if groupedStages.isEmpty {
                 emptySearchState
             } else {
@@ -139,14 +184,14 @@ public struct ChapterSidebarView: View {
                             stageSection(group)
                         }
                     }
-                    .padding(.horizontal, 12)
-                    .padding(.top, 14)
+                    .padding(.horizontal, 10)
+                    .padding(.top, 12)
                     .padding(.bottom, 28)
                 }
-                .background(palette.canvas)
+                .background(palette.folio)
             }
         }
-        .background(palette.canvas)
+        .background(palette.folio)
         .onAppear {
             expandedChapterIds.insert(store.activeChapterId)
         }
@@ -155,152 +200,29 @@ public struct ChapterSidebarView: View {
         }
     }
 
-    // MARK: - Header & Search
+    // MARK: - Reading Progress Strip
 
-    private var sidebarHeader: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            // Editorial masthead & reading progress
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("LYAH · 精读目录")
-                        .font(EditorialFonts.monoNumeral)
-                        .foregroundStyle(palette.accent)
-                    Text("Haskell 函数式精读")
-                        .font(EditorialFonts.cardTitle)
-                        .foregroundStyle(palette.ink)
-                }
-
-                Spacer(minLength: 6)
-
-                HStack(spacing: 5) {
-                    Circle()
-                        .fill(palette.verified)
-                        .frame(width: 6, height: 6)
-                        .accessibilityHidden(true)
-                    Text("\(completedCount)/\(totalChapters)")
-                        .font(EditorialFonts.monoNumeral)
-                        .foregroundStyle(palette.secondaryInk)
-                }
-                .accessibilityElement(children: .combine)
-                .accessibilityLabel("已完成 \(completedCount) 章，共 \(totalChapters) 章")
-            }
-
-            // Hairline completion progress bar
-            GeometryReader { geo in
-                ZStack(alignment: .leading) {
-                    Capsule()
-                        .fill(palette.hairline)
-                    Capsule()
-                        .fill(palette.verified)
-                        .frame(width: max(0, geo.size.width * CGFloat(progressFraction)))
-                        .animation(reduceMotion ? nil : .easeOut(duration: 0.25), value: progressFraction)
-                }
-            }
-            .frame(height: 3)
-            .accessibilityHidden(true)
-
-            // Search Field
-            HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass")
-                    .font(.footnote)
-                    .foregroundStyle(palette.mutedInk)
-                    .accessibilityHidden(true)
-
-                TextField("搜索章节、小节或主题…", text: $searchText)
-                    .font(EditorialFonts.captionProse)
-                    .foregroundStyle(palette.ink)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled(true)
-                    .focused($isSearchFocused)
-                    .accessibilityLabel("搜索章节或小节")
-
-                if !searchText.isEmpty {
-                    Button {
-                        searchText = ""
-                    } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .font(.footnote)
-                            .foregroundStyle(palette.mutedInk)
-                    }
-                    .buttonStyle(.plain)
-                    .hoverEffect(.highlight)
-                    .accessibilityLabel("清除搜索内容")
-                }
-            }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 7)
-            .background(
-                RoundedRectangle(cornerRadius: EditorialMetrics.chipCornerRadius, style: .continuous)
-                    .fill(palette.folio)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: EditorialMetrics.chipCornerRadius, style: .continuous)
-                    .strokeBorder(
-                        isSearchFocused ? palette.accent : palette.hairline,
-                        lineWidth: isSearchFocused ? 1.25 : 1
-                    )
-            )
-
-            // Filter Strip
-            HStack(spacing: 6) {
-                ForEach(ChapterSidebarFilter.allCases) { filter in
-                    let isSelected = activeFilter == filter
-                    Button {
-                        if reduceMotion {
-                            activeFilter = filter
-                        } else {
-                            withAnimation(.easeOut(duration: 0.16)) {
-                                activeFilter = filter
-                            }
-                        }
-                    } label: {
-                        Text(filterLabel(for: filter))
-                            .font(EditorialFonts.monoBadge)
-                            .foregroundStyle(isSelected ? palette.accent : palette.secondaryInk)
-                            .padding(.horizontal, 9)
-                            .padding(.vertical, 5)
-                            .frame(maxWidth: .infinity)
-                            .background(
-                                RoundedRectangle(cornerRadius: EditorialMetrics.chipCornerRadius, style: .continuous)
-                                    .fill(isSelected ? palette.accentTint : palette.folio)
-                            )
-                            .overlay(
-                                RoundedRectangle(cornerRadius: EditorialMetrics.chipCornerRadius, style: .continuous)
-                                    .strokeBorder(
-                                        isSelected ? palette.accent.opacity(0.45) : palette.hairline,
-                                        lineWidth: palette.isHighContrast ? 1.25 : 0.75
-                                    )
-                            )
-                    }
-                    .buttonStyle(.plain)
-                    .hoverEffect(.highlight)
-                    .accessibilityLabel("筛选：\(filter.label)")
-                    .accessibilityAddTraits(isSelected ? .isSelected : [])
-                }
+    private var readingProgressStrip: some View {
+        GeometryReader { geo in
+            ZStack(alignment: .leading) {
+                Rectangle()
+                    .fill(palette.hairline.opacity(0.65))
+                Rectangle()
+                    .fill(palette.verified)
+                    .frame(width: max(0, geo.size.width * CGFloat(progressFraction)))
+                    .animation(reduceMotion ? nil : .easeOut(duration: 0.24), value: progressFraction)
             }
         }
-        .padding(.horizontal, 14)
-        .padding(.top, 12)
-        .padding(.bottom, 12)
-        .background(palette.canvas)
-    }
-
-    private func filterLabel(for filter: ChapterSidebarFilter) -> String {
-        switch filter {
-        case .all:
-            return "全部 \(repository.chapters.count)"
-        case .bookmarked:
-            return "收藏 \(store.bookmarkedChapterIds.count)"
-        case .unread:
-            let unread = max(0, repository.chapters.count - store.completedChapterIds.count)
-            return "未读 \(unread)"
-        }
+        .frame(height: 2.5)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("精读总进度")
+        .accessibilityValue("已完成 \(completedCount) 章，共 \(totalChapters) 章")
     }
 
     // MARK: - Stage Section
 
     private func stageSection(_ group: ChapterStageGroup) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 8) {
                 Text(group.stageLabel)
                     .font(EditorialFonts.monoBadge)
@@ -313,8 +235,8 @@ public struct ChapterSidebarView: View {
                     .frame(height: 1)
                     .accessibilityHidden(true)
             }
-            .padding(.horizontal, 6)
-            .padding(.bottom, 2)
+            .padding(.horizontal, 8)
+            .padding(.bottom, 3)
             .accessibilityAddTraits(.isHeader)
 
             ForEach(group.chapters) { chapter in
@@ -323,7 +245,7 @@ public struct ChapterSidebarView: View {
         }
     }
 
-    // MARK: - Chapter Row + Expandable Section Anchors
+    // MARK: - Unified Chapter Directory Row + Expandable Section Anchors
 
     private func chapterRowBlock(_ chapter: Chapter) -> some View {
         let isActive = store.activeChapterId == chapter.id
@@ -331,15 +253,33 @@ public struct ChapterSidebarView: View {
         let isBookmarked = store.bookmarkedChapterIds.contains(chapter.id)
         let isExpanded = isActive && expandedChapterIds.contains(chapter.id)
 
-        return VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .top, spacing: 10) {
-                // Active indicator & chapter number + 6pt Sage completion dot
-                VStack(alignment: .center, spacing: 5) {
-                    Text(chapter.formattedNumber)
-                        .font(EditorialFonts.monoNumeral)
-                        .fontWeight(isActive ? .semibold : .regular)
-                        .foregroundStyle(isActive ? palette.accent : palette.mutedInk)
+        let subtitleText: String = {
+            var parts = ["\(chapter.readingMinutes) 分钟", "\(chapter.sections.count) 节"]
+            if isCompleted {
+                parts.append("已精读")
+            }
+            return parts.joined(separator: " · ")
+        }()
 
+        return VStack(alignment: .leading, spacing: 3) {
+            EditorialDirectoryRow(
+                indexBadge: chapter.formattedNumber,
+                title: chapter.title,
+                subtitle: subtitleText,
+                isSelected: isActive,
+                action: {
+                    selectChapter(chapter)
+                }
+            ) {
+                HStack(spacing: 6) {
+                    if isBookmarked {
+                        Image(systemName: "bookmark.fill")
+                            .font(.caption2)
+                            .foregroundStyle(palette.accent)
+                            .accessibilityHidden(true)
+                    }
+
+                    // 6pt Sage completion dot
                     if isCompleted {
                         Circle()
                             .fill(palette.verified)
@@ -351,94 +291,16 @@ public struct ChapterSidebarView: View {
                             .frame(width: 6, height: 6)
                             .accessibilityHidden(true)
                     }
-                }
-                .frame(width: 22)
-                .padding(.top, 2)
 
-                // Title & metadata
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text(chapter.title)
-                            .font(EditorialFonts.captionProse)
-                            .fontWeight(
-                                EditorialFonts.weight(
-                                    for: legibilityWeight,
-                                    regular: isActive ? .semibold : .medium,
-                                    bold: .bold
-                                )
-                            )
-                            .foregroundStyle(isActive ? palette.ink : palette.ink.opacity(0.92))
-                            .lineLimit(2)
-                            .multilineTextAlignment(.leading)
-
-                        Spacer(minLength: 4)
-
-                        if isBookmarked {
-                            Image(systemName: "bookmark.fill")
-                                .font(.caption2)
-                                .foregroundStyle(palette.accent)
-                                .accessibilityHidden(true)
-                        }
-                    }
-
-                    HStack(spacing: 8) {
-                        Text("\(chapter.readingMinutes) 分钟")
-                            .font(EditorialFonts.monoBadge)
-                            .foregroundStyle(palette.mutedInk)
-
-                        Text("·")
-                            .font(EditorialFonts.monoBadge)
-                            .foregroundStyle(palette.mutedInk)
+                    if isActive && !chapter.sections.isEmpty {
+                        Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(palette.accent)
+                            .frame(width: 14)
                             .accessibilityHidden(true)
-
-                        Text("\(chapter.sections.count) 节")
-                            .font(EditorialFonts.monoBadge)
-                            .foregroundStyle(palette.mutedInk)
-
-                        if isCompleted {
-                            Text("· 已精读")
-                                .font(EditorialFonts.monoBadge)
-                                .foregroundStyle(palette.verified)
-                        }
-
-                        Spacer(minLength: 4)
-
-                        if isActive && !chapter.sections.isEmpty {
-                            Button {
-                                toggleExpanded(chapter.id)
-                            } label: {
-                                Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
-                                    .font(.caption2.weight(.semibold))
-                                    .foregroundStyle(palette.accent)
-                                    .frame(width: 24, height: 22)
-                                    .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            .hoverEffect(.highlight)
-                            .accessibilityLabel(isExpanded ? "折叠本章小节目录" : "展开本章小节目录")
-                        }
                     }
                 }
             }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 9)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(
-                RoundedRectangle(cornerRadius: EditorialMetrics.chipCornerRadius + 2, style: .continuous)
-                    .fill(isActive ? palette.accentTint : Color.clear)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: EditorialMetrics.chipCornerRadius + 2, style: .continuous)
-                    .strokeBorder(
-                        isActive ? palette.accent.opacity(palette.isHighContrast ? 0.65 : 0.30) : Color.clear,
-                        lineWidth: palette.isHighContrast ? 1.25 : 1
-                    )
-            )
-            .contentShape(RoundedRectangle(cornerRadius: EditorialMetrics.chipCornerRadius + 2, style: .continuous))
-            .onTapGesture {
-                selectChapter(chapter)
-            }
-            .hoverEffect(.highlight)
             .contextMenu {
                 Button {
                     store.toggleChapterCompleted(chapter.id, chapterTitle: chapter.title)
@@ -466,16 +328,7 @@ public struct ChapterSidebarView: View {
                     Label("在新窗口打开", systemImage: "macwindow.badge.plus")
                 }
             }
-            .accessibilityElement(children: .combine)
-            .accessibilityLabel(
-                chapterAccessibilityLabel(
-                    chapter: chapter,
-                    isCompleted: isCompleted,
-                    isBookmarked: isBookmarked
-                )
-            )
-            .accessibilityHint("轻点阅读本章，长按或右键打开章节操作菜单")
-            .accessibilityAddTraits(isActive ? [.isButton, .isSelected] : .isButton)
+            .accessibilityHint("轻点阅读本章或展开小节目录，长按或右键打开章节操作菜单")
 
             // Expandable in-chapter section anchors when active
             if isExpanded && !chapter.sections.isEmpty {
@@ -486,6 +339,7 @@ public struct ChapterSidebarView: View {
                             store.activeChapterId = chapter.id
                             store.activeMode = .reader
                             selectedSectionId = section.id
+                            store.showDirectoryInCompact = false
                         } label: {
                             HStack(alignment: .firstTextBaseline, spacing: 8) {
                                 Text(String(format: "%02d", index + 1))
@@ -506,7 +360,7 @@ public struct ChapterSidebarView: View {
                             .padding(.vertical, 6)
                             .background(
                                 RoundedRectangle(cornerRadius: EditorialMetrics.chipCornerRadius, style: .continuous)
-                                    .fill(isSectionSelected ? palette.folio : Color.clear)
+                                    .fill(isSectionSelected ? palette.accentTint : Color.clear)
                             )
                             .contentShape(RoundedRectangle(cornerRadius: EditorialMetrics.chipCornerRadius, style: .continuous))
                         }
@@ -514,7 +368,7 @@ public struct ChapterSidebarView: View {
                         .hoverEffect(.highlight)
                         .accessibilityLabel("第 \(index + 1) 节：\(section.heading)")
                         .accessibilityHint("轻点跳转至正文对应小节")
-                        .accessibilityAddTraits(isSectionSelected ? .isSelected : [])
+                        .accessibilityAddTraits(isSectionSelected ? [.isButton, .isSelected] : [.isButton])
                     }
                 }
                 .padding(.leading, 22)
@@ -523,7 +377,7 @@ public struct ChapterSidebarView: View {
                     Rectangle()
                         .fill(palette.hairline)
                         .frame(width: 1)
-                        .padding(.leading, 18)
+                        .padding(.leading, 16)
                         .padding(.vertical, 6)
                         .accessibilityHidden(true)
                 }
@@ -548,14 +402,14 @@ public struct ChapterSidebarView: View {
 
             Button("重置筛选") {
                 searchText = ""
-                activeFilter = .all
+                activeFilterRaw = ChapterSidebarFilter.all.rawValue
             }
             .buttonStyle(EditorialOutlineButtonStyle(compact: true))
             .padding(.top, 4)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding(24)
-        .background(palette.canvas)
+        .background(palette.folio)
     }
 
     // MARK: - Actions
@@ -566,6 +420,7 @@ public struct ChapterSidebarView: View {
         store.activeMode = .reader
         if changingChapter {
             selectedSectionId = nil
+            store.showDirectoryInCompact = false
             if reduceMotion {
                 expandedChapterIds.insert(chapter.id)
             } else {
@@ -593,20 +448,5 @@ public struct ChapterSidebarView: View {
                 update()
             }
         }
-    }
-
-    private func chapterAccessibilityLabel(
-        chapter: Chapter,
-        isCompleted: Bool,
-        isBookmarked: Bool
-    ) -> String {
-        var parts: [String] = [
-            "第 \(chapter.id) 章",
-            chapter.title,
-            "预计阅读 \(chapter.readingMinutes) 分钟"
-        ]
-        if isCompleted { parts.append("已精读") }
-        if isBookmarked { parts.append("已收藏") }
-        return parts.joined(separator: "，")
     }
 }

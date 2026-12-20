@@ -45,6 +45,32 @@ public enum ReaderTheme: String, CaseIterable, Codable, Sendable, Identifiable {
     }
 }
 
+// MARK: - Editorial Syntax Palette (Obsidian Code Well)
+
+public struct EditorialSyntaxColors: Sendable, Equatable {
+    public let plain: Color
+    public let keyword: Color
+    public let typeName: Color
+    public let operatorToken: Color
+    public let stringLiteral: Color
+    public let numberLiteral: Color
+    public let comment: Color
+    public let pragma: Color
+
+    public static func resolved(highContrast: Bool = false) -> EditorialSyntaxColors {
+        EditorialSyntaxColors(
+            plain: highContrast ? Color(hex: "#F4F6FA") : Color(hex: "#E8ECF2"),
+            keyword: highContrast ? Color(hex: "#8CE0D1") : Color(hex: "#74BFB2"),
+            typeName: highContrast ? Color(hex: "#F6CA92") : Color(hex: "#E8B87D"),
+            operatorToken: highContrast ? Color(hex: "#BDCBF0") : Color(hex: "#A6B5D9"),
+            stringLiteral: highContrast ? Color(hex: "#B1E0A8") : Color(hex: "#98C98F"),
+            numberLiteral: highContrast ? Color(hex: "#F2AD8E") : Color(hex: "#E09675"),
+            comment: highContrast ? Color(hex: "#A8B2C2") : Color(hex: "#8891A0"),
+            pragma: highContrast ? Color(hex: "#D5B8F5") : Color(hex: "#C0A3E0")
+        )
+    }
+}
+
 // MARK: - Editorial Palette
 
 public struct EditorialPalette: Sendable, Equatable {
@@ -66,7 +92,7 @@ public struct EditorialPalette: Sendable, Equatable {
     public let accentDeep: Color
     public let accentTint: Color
 
-    // Code well & terminal
+    // Code well & syntax plate
     public let codeWell: Color
     public let codeInk: Color
     public let codeMuted: Color
@@ -86,6 +112,10 @@ public struct EditorialPalette: Sendable, Equatable {
 
     public var isDark: Bool {
         theme == .ink
+    }
+
+    public var syntaxColors: EditorialSyntaxColors {
+        EditorialSyntaxColors.resolved(highContrast: isHighContrast)
     }
 
     public static let paper = EditorialPalette.forTheme(.paper, highContrast: false)
@@ -261,7 +291,7 @@ public enum EditorialFonts {
         .system(.footnote, design: .default)
     }
 
-    /// Code plates and GHCi blocks — scales with Dynamic Type `.callout`.
+    /// Code plates — scales with Dynamic Type `.callout`.
     public static var codeBody: Font {
         .system(.callout, design: .monospaced)
     }
@@ -299,6 +329,12 @@ public enum EditorialFonts {
 // MARK: - Editorial Layout Metrics
 
 public enum EditorialMetrics {
+    /// Unified left directory column width on Regular-width iPad layouts.
+    public static let directoryWidth: CGFloat = 304
+
+    /// Minimum row height inside unified editorial directories.
+    public static let directoryRowMinHeight: CGFloat = 48
+
     /// Comfortable reading prose measure (~72ch).
     public static let proseMaxWidth: CGFloat = 720
 

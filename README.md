@@ -1,23 +1,23 @@
-# λ Haskell — iPadOS 原生交互式学习专著
+# λ Haskell — iPadOS 原生交互式学习专著（V2 Editorial Studio）
 
-> **Learn You a Haskell for Great Good!** 中文精读专著与函数式交互实验平台 — 专为 **iPadOS 17.7.8+** 与 **Xcode 26.6** 打造的原生 SwiftUI 应用（零外部第三方包依赖，开箱离线编译与运行）。
+> **Learn You a Haskell for Great Good!** 出版级中文交互精读专著与纯函数式可视化实验平台 — 专为 **iPadOS 17.7.8+** 与 **Xcode 26.6** 打造的原生 SwiftUI 应用（零外部第三方包依赖，100% 离线编译与运行，ProMotion 120Hz 锁帧渲染）。
 
 ---
 
-## 核心架构与功能亮点 / Architecture & Highlights
+## V2 Editorial Studio 架构与核心亮点
 
-| 模块 | 内容与交互体验 |
+V2 采用统一沉静的 **Editorial Studio** 空间体系：左侧恒定 `220–252pt` 6 模式主导航栏（静态 `λ` 出版印记，零旋转干扰动画）+ 全部 6 个学习模块共用统一的 `EditorialDirectoryLayout` 左侧目录列与右侧专著画布，搭配自研缓存词法高亮（`HaskellSyntaxHighlighter`）与预编译 120fps Lottie V2 引擎。
+
+| 模块 | 内容深度与交互体验 |
 | :--- | :--- |
-| **14 章精读专著 (`Reader`)** | 完整覆盖 LYAH 14 章中文精读，采用 *Warm Paper（暖纸）* 与 *Deep Ink（深墨）* 出版级双主题排版、72ch 黄金阅读行宽、命令式 vs. Haskell 代码对比、等式推导步进、易错点警示条（Pitfall Callout）、GHC 扩展速览、章节随堂测验与 Apple Pencil 演算笔记。 |
-| **归约步进实验室 (`Reduction Lab`)** | 8 套可逐帧推演的 Call-by-Need 惰性求值与 Thunk 共享归约场景（支持高亮 Redex、步进控制、堆内存注解与一键送入 GHCi 验证），内置 **3 部高清 Manim 教学动画**与 **7 套自研 ProMotion Lottie 交互动效图板**。 |
-| **类型类图谱 & Typed Holes (`Typeclass Graph`)** | 17 节点 Typeclassopedia 代数层级交互图谱（支持缩放/拖曳与超类/子类高亮追踪）+ **11 道交互式 Typed Holes 类型推导挑战**，逐步展开 GHC 约束统一（Unification）过程。 |
-| **H-99 练习场 (`H-99 Arena`)** | 内置 **88 道**经典 *Ninety-Nine Haskell Problems* 中文导览题库，支持分类/难度筛选、代码草稿自动持久化、思路与签名提示、多变体参考题解以及直接调用 GHCi 运行验证。 |
-| **实战模式 (`FP Patterns`)** | **8 篇**生产级纯函数式架构模式速查（Anti-Pattern 反模式 vs. Idiomatic Haskell 地道写法），覆盖新类型防错、智能构造器、代数状态机与无异常错误处理。 |
-| **概念卡片 (`Flashcards`)** | **36 张**间隔复习与核心类型签名记忆卡片，记录掌握进度（新卡片 / 重练 / 良好 / 已掌握），支持一键在 GHCi 校验。 |
-| **双引擎 GHCi 工作台 (`GHCi Workbench`)** | 优先调用官方 `play.haskell.org` (GHC 9.10.1) 进行真实编译求值与 `:t` / `:k` 类型推导；断网或超时 5 秒内自动无缝回退至原生 `JavaScriptCore` 驱动的离线 Haskell 解释器（`ghci-offline-core.js`），支持常驻右侧 `.inspector` 侧栏或独立多窗口运行。 |
-| **Hackage 速查 (`Hackage Explorer`)** | 精选 `base` 核心函数签名 + 按需懒加载的完整 Hackage 索引（`hackage_index.json`），支持按符号名、类型签名片段与分类检索。 |
+| **14 章精读专著 (`精读`)** | 完整覆盖 LYAH 14 章中文精读，采用 *Warm Paper（暖纸）* 与 *Deep Ink（深墨）* 双主题排版、72ch 黄金阅读行宽、**84/84 全覆盖预期输出**的语法高亮代码板（支持内联切换 `:: 类型签名` 与 `运行输出`）、**核心心智模型卡片 (`mentalModel`)**、**核心定律公式 (`keyLaws`)**、**现代工程映射 (`engineeringBridge`：Swift / Rust / TypeScript 对比)**、GHC 扩展速览、交互随堂测验与 Apple Pencil 演算笔记。 |
+| **归约步进实验室 (`归约步进`)** | **12 套**可逐帧推演的 Call-by-Need 惰性求值与 Thunk 共享归约场景（**24 个变体**，含 Writer/Reader/Functor Fusion/Lens 新场景），支持零布局抖动的 120fps 红点（Redex）高亮、触控步进滑块与堆内存注解；配合**数学动效影院**（**8 套预编译 Lottie 交互矢量动效** + **3 部 Manim 高清教学影片**），单件聚焦放映，零后台帧率开销。 |
+| **类型类图谱 & Typed Holes (`类型类图谱`)** | 全新重构的宽敞 **`1160 × 680` 代数格图谱**（4 大聚类、**20 个核心类型类节点**含 `Comonad` / `MonadReader` / `MonadState`、21 条无遮挡贝塞尔血缘边），纯 GPU 缩放平移 + 智能血缘聚焦与下方全宽专著检视器；内置 **15 道交互式 Typed Holes (`_`) 约束统一推导挑战**。 |
+| **实战模式 (`实战模式`)** | **12 篇**生产级纯函数式架构模式专著（涵盖 Newtype 零成本抽象、Smart Constructor、代数状态机、Recursion Schemes `cata`/`ana`、STM 并发与 QuickCheck 属性测试），提供**反模式 vs. 地道 Haskell** 语法高亮双栏对比、演练示例与预期求值输出，并支持「已掌握」进度追踪。 |
+| **概念卡片 (`概念卡片`)** | **56 张**间隔复习与核心类型签名 3D 翻转记忆卡（支持 `减弱动态效果` 自动平滑淡入淡出），统一左侧卡组目录支持按「全部 / 待复习 / 已掌握」与 4 大阶段分组筛选及单卡快跳，完整保留 `Space` / `1` / `2` / `3` / `←` / `→` 外接键盘快捷键与通关印章庆贺动效。 |
+| **Hackage 速查 (`Hackage 速查`)** | **45 条**精选 GHC 9.x `base` 核心签名（每条均附**实用示例、预期输出与必须满足的代数定律**）+ 后台异步懒加载的离线 **Hackage 全量索引（13,266 条签名 · 1,500 个热门包）**，采用统一的 `EditorialDirectoryLayout` 与 120fps 有界虚拟列表渲染。 |
 | **Apple Pencil 推导演算板 (`PencilKit`)** | 按章节持久化的原生 `PKCanvasView` 手写草稿板，配合纸纹/深墨网格底纹，随时在旁手写 λ-演算、类型推导树与函子交换图。 |
-| **零依赖 ProMotion Lottie 引擎 (`LottieEngine`)** | 自研 SwiftUI `TimelineView` + `Canvas` Bodymovin v5 矢量动效渲染引擎，支持 60/120Hz ProMotion、三次贝塞尔缓动、Trim Path、Paper/Ink 主题自动重映射与「减弱动态效果」静态代表帧；亦预留 `#if canImport(Lottie)` 条件编译接口。 |
+| **预编译 120fps Lottie V2 引擎 (`LottieEngine`)** | 自研零依赖 Bodymovin v5.7.4 渲染引擎：`LottieCache` 一次性预编译图层父链、静态 `Path` 与 Paper/Ink 双主题色板，零每帧堆分配；`LottiePlayerView` 通过隔离的 `TimelineView` + 异步 `Canvas` 消除父视图与 `ScrollView` 无效化，离屏自动暂停（0% 后台 CPU/GPU）；亦预留 `#if canImport(Lottie)` 条件编译接口。 |
 
 ---
 
@@ -26,27 +26,25 @@
 ```text
 HaskellLearning/
 ├── App/
-│   ├── HaskellLearningApp.swift      # @main 多窗口场景入口与快捷键命令
-│   └── RootShellView.swift           # iPadOS 自适应 NavigationSplitView / TabView 主壳
+│   ├── HaskellLearningApp.swift      # @main 主窗口 + 多窗口章节精读场景与快捷键命令
+│   └── RootShellView.swift           # 恒定 6 模式 NavigationSplitView / Compact TabView 主壳
 ├── Theme/
-│   ├── EditorialTheme.swift          # Warm Paper / Deep Ink 调色板、Dynamic Type 字体与按钮样式
-│   └── EditorialComponents.swift     # CodePlateView、PitfallCalloutView、CelebrationToastBanner
+│   ├── EditorialTheme.swift          # Warm Paper / Deep Ink 调色板、语法高亮色阶与 Dynamic Type 字体
+│   └── EditorialComponents.swift     # EditorialDirectoryLayout、HaskellSyntaxHighlighter、CodePlateView、EditorialLambdaMonogram
 ├── Models/
-│   ├── CurriculumModels.swift        # 全部 10 份课程与题库 JSON 的 Codable 模型
+│   ├── CurriculumModels.swift        # 全部 9 份离线课程与索引 JSON 的 Codable 模型
 │   └── AppStateStore.swift           # @Observable 全局状态与 UserDefaults 持久化
 ├── Services/
-│   ├── CurriculumRepository.swift    # 异步课程加载与 O(1) 索引缓存
-│   └── HaskellRuntimeService.swift   # Actor 隔离的双层 GHCi 运行时 (Playground + JSC 离线)
+│   └── CurriculumRepository.swift    # 异步课程加载、O(1) 字典索引与 Hackage 全量索引懒加载
 ├── LottieEngine/
 │   ├── LottieModel.swift             # Bodymovin v5 弹性 Codable 模型
-│   ├── LottieEvaluator.swift         # 关键帧插值、CoreGraphics 路径求值与主题色彩重映射
-│   └── LottiePlayerView.swift        # ProMotion LottieAnimationView & 交互动效图板
-├── Features/                         # 各业务模块 SwiftUI 视图（Reader, ReductionLab, Typeclass, H99, GHCi, Hackage, Patterns, Flashcards, Pencil）
+│   ├── LottieEvaluator.swift         # 预编译零分配关键帧插值、CoreGraphics 路径与双主题色彩映射
+│   └── LottiePlayerView.swift        # 零无效化 ProMotion LottieAnimationView & 交互动效图板
+├── Features/                         # 6 大统一目录模块与 PencilKit 演算板（Reader, Reduction, Typeclass, Mastery, Hackage）
 ├── Resources/
-│   ├── Data/                         # 10 份离线课程、图谱、题库与索引 JSON
-│   ├── JS/ghci-offline-core.js       # 离线 HM 类型推导与惰性求值引擎
-│   ├── Lottie/                       # 7 套自定义 Bodymovin JSON 动效
-│   └── Media/                        # 3 部 Manim 教学动画 MP4
+│   ├── Data/                         # 9 份离线课程、图谱、实战模式、卡片与 Hackage 全量索引 JSON
+│   ├── Lottie/                       # 8 套预编译教学 Bodymovin JSON 动效
+│   └── Media/                        # 3 部 Manim 高清教学动画 MP4
 ├── Assets.xcassets/                  # 1024×1024 AppIcon 与 AccentColor
 └── Info.plist                        # 多任务 Split View、Stage Manager 多窗口、全方向与指针支持
 ```
@@ -55,13 +53,13 @@ HaskellLearning/
 
 ## 使用 Xcode 26.6 编译并部署到 iPad（iPadOS 17.7.8）
 
-本工程**零外部 Swift Package Manager 依赖**，可直接在离线 macOS 环境下通过 **Xcode 26.6** 秒级编译并安装至实体 iPad（支持 iPadOS 17.0 ~ 17.7.8 及更高版本）。
+本工程**零外部 Swift Package Manager 依赖**，可直接在离线 macOS 环境下通过 **Xcode 26.6** 编译并安装至实体 iPad（支持 iPadOS 17.0 ~ 17.7.8 及更高版本）。
 
 ### 1. 打开工程
 ```bash
 open HaskellLearning.xcodeproj
 ```
-> 若你新增或移动了 `.swift` 文件，可运行 `python3 scripts/generate_xcodeproj.py` 自动重新同步 `HaskellLearning.xcodeproj`，随后运行 `python3 scripts/verify_swift_project.py` 进行全量静态审计。
+> 若你新增或移动了 `.swift` 文件，可运行 `python3 scripts/generate_xcodeproj.py` 自动重新同步 `HaskellLearning.xcodeproj`，随后运行 `python3 scripts/verify_swift_project.py` 执行全量语法、iPadOS 17 API、V2 资源与工程完整性审计。
 
 ### 2. 配置签名（Signing & Capabilities）
 1. 在左侧项目导航器中选中根节点 **`HaskellLearning`** → 选择 Target **`HaskellLearning`** → 切换到 **Signing & Capabilities** 标签页。
@@ -79,28 +77,26 @@ open HaskellLearning.xcodeproj
 - **Xcode 版本**: 26.6（`LastUpgradeCheck = 2660`）
 - **最低系统版本**: `IPHONEOS_DEPLOYMENT_TARGET = 17.0`（完美兼容 iPadOS 17.7.8）
 - **设备形态**: `TARGETED_DEVICE_FAMILY = "2"`（纯正 iPad 原生体验）
-- **Swift 语言模式**: `SWIFT_VERSION = 5.0`（避免 Xcode 26 严苛并发模式报错，同时完整启用 `@Observable` 与 Swift Concurrency）
-- **可选 `lottie-ios` SPM 说明**: 默认使用内置零依赖 `LottieEngine` 渲染所有 7 套动效，无需联网下载任何依赖。如希望切换至 Airbnb 官方 `lottie-ios` 包，可直接在 Xcode 通过 *Package Dependencies* 添加 `https://github.com/airbnb/lottie-ios.git`，代码中的 `#if canImport(Lottie)` 钩子会自动识别。
+- **Swift 语言模式**: `SWIFT_VERSION = 5.0`（兼容 Xcode 26，同时完整启用 `@Observable` 与 Swift Concurrency）
+- **可选 `lottie-ios` SPM 说明**: 默认使用内置零依赖预编译 `LottieEngine` 渲染全部 8 套动效，无需联网下载任何依赖。如希望切换至 Airbnb 官方 `lottie-ios` 包，可直接在 Xcode 通过 *Package Dependencies* 添加 `https://github.com/airbnb/lottie-ios.git`，代码中的 `#if canImport(Lottie)` 钩子会自动识别。
 
 ---
 
 ## iPadOS HIG 适配与硬件键盘快捷键
 
 本应用严格遵循 Apple iPadOS Human Interface Guidelines：
-- **自适应多任务**：Regular 宽度（全屏、2/3 & 1/2 Split View、Stage Manager）使用 `NavigationSplitView` + 原生右侧 `.inspector`；Compact 宽度（Slide Over & 1/3 Split View）无缝切换为底部 `TabView` 与目录/GHCi 弹层，所有 8 大模块 100% 可达。
-- **多窗口与外接显示器**：支持 Stage Manager 自由缩放与多场景实例（可同时打开「独立 GHCi 工作台」与「独立章节精读窗口」并排对照）。
-- **指针与触控板**：所有按钮与卡片均配备 `.hoverEffect(.highlight)`、右键 `.contextMenu` 与跨应用 `.draggable` 代码拖放。
-- **辅助功能**：完整支持 Dynamic Type 动态字体、VoiceOver 标签、Increase Contrast（高对比度实时重算调色板）、Bold Text 以及 Reduce Motion（减弱动态效果）。
+- **自适应多任务**：Regular 宽度（全屏、2/3 & 1/2 Split View、Stage Manager）使用恒定 6 模式 `NavigationSplitView` + 统一 `EditorialDirectoryLayout` 左侧目录列；Compact 宽度（Slide Over & 1/3 Split View）无缝切换为底部 `TabView`（精读 / 归约 / 图谱 / 更多）与统一目录浮层，全部 6 大模块 100% 可达。
+- **多窗口与外接显示器**：支持 Stage Manager 自由缩放与独立「章节精读窗口」（`chapter-window`），便于并排对照不同章节与类型类图谱。
+- **指针与触控板**：所有按钮、目录行与代码板均配备 `.hoverEffect(.highlight)`、右键 `.contextMenu` 与跨应用 `.draggable` 代码拖放。
+- **辅助功能**：完整支持 Dynamic Type 动态字体、VoiceOver 标签、Increase Contrast（高对比度实时重算调色板与语法高亮色阶）、Bold Text 以及 Reduce Motion（减弱动态效果）。
 
 长按外接键盘 **`Cmd (⌘)`** 键即可随时呼出 iPadOS 原生快捷键提示浮层（不占用任何系统保留快捷键如 `Cmd+H` / `Cmd+Tab` / `Cmd+Space` / `Cmd+W`）：
 
 | 快捷键 | 功能说明 |
 | :--- | :--- |
-| `⌘ + 1` ~ `⌘ + 8` | 在 8 个核心学习与工具模式间快速切换（精读 / 归约 / 图谱 / H-99 / 模式 / 卡片 / GHCi / Hackage） |
+| `⌘ + 1` ~ `⌘ + 6` | 在 6 个学习模式间快速切换（精读 / 归约步进 / 类型类图谱 / 实战模式 / 概念卡片 / Hackage 速查） |
 | `⌘ + [` / `⌘ + ]` | 切换至上一章 / 下一章精读 |
 | `⌘ + T` | 在 **暖纸 Paper** 与 **深墨 Ink** 主题间切换 |
-| `⌘ + ⇧ + G` | 展开 / 收起右侧原生 GHCi Inspector 侧栏 |
 | `⌘ + ⇧ + P` | 打开 / 关闭当前章节的 Apple Pencil 推导演算板 |
-| `⌘ + ⇧ + N` | 新建独立的 **GHCi 独立工作台** 多任务窗口 |
 | `⌘ + ⇧ + O` | 在独立窗口中并排打开当前精读章节 |
-| `⌘ + Return` | 在 GHCi 编辑器内直接执行当前表达式 / 类型查询 |
+| `Space` / `1` `2` `3` / `←` `→` | 在「概念卡片」模式下翻转卡片、自评掌握程度与切换上一张 / 下一张 |

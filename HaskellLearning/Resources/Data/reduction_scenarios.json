@@ -8,10 +8,6 @@
     "tagline": "外层按需驱动（Normal-Order）+ 堆节点原地覆写共享（Graph Reduction），延迟计算且绝不重复求值同一个绑定。",
     "relatedChapterId": 1,
     "relatedChapterLabel": "第 01 章 · 纯函数、惰性与类型思维",
-    "relatedH99Ids": [
-      "1",
-      "22"
-    ],
     "variants": [
       {
         "id": "let-sharing",
@@ -22,10 +18,6 @@
         "ghciCode": "let x = 1 + 2 in x * x",
         "ghciLabel": "等式归约 · Call-by-Need 共享求值",
         "relatedChapterId": 1,
-        "relatedH99Ids": [
-          "1",
-          "22"
-        ],
         "steps": [
           {
             "before": "",
@@ -92,10 +84,6 @@
         "ghciCode": "take 3 [1..]",
         "ghciLabel": "等式归约 · 无限列表按需展开",
         "relatedChapterId": 2,
-        "relatedH99Ids": [
-          "22",
-          "1"
-        ],
         "steps": [
           {
             "before": "take 3 ",
@@ -173,11 +161,6 @@
     "tagline": "同一份列表 [1, 2, 3]，三种折叠的堆空间与终止性截然不同：foldl 堆叠 O(n) Thunk，foldl' 用 seq 保持 O(1)，foldr 支持右结合短路。",
     "relatedChapterId": 6,
     "relatedChapterLabel": "第 06 章 · 高阶函数",
-    "relatedH99Ids": [
-      "5",
-      "8",
-      "46"
-    ],
     "variants": [
       {
         "id": "foldl-lazy",
@@ -188,10 +171,6 @@
         "ghciCode": "foldl (+) 0 [1, 2, 3]",
         "ghciLabel": "等式归约 · foldl 惰性左折叠",
         "relatedChapterId": 6,
-        "relatedH99Ids": [
-          "5",
-          "1"
-        ],
         "steps": [
           {
             "before": "",
@@ -267,10 +246,6 @@
         "ghciCode": "foldl' (+) 0 [1, 2, 3]",
         "ghciLabel": "等式归约 · foldl' 严格左折叠",
         "relatedChapterId": 6,
-        "relatedH99Ids": [
-          "5",
-          "1"
-        ],
         "steps": [
           {
             "before": "",
@@ -346,10 +321,6 @@
         "ghciCode": "foldr (&&) True (True : False : undefined)",
         "ghciLabel": "等式归约 · foldr 短路求值",
         "relatedChapterId": 6,
-        "relatedH99Ids": [
-          "8",
-          "46"
-        ],
         "steps": [
           {
             "before": "",
@@ -409,10 +380,6 @@
     "tagline": "do 语法块并非命令式语句序列，而是编译器按固定等式机械重写为嵌套 (>>=) 与 lambda 的语法糖；失败态借助实例定义自动短路。",
     "relatedChapterId": 12,
     "relatedChapterLabel": "第 12 章 · 来看看几种 Monad",
-    "relatedH99Ids": [
-      "1",
-      "31"
-    ],
     "variants": [
       {
         "id": "do-desugar-ok",
@@ -423,10 +390,6 @@
         "ghciCode": "let safeDiv a b = if b == 0 then Nothing else Just (div a b) in do { x <- Just 4; y <- safeDiv 12 x; return (y + 1) }",
         "ghciLabel": "等式归约 · Maybe do 语法去糖",
         "relatedChapterId": 12,
-        "relatedH99Ids": [
-          "1",
-          "31"
-        ],
         "steps": [
           {
             "before": "do { ",
@@ -502,9 +465,6 @@
         "ghciCode": "let safeDiv a b = if b == 0 then Nothing else Just (div a b) in Just 4 >>= safeDiv 12 >>= const Nothing >>= (\\z -> Just (z + 1))",
         "ghciLabel": "等式归约 · Maybe Nothing 短路传播",
         "relatedChapterId": 12,
-        "relatedH99Ids": [
-          "1"
-        ],
         "steps": [
           {
             "before": "",
@@ -564,11 +524,6 @@
     "tagline": "不可变数据从不“就地覆写”；无论是列表构造子模式匹配还是 Zipper 焦点上浮，都只重塑路径节点，未动子树零拷贝共享。",
     "relatedChapterId": 14,
     "relatedChapterLabel": "第 14 章 · Zippers 数据结构",
-    "relatedH99Ids": [
-      "14",
-      "55",
-      "61"
-    ],
     "variants": [
       {
         "id": "map-list-adt",
@@ -579,10 +534,6 @@
         "ghciCode": "map (*2) (1 : 2 : [])",
         "ghciLabel": "等式归约 · 列表 ADT 模式匹配",
         "relatedChapterId": 4,
-        "relatedH99Ids": [
-          "14",
-          "5"
-        ],
         "steps": [
           {
             "before": "",
@@ -649,11 +600,6 @@
         "ghciCode": "data Tree a = Leaf a | Node a (Tree a) (Tree a) deriving (Show)\ndata Crumb a = LeftCrumb a (Tree a) | RightCrumb a (Tree a) deriving (Show)\ngoLeft (Node x l r, bs) = (l, LeftCrumb x r : bs)\nmodify f (Node x l r, bs) = (Node (f x) l r, bs)\ngoUp (t, LeftCrumb x r : bs) = (Node x t r, bs)\ntree = Node 8 (Node 3 (Leaf 1) (Leaf 6)) (Node 10 (Leaf 9) (Leaf 14))\ngoUp (modify (+10) (goLeft (tree, [])))",
         "ghciLabel": "等式归约 · Zipper 面包屑导航",
         "relatedChapterId": 14,
-        "relatedH99Ids": [
-          "55",
-          "61",
-          "62"
-        ],
         "steps": [
           {
             "before": "goUp (modify (+10) (",
@@ -713,11 +659,6 @@
     "tagline": "Haskell 中所有函数在语义上都只接受一个参数；部分应用天然构造专用函数，而 (.) 让多层变换以纯代数等式向右向左衔接。",
     "relatedChapterId": 6,
     "relatedChapterLabel": "第 06 章 · 高阶函数",
-    "relatedH99Ids": [
-      "1",
-      "5",
-      "14"
-    ],
     "variants": [
       {
         "id": "compose-sections",
@@ -728,10 +669,6 @@
         "ghciCode": "((+1) . (*2)) 5",
         "ghciLabel": "等式归约 · 函数组合与操作符切片",
         "relatedChapterId": 6,
-        "relatedH99Ids": [
-          "1",
-          "5"
-        ],
         "steps": [
           {
             "before": "",
@@ -798,10 +735,6 @@
         "ghciCode": "map (+1) [1, 2, 3]",
         "ghciLabel": "等式归约 · 柯里化与部分应用",
         "relatedChapterId": 6,
-        "relatedH99Ids": [
-          "14",
-          "21"
-        ],
         "steps": [
           {
             "before": "",
@@ -870,10 +803,6 @@
     "tagline": "一行定义 fibs = 0 : 1 : zipWith (+) fibs (tail fibs)，靠堆上两个错位共享指针，以 O(n) 线性时间源源产出斐波那契无穷流。",
     "relatedChapterId": 5,
     "relatedChapterLabel": "第 05 章 · 递归思维与无穷结构",
-    "relatedH99Ids": [
-      "22",
-      "31"
-    ],
     "variants": [
       {
         "id": "take-5-fibs",
@@ -884,10 +813,6 @@
         "ghciCode": "let fibs = 0 : 1 : zipWith (+) fibs (tail fibs) in take 5 fibs",
         "ghciLabel": "等式归约 · 共递归斐波那契流",
         "relatedChapterId": 5,
-        "relatedH99Ids": [
-          "22",
-          "31"
-        ],
         "steps": [
           {
             "before": "take 5 (",
@@ -974,10 +899,6 @@
     "tagline": "看似可变的局部状态，本质是纯函数 s -> (a, s) 经由 (>>=) 隐式穿针引线；runState 在最外层一次性传入初始状态触发整条转换链。",
     "relatedChapterId": 13,
     "relatedChapterLabel": "第 13 章 · 再来看看更多 Monad",
-    "relatedH99Ids": [
-      "20",
-      "25"
-    ],
     "variants": [
       {
         "id": "stack-push-pop",
@@ -985,12 +906,9 @@
         "shortLabel": "栈 push / pop 穿线",
         "expression": "runState (push 3 >> pop) [1, 2]",
         "summary": "完整展开 State 的 (>>=) 组合子：先将初始栈 [1, 2] 传入 push 3 得到新栈 [3, 1, 2]，再自动将新栈喂给 pop 弹出栈顶 3，全程无任何原地可变写入。",
-        "ghciCode": "let push x s = ((), x:s); pop (x:xs) = (x, xs); bindS m f s = let (a, s1) = m s in f a s1 in bindS (push 3) (\\_ -> pop) [1, 2]",
+        "ghciCode": "runState (push 3 >> pop) [1, 2]",
         "ghciLabel": "State Monad · 栈状态穿线求值",
         "relatedChapterId": 13,
-        "relatedH99Ids": [
-          "20"
-        ],
         "steps": [
           {
             "before": "runState (",
@@ -1054,12 +972,9 @@
         "shortLabel": "modify / gets 计数器",
         "expression": "runState (modify (*2) >> gets (+1)) 5",
         "summary": "演示 mtl 风格最常用的两个基础组合子：modify f 原地变换状态而不产出有意义的值，gets g 读取当前状态并做纯投影而不改变状态。",
-        "ghciCode": "let modifyS f s = ((), f s); getsS g s = (g s, s); bindS m f s = let (a, s1) = m s in f a s1 in bindS (modifyS (*2)) (\\_ -> getsS (+1)) 5",
+        "ghciCode": "runState (modify (*2) >> gets (+1)) 5",
         "ghciLabel": "State Monad · modify 与 gets 组合",
         "relatedChapterId": 13,
-        "relatedH99Ids": [
-          "25"
-        ],
         "steps": [
           {
             "before": "runState (",
@@ -1128,10 +1043,6 @@
     "tagline": "Monad (>>=) 因后续步骤依赖前值而必然在首个错误处短路；Applicative (<*>) 各分支彼此独立，配合 Semigroup 可一次性收集全部表单校验错误。",
     "relatedChapterId": 11,
     "relatedChapterLabel": "第 11 章 · Functors、Applicative Functors 与 Monoids",
-    "relatedH99Ids": [
-      "14",
-      "16"
-    ],
     "variants": [
       {
         "id": "either-short-circuit",
@@ -1142,9 +1053,6 @@
         "ghciCode": "Left [\"邮箱无效\"] >>= (\\e -> Left [\"密码过短\"] >>= (\\p -> Right (e, p)))",
         "ghciLabel": "Either Monad · 首个 Left 即短路",
         "relatedChapterId": 11,
-        "relatedH99Ids": [
-          "14"
-        ],
         "steps": [
           {
             "before": "",
@@ -1199,12 +1107,9 @@
         "shortLabel": "Validation 错误聚合",
         "expression": "(,) <$> Failure [\"邮箱无效\"] <*> Failure [\"密码过短\"]",
         "summary": "借助同构于 Either 但专为 Applicative 设计的 Validation e a，(<*>) 在左右皆为 Failure 时利用 Semigroup (<>) 合并全部错误，展示 Applicative 相比 Monad 的静态并行优势。",
-        "ghciCode": "data Validation e a = Failure e | Success a\nlet vAp (Failure e1) (Failure e2) = Failure (e1 ++ e2); vAp (Failure e) _ = Failure e; vAp _ (Failure e) = Failure e; vAp (Success f) (Success x) = Success (f x) in vAp (Failure [\"邮箱无效\"]) (Failure [\"密码过短\"])",
+        "ghciCode": "(,) <$> Failure [\"邮箱无效\"] <*> Failure [\"密码过短\"]",
         "ghciLabel": "Applicative Validation · 错误累加",
         "relatedChapterId": 11,
-        "relatedH99Ids": [
-          "16"
-        ],
         "steps": [
           {
             "before": "(",
@@ -1259,6 +1164,546 @@
             "ruleKind": "share",
             "explanation": "一次校验收集全部字段错误！这是 Haskell 中“最少权力原则（Principle of Least Power）”的经典范例：只需要独立组合时选 Applicative 而非 Monad。",
             "heapNote": "最终范式：Failure [\"邮箱无效\", \"密码过短\"]"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "writer-monad-logging",
+    "num": "09",
+    "title": "Writer Monad 日志累积与 Monoid 结合律",
+    "shortTitle": "Writer 日志累积",
+    "enTitle": "Writer [String] a Logging & Monoid Associativity",
+    "tagline": "Writer w a 将“返回值 + 审计日志”封装为纯二元组 (a, w)，每步 (>>=) 自动以 Monoid (<>) 合并日志；listen 与 censor 更支持无副作用的局部日志拦截与改写。",
+    "relatedChapterId": 13,
+    "relatedChapterLabel": "第 13 章 · 再来看看更多 Monad",
+    "variants": [
+      {
+        "id": "writer-tell-chain",
+        "label": "tell 串联 · runWriter (tell [\"A\"] >> tell [\"B\"] >> pure 42)",
+        "shortLabel": "tell 串联累积",
+        "expression": "runWriter (tell [\"A\"] >> tell [\"B\"] >> pure 42)",
+        "summary": "展示 Writer [String] Int 如何把两段 tell 日志与最终纯值 42 经由 (>>=) 自动拼合：pure 产生 mempty = []，每一步 bind 用 (<>) 无缝衔接日志流。",
+        "ghciCode": "runWriter (tell [\"A\"] >> tell [\"B\"] >> pure 42)",
+        "ghciLabel": "Writer Monad · tell 串联与 Monoid 合并",
+        "relatedChapterId": 13,
+        "steps": [
+          {
+            "before": "runWriter (",
+            "redex": "tell [\"A\"] >> (tell [\"B\"] >> pure 42)",
+            "after": ")",
+            "rule": "语法去糖 Desugar",
+            "ruleKind": "desugar",
+            "explanation": "将顺序运算符 (>>) 展开为 (>>= \\_ -> ...)。回想定义：tell w = Writer ((), w)，pure x = Writer (x, mempty)。",
+            "heapNote": "基础原语：tell [\"A\"] = Writer ((), [\"A\"])，pure 42 = Writer (42, [])"
+          },
+          {
+            "before": "let ((), w1) = ",
+            "redex": "runWriter (tell [\"A\"])",
+            "after": " in let (res, w2) = runWriter (tell [\"B\"] >> pure 42) in (res, w1 <> w2)",
+            "rule": "定律展开 Writer (>>=)",
+            "ruleKind": "law",
+            "explanation": "按 Writer 的 Monad 实例展开：Writer (a, w1) >>= k = let (b, w2) = runWriter (k a) in Writer (b, w1 <> w2)。提取首段日志 w1 = [\"A\"]。",
+            "heapNote": "已收集第一段日志：w1 = [\"A\"]"
+          },
+          {
+            "before": "let (res, w2) = ",
+            "redex": "runWriter (tell [\"B\"] >>= \\_ -> pure 42)",
+            "after": " in (res, [\"A\"] <> w2)",
+            "rule": "定律展开 Writer (>>=)",
+            "ruleKind": "law",
+            "explanation": "继续展开内层 bind：tell [\"B\"] 产出 ((), [\"B\"])，接着调用 pure 42 产出 (42, mempty) 即 (42, [])。",
+            "heapNote": "内层两段日志：[\"B\"] 与 mempty = []"
+          },
+          {
+            "before": "(42, [\"A\"] <> (",
+            "redex": "[\"B\"] <> []",
+            "after": "))",
+            "rule": "Monoid 右单位律",
+            "ruleKind": "law",
+            "explanation": "依据 Monoid 右单位元定律 x <> mempty == x，[\"B\"] <> [] 直接化简为 [\"B\"]，pure 42 不会注入任何多余日志条目。",
+            "heapNote": "化简内层日志：[\"B\"] <> [] ⇒ [\"B\"]"
+          },
+          {
+            "before": "(42, ",
+            "redex": "[\"A\"] <> [\"B\"]",
+            "after": ")",
+            "rule": "WHNF 强制求值",
+            "ruleKind": "whnf",
+            "explanation": "对列表 Semigroup 实例 (<>)（即 ++）执行归约，将两段日志按时间顺序合并为 [\"A\", \"B\"]。注意右结合合并避免了左结合的 O(n²) 陷阱。",
+            "heapNote": "右结合拼接：[\"A\"] ++ [\"B\"] ⇒ [\"A\", \"B\"]"
+          },
+          {
+            "before": "",
+            "redex": "(42, [\"A\", \"B\"])",
+            "after": "",
+            "rule": "归约完成 Normal Form",
+            "ruleKind": "share",
+            "explanation": "最终产出纯二元组 (42, [\"A\", \"B\"])：业务计算结果与完整审计日志分离且无任何全局变量或 IO 副作用。",
+            "heapNote": "最终范式：(结果 42, 累积日志 [\"A\", \"B\"])"
+          }
+        ]
+      },
+      {
+        "id": "writer-listen-censor",
+        "label": "listen / censor 拦截 · runWriter (censor (map (\"# \" ++)) (listen (tell [\"ok\"] >> pure 7)))",
+        "shortLabel": "listen / censor 拦截",
+        "expression": "runWriter (censor (map (\"# \" ++)) (listen (tell [\"ok\"] >> pure 7)))",
+        "summary": "演示 Writer 进阶组合子：listen 把子计算产生的日志暴露给返回值槽位供审计检查，censor 在日志离开作用域前对整段日志施加纯函数过滤或加前缀。",
+        "ghciCode": "runWriter (censor (map (\"# \" ++)) (listen (tell [\"ok\"] >> pure 7)))",
+        "ghciLabel": "Writer Monad · listen 窥探与 censor 改写",
+        "relatedChapterId": 13,
+        "steps": [
+          {
+            "before": "runWriter (censor (map (\"# \" ++)) (listen (",
+            "redex": "tell [\"ok\"] >> pure 7",
+            "after": ")))",
+            "rule": "定律展开 Writer (>>=)",
+            "ruleKind": "law",
+            "explanation": "最内层子计算先归约：tell [\"ok\"] 记录日志 [\"ok\"]，接 pure 7 返回值 7 与空日志 []，合并得到 Writer (7, [\"ok\"])。",
+            "heapNote": "子计算产出：(7, [\"ok\"])"
+          },
+          {
+            "before": "runWriter (censor (map (\"# \" ++)) (",
+            "redex": "listen (Writer (7, [\"ok\"]))",
+            "after": "))",
+            "rule": "定律展开 listen",
+            "ruleKind": "law",
+            "explanation": "listen 的定义是 listen (Writer (a, w)) = Writer ((a, w), w)：把子计算日志 w 复制一份放进返回值元组，同时保持外层日志流完整。",
+            "heapNote": "listen 复制日志到返回值：((7, [\"ok\"]), [\"ok\"])"
+          },
+          {
+            "before": "runWriter (",
+            "redex": "censor (map (\"# \" ++)) (Writer ((7, [\"ok\"]), [\"ok\"]))",
+            "after": ")",
+            "rule": "定律展开 censor",
+            "ruleKind": "law",
+            "explanation": "censor f (Writer (a, w)) = Writer (a, f w)：仅对日志槽位 w 施加变换函数 f，完全不改动返回值槽位 a = (7, [\"ok\"])。",
+            "heapNote": "区分槽位：返回值 (7, [\"ok\"]) 保持原样，日志槽进入 map (\"# \" ++)"
+          },
+          {
+            "before": "((7, [\"ok\"]), ",
+            "redex": "map (\"# \" ++) [\"ok\"]",
+            "after": ")",
+            "rule": "β-代换 Substitution",
+            "ruleKind": "beta",
+            "explanation": "将前缀函数 (\"# \" ++) 映射至日志列表中的每条消息，构造 [\"# \" ++ \"ok\"]。",
+            "heapNote": "改写审计日志：[\"ok\"] → [\"# ok\"]"
+          },
+          {
+            "before": "((7, [\"ok\"]), [",
+            "redex": "\"# \" ++ \"ok\"",
+            "after": "])",
+            "rule": "WHNF 强制求值",
+            "ruleKind": "whnf",
+            "explanation": "字符串拼接归约为 \"# ok\"，日志列表达到完全范式 [\"# ok\"]。",
+            "heapNote": "日志槽就绪：[\"# ok\"]"
+          },
+          {
+            "before": "",
+            "redex": "((7, [\"ok\"]), [\"# ok\"])",
+            "after": "",
+            "rule": "归约完成 Normal Form",
+            "ruleKind": "share",
+            "explanation": "最终结果清晰展示 listen 与 censor 的正交性：返回值保留了内部截获的原始快照 (7, [\"ok\"])，而对外发出的日志流则统一加上了 \"# \" 作用域前缀！",
+            "heapNote": "最终范式：(返回值 (7, [\"ok\"]), 过滤后日志 [\"# ok\"])"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "reader-env-injection",
+    "num": "10",
+    "title": "Reader r a 纯函数依赖注入与 (->) r 实例展开",
+    "shortTitle": "Reader 依赖注入",
+    "enTitle": "Reader r a Dependency Injection & (->) r Expansion",
+    "tagline": "Reader r a 本质上就是接收只读环境 r 的普通纯函数 r -> a；ask 读环境、local 临时覆写子作用域环境，Applicative 更能并行将同一配置广播给多个组件。",
+    "relatedChapterId": 13,
+    "relatedChapterLabel": "第 13 章 · 再来看看更多 Monad",
+    "variants": [
+      {
+        "id": "reader-ask-local",
+        "label": "ask / local 局部覆写 · runReader (do a <- ask; b <- local (*2) ask; pure (a, b)) 10",
+        "shortLabel": "ask / local 局部覆盖",
+        "expression": "runReader (do { a <- ask; b <- local (*2) ask; pure (a, b) }) 10",
+        "summary": "逐步揭示 local (*2) 为什么只影响子计算的只读环境而不污染外层：它只是在把环境传入子函数之前先施加 (*2)，外层始终持有原始不可变引用 10。",
+        "ghciCode": "runReader (do { a <- ask; b <- local (*2) ask; pure (a, b) }) 10",
+        "ghciLabel": "Reader Monad · ask 读取与 local 作用域覆写",
+        "relatedChapterId": 13,
+        "steps": [
+          {
+            "before": "runReader (",
+            "redex": "ask >>= \\a -> local (*2) ask >>= \\b -> pure (a, b)",
+            "after": ") 10",
+            "rule": "语法去糖 Desugar",
+            "ruleKind": "desugar",
+            "explanation": "将 do 块去糖为嵌套 (>>=)。牢记 Reader 的核心实现：ask = Reader id，local f (Reader g) = Reader (g . f)。",
+            "heapNote": "准备把共享只读环境 r = 10 广播给整条函数链"
+          },
+          {
+            "before": "(\\r -> (\\a -> runReader (local (*2) ask >>= \\b -> pure (a, b)) r) (",
+            "redex": "id 10",
+            "after": "))",
+            "rule": "定律展开 Reader (>>=)",
+            "ruleKind": "law",
+            "explanation": "依据 (->) r 的 Monad 定义 (m >>= k) r = k (m r) r：第一段 ask 收到 r = 10 立即返回 10 绑定给 a，同时原始 r = 10 原封不动继续传递给右侧。",
+            "heapNote": "绑定：a ↦ 10 · 环境仍保持 r = 10"
+          },
+          {
+            "before": "let b = ",
+            "redex": "runReader (local (*2) ask) 10",
+            "after": " in runReader (pure (10, b)) 10",
+            "rule": "定律展开 local",
+            "ruleKind": "law",
+            "explanation": "展开 local (*2) ask = Reader (id . (*2))，向其注入外层环境 10。注意 (*2) 仅作用于传入子计算的局部视图，外层绑定 r = 10 丝毫未变！",
+            "heapNote": "子作用域变换：r_local = 10 * 2"
+          },
+          {
+            "before": "let b = ",
+            "redex": "id (10 * 2)",
+            "after": " in (10, b)",
+            "rule": "WHNF 强制求值",
+            "ruleKind": "whnf",
+            "explanation": "子作用域内 10 * 2 归约为 20，经过 ask (即 id) 得到 b = 20；随后 pure (10, b) 忽略环境参数 r，直接返回二元组 (10, b)。",
+            "heapNote": "绑定：b ↦ 20 · 子作用域退出，外层环境依然为 10"
+          },
+          {
+            "before": "",
+            "redex": "(10, 20)",
+            "after": "",
+            "rule": "归约完成 Normal Form",
+            "ruleKind": "share",
+            "explanation": "得到 (10, 20)：外层读取原始配置 10，local 内部读取加倍配置 20，实现了零可变状态、零副作用泄漏的词法作用域依赖注入。",
+            "heapNote": "最终范式：(10, 20)"
+          }
+        ]
+      },
+      {
+        "id": "reader-applicative-fanout",
+        "label": "Applicative 并行读取 · ((,) <$> (* 2) <*> (+ 10)) 5",
+        "shortLabel": "(->) r Applicative 广播",
+        "expression": "((,) <$> (* 2) <*> (+ 10)) 5",
+        "summary": "无需任何 Reader 包装器，直接展开纯函数类型 (->) r 的 Functor 与 Applicative 实例（又称 S-组合子），直观体会一次喂入配置 5、双路并行派生结果！",
+        "ghciCode": "((,) <$> (* 2) <*> (+ 10)) 5",
+        "ghciLabel": "Function Applicative · 单环境双路广播",
+        "relatedChapterId": 13,
+        "steps": [
+          {
+            "before": "((",
+            "redex": "(,) <$> (* 2)",
+            "after": ") <*> (+ 10)) 5",
+            "rule": "定律展开 (->) r Functor",
+            "ruleKind": "law",
+            "explanation": "对纯函数类型 (->) r 而言，fmap 就是函数复合 (.)！因此 (,) <$> (* 2) 归约为 (,) . (* 2)，即 \\r -> (,) (r * 2)。",
+            "heapNote": "Functor 实例：fmap = (.)"
+          },
+          {
+            "before": "",
+            "redex": "(((,) . (* 2)) <*> (+ 10)) 5",
+            "after": "",
+            "rule": "定律展开 (->) r Applicative",
+            "ruleKind": "law",
+            "explanation": "函数类型的 (<*>) 即著名 SKI 组合子逻辑中的 S-组合子：(f <*> g) r = f r (g r)。同一份输入环境 5 将同时广播给左右两条纯函数路径！",
+            "heapNote": "Applicative 实例：(f <*> g) r = f r (g r)"
+          },
+          {
+            "before": "((,) (",
+            "redex": "5 * 2",
+            "after": ")) (5 + 10)",
+            "rule": "β-代换 Substitution",
+            "ruleKind": "beta",
+            "explanation": "将 r = 5 同时代入左分支 ((,) . (* 2)) 5 与右分支 (+ 10) 5，得到二元组构造应用 (,) (5 * 2) (5 + 10)。两个子计算彼此完全独立！",
+            "heapNote": "左右子表达式互不依赖，具备天然并行性"
+          },
+          {
+            "before": "(",
+            "redex": "5 * 2",
+            "after": ", 5 + 10)",
+            "rule": "WHNF 强制求值",
+            "ruleKind": "whnf",
+            "explanation": "先归约第一分量 5 * 2 ⇒ 10，构造出 (10, 5 + 10)。",
+            "heapNote": "第一分量就绪：10"
+          },
+          {
+            "before": "(10, ",
+            "redex": "5 + 10",
+            "after": ")",
+            "rule": "WHNF 强制求值",
+            "ruleKind": "whnf",
+            "explanation": "再归约第二分量 5 + 10 ⇒ 15，所有算术 Thunk 归约完毕。",
+            "heapNote": "第二分量就绪：15"
+          },
+          {
+            "before": "",
+            "redex": "(10, 15)",
+            "after": "",
+            "rule": "归约完成 Normal Form",
+            "ruleKind": "share",
+            "explanation": "最终结果为 (10, 15)！只需纯函数 Applicative，就能在不写任何显式变量 r 的前提下把一份配置同时分发给多个独立提取器。",
+            "heapNote": "最终范式：(10, 15)"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "functor-fusion",
+    "num": "11",
+    "title": "Functor 融合定律与列表流融合",
+    "shortTitle": "Functor 融合优化",
+    "enTitle": "Functor Composition Law & Stream Fusion",
+    "tagline": "Functor 组合律 fmap f . fmap g == fmap (f . g) 不仅是数学美感，更是 GHC 消除中间临时列表、把多遍遍历压实为单遍流水线的理论基石。",
+    "relatedChapterId": 11,
+    "relatedChapterLabel": "第 11 章 · Functors、Applicative Functors 与 Monoids",
+    "variants": [
+      {
+        "id": "unfused-two-pass",
+        "label": "未融合两次遍历 · (fmap (+1) . fmap (*2)) [1, 2, 3]",
+        "shortLabel": "未融合：构造中间列表",
+        "expression": "(fmap (+1) . fmap (*2)) [1, 2, 3]",
+        "summary": "不应用 Functor 融合定律时，先由 fmap (*2) 构造并分配整条中间列表 [2, 4, 6]，再由外层 fmap (+1) 重新遍历一遍构造最终列表 [3, 5, 7]。",
+        "ghciCode": "(fmap (+1) . fmap (*2)) [1, 2, 3]",
+        "ghciLabel": "未融合两遍遍历 · 含中间列表分配",
+        "relatedChapterId": 11,
+        "steps": [
+          {
+            "before": "",
+            "redex": "(fmap (+1) . fmap (*2)) [1, 2, 3]",
+            "after": "",
+            "rule": "β-代换 (.)",
+            "ruleKind": "beta",
+            "explanation": "按函数复合定义 (f . g) x = f (g x) 展开，变为嵌套两层 fmap：fmap (+1) (fmap (*2) [1, 2, 3])。",
+            "heapNote": "两层遍历嵌套，准备先构造内层中间列表"
+          },
+          {
+            "before": "fmap (+1) (",
+            "redex": "map (*2) [1, 2, 3]",
+            "after": ")",
+            "rule": "模式匹配 List Functor",
+            "ruleKind": "pattern",
+            "explanation": "列表的 Functor 实例 fmap = map。内层 map (*2) 逐个拆解 [1, 2, 3] 并分配新的中间链表节点 (1*2) : (2*2) : (3*2) : []。",
+            "heapNote": "堆分配第 1 批：3 个中间 Cons 节点 [2, 4, 6]"
+          },
+          {
+            "before": "",
+            "redex": "map (+1) [2, 4, 6]",
+            "after": "",
+            "rule": "模式匹配 List Functor",
+            "ruleKind": "pattern",
+            "explanation": "外层 map (+1) 接着对刚刚分配的中间列表 [2, 4, 6] 做第二次遍历，再次分配 3 个新的 Cons 节点，而原中间列表随即成为待回收垃圾！",
+            "heapNote": "堆分配第 2 批：3 个最终 Cons 节点（总计 6 个 Cons 节点，3 个瞬间变垃圾）"
+          },
+          {
+            "before": "[",
+            "redex": "2 + 1",
+            "after": ", 4 + 1, 6 + 1]",
+            "rule": "WHNF 强制求值",
+            "ruleKind": "whnf",
+            "explanation": "逐项计算外层加一运算：2+1 ⇒ 3，4+1 ⇒ 5，6+1 ⇒ 7。",
+            "heapNote": "两遍遍历 + 中间列表 GC 压力"
+          },
+          {
+            "before": "",
+            "redex": "[3, 5, 7]",
+            "after": "",
+            "rule": "归约完成 Normal Form",
+            "ruleKind": "share",
+            "explanation": "得到结果 [3, 5, 7]。虽然语义完全正确，但在百万级数据流上，多遍遍历构造并丢弃中间结构会白白消耗大量内存带宽与 GC 时间。",
+            "heapNote": "最终范式：[3, 5, 7]（累计分配 6 个列表节点）"
+          }
+        ]
+      },
+      {
+        "id": "fused-single-pass",
+        "label": "融合单次遍历 · fmap ((+1) . (*2)) [1, 2, 3]",
+        "shortLabel": "融合：零中间列表",
+        "expression": "fmap ((+1) . (*2)) [1, 2, 3]",
+        "summary": "运用 Functor 组合律把两次 fmap 改写为单次 fmap ((+1) . (*2))：每个元素在寄存流水线内一口气完成 (*2) 与 (+1)，零中间列表节点分配！",
+        "ghciCode": "fmap ((+1) . (*2)) [1, 2, 3]",
+        "ghciLabel": "Functor 融合 · 单次直通遍历",
+        "relatedChapterId": 11,
+        "steps": [
+          {
+            "before": "",
+            "redex": "(fmap (+1) . fmap (*2)) [1, 2, 3]",
+            "after": "",
+            "rule": "Functor 组合融合律",
+            "ruleKind": "law",
+            "explanation": "应用 Functor 第二定律 fmap f . fmap g == fmap (f . g)（GHC 中亦可通过 RULES \"map/map\" 自动触发），直接把两次结构遍历合二为一！",
+            "heapNote": "代数改写：消除整层中间列表结构"
+          },
+          {
+            "before": "",
+            "redex": "map (\\x -> (x * 2) + 1) [1, 2, 3]",
+            "after": "",
+            "rule": "β-代换融合管道",
+            "ruleKind": "beta",
+            "explanation": "复合函数 (+1) . (*2) 内联为单元素纯变换 \\x -> x * 2 + 1，随后仅对原列表 [1, 2, 3] 执行一次线性遍历。",
+            "heapNote": "堆分配：仅分配最终所需的 3 个 Cons 节点，0 个中间节点"
+          },
+          {
+            "before": "[",
+            "redex": "1 * 2 + 1",
+            "after": ", 2 * 2 + 1, 3 * 2 + 1]",
+            "rule": "WHNF 强制求值",
+            "ruleKind": "whnf",
+            "explanation": "首元素 1 直接在单步内完成乘 2 加 1 得 3，中间值 2 无需装箱写入任何临时链表节点。",
+            "heapNote": "元素 1 → 3（零中间列表分配）"
+          },
+          {
+            "before": "[3, ",
+            "redex": "2 * 2 + 1",
+            "after": ", 3 * 2 + 1]",
+            "rule": "WHNF 强制求值",
+            "ruleKind": "whnf",
+            "explanation": "第二元素 2 直接归约为 5，第三元素 3 紧随其后直接归约为 7。",
+            "heapNote": "元素 2 → 5，元素 3 → 7（单次遍历完成）"
+          },
+          {
+            "before": "",
+            "redex": "[3, 5, 7]",
+            "after": "",
+            "rule": "归约完成 Normal Form",
+            "ruleKind": "share",
+            "explanation": "结果与未融合版本 100% 等价，但遍历次数减半、中间链表分配降至零！这就是为什么 Haskell 极度强调遵守 Typeclass 代数定律。",
+            "heapNote": "最终范式：[3, 5, 7]（累计仅分配 3 个节点 · 零垃圾中间列表）"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "lens-focus-update",
+    "num": "12",
+    "title": "Lens 不可变深层聚焦与 over / set 等式归约",
+    "shortTitle": "Lens 深层聚焦更新",
+    "enTitle": "Van Laarhoven Lens Composition & Immutable Update",
+    "tagline": "面对多层嵌套不可变结构，Van Laarhoven Lens 只需标准函数复合 (.) 就能直达深层字段，借助 Identity Functor 一步完成不可变更新与外层自动重建。",
+    "relatedChapterId": 14,
+    "relatedChapterLabel": "第 14 章 · Zippers 数据结构",
+    "variants": [
+      {
+        "id": "manual-nested-update",
+        "label": "手写嵌套更新 · let ((a, b), c) = ((1, 2), 3) in ((a, b + 10), c)",
+        "shortLabel": "手写逐层拆包重建",
+        "expression": "let ((a, b), c) = ((1, 2), 3) in ((a, b + 10), c)",
+        "summary": "演示不借助 Lens 时更新嵌套不可变结构 ((1, 2), 3) 内部第二字段的繁琐过程：必须手动逐层拆包所有外层字段，再反向逐层重新拼装。",
+        "ghciCode": "let ((a, b), c) = ((1, 2), 3) in ((a, b + 10), c)",
+        "ghciLabel": "手写嵌套模式匹配更新",
+        "relatedChapterId": 14,
+        "steps": [
+          {
+            "before": "let ",
+            "redex": "((a, b), c) = ((1, 2), 3)",
+            "after": " in ((a, b + 10), c)",
+            "rule": "模式匹配 Pattern Match",
+            "ruleKind": "pattern",
+            "explanation": "首先拆开最外层二元组，把左侧子元组绑定为 (a, b) = (1, 2)，把未修改的右侧分量绑定为 c = 3。",
+            "heapNote": "第 1 层拆包：outer_fst ↦ (1, 2)，c ↦ 3"
+          },
+          {
+            "before": "let ",
+            "redex": "(a, b) = (1, 2)",
+            "after": ", c = 3 in ((a, b + 10), c)",
+            "rule": "模式匹配 Pattern Match",
+            "ruleKind": "pattern",
+            "explanation": "再拆开内层二元组，显式记住兄弟字段 a = 1 与目标字段 b = 2。若嵌套 4–5 层记录，这种手工拆包代码会迅速失控。",
+            "heapNote": "第 2 层拆包：a ↦ 1，b ↦ 2"
+          },
+          {
+            "before": "((1, ",
+            "redex": "2 + 10",
+            "after": "), 3)",
+            "rule": "WHNF 强制求值",
+            "ruleKind": "whnf",
+            "explanation": "对目标字段执行纯更新 2 + 10 ⇒ 12，所有未修改字段 a = 1 与 c = 3 原样保留。",
+            "heapNote": "局部更新：2 → 12"
+          },
+          {
+            "before": "(",
+            "redex": "(1, 12)",
+            "after": ", 3)",
+            "rule": "结构重建 Rebuild",
+            "ruleKind": "share",
+            "explanation": "必须手工按原样重新构造内层元组 (1, 12) 与外层元组 ((1, 12), 3)，更新逻辑与路径导航逻辑硬编码耦合成一团，无法复用。",
+            "heapNote": "手工逐层重建两层元组"
+          },
+          {
+            "before": "",
+            "redex": "((1, 12), 3)",
+            "after": "",
+            "rule": "归约完成 Normal Form",
+            "ruleKind": "share",
+            "explanation": "得到更新后的不可变结构 ((1, 12), 3)。虽然保持了不可变性，但路径本身不是一等值，换个字段或改写读取函数就得重写一遍嵌套代码。",
+            "heapNote": "最终范式：((1, 12), 3)"
+          }
+        ]
+      },
+      {
+        "id": "van-laarhoven-lens-over",
+        "label": "Van Laarhoven Lens · over (_1 . _2) (+10) ((1, 2), 3)",
+        "shortLabel": "Lens (_1 . _2) 组合更新",
+        "expression": "over (_1 . _2) (+10) ((1, 2), 3)",
+        "summary": "完整展开 Van Laarhoven Lens 的神奇归约：_1 与 _2 直接用标准函数复合 (.) 拼接，再由 over 注入 Identity Functor 自动完成“深层聚焦 + 沿路 fmap 重建”！",
+        "ghciCode": "over (_1 . _2) (+10) ((1, 2), 3)",
+        "ghciLabel": "Van Laarhoven Lens · over (_1 . _2) 归约",
+        "relatedChapterId": 14,
+        "steps": [
+          {
+            "before": "",
+            "redex": "over (_1 . _2) (+10) ((1, 2), 3)",
+            "after": "",
+            "rule": "定律展开 over",
+            "ruleKind": "law",
+            "explanation": "Van Laarhoven Lens 的更新函数定义为 over l f s = runIdentity (l (Identity . f) s)。此处组合聚焦器 l = _1 . _2。",
+            "heapNote": "定义：_1 f (x, y) = fmap (\\x' -> (x', y)) (f x)；_2 f (x, y) = fmap (\\y' -> (x, y')) (f y)"
+          },
+          {
+            "before": "runIdentity (",
+            "redex": "_1 (_2 (Identity . (+10))) ((1, 2), 3)",
+            "after": ")",
+            "rule": "β-代换 (.)",
+            "ruleKind": "beta",
+            "explanation": "因为两个 Lens 都是形如 (a -> f a) -> (s -> f s) 的普通函数，(_1 . _2) g 直接展开为 _1 (_2 g)！无需任何专用组合运算符。",
+            "heapNote": "标准函数复合 (.) 实现从外向内聚焦穿层"
+          },
+          {
+            "before": "runIdentity (fmap (\\p -> (p, 3)) (",
+            "redex": "_2 (Identity . (+10)) (1, 2)",
+            "after": "))",
+            "rule": "β-代换 _1 聚焦",
+            "ruleKind": "beta",
+            "explanation": "_1 将外层元组 ((1, 2), 3) 拆开，把右兄弟 3 保存在外层重建回调 (\\p -> (p, 3)) 中，把左子元组 (1, 2) 交给内层 _2 处理。",
+            "heapNote": "外层 _1 暂存兄弟 3，深入左侧 (1, 2)"
+          },
+          {
+            "before": "runIdentity (fmap (\\p -> (p, 3)) (fmap (\\b' -> (1, b')) (",
+            "redex": "Identity (2 + 10)",
+            "after": ")))",
+            "rule": "β-代换 _2 聚焦",
+            "ruleKind": "beta",
+            "explanation": "_2 聚焦到目标值 2，对其施加 Identity . (+10) 得到 Identity 12，同时把内层兄弟 1 保存在内层重建回调 (\\b' -> (1, b')) 中。",
+            "heapNote": "命中焦点：2 + 10 ⇒ Identity 12"
+          },
+          {
+            "before": "runIdentity (",
+            "redex": "fmap (\\p -> (p, 3)) (Identity (1, 12))",
+            "after": ")",
+            "rule": "Functor 沿路回溯重建",
+            "ruleKind": "law",
+            "explanation": "Identity 的 Functor 实例依次执行两层重建回调：先将 12 装回 (1, 12)，再将 (1, 12) 装回 ((1, 12), 3)，零样板代码且 100% 不可变共享！",
+            "heapNote": "沿途自动重建：12 → (1, 12) → ((1, 12), 3)"
+          },
+          {
+            "before": "",
+            "redex": "((1, 12), 3)",
+            "after": "",
+            "rule": "归约完成 Normal Form",
+            "ruleKind": "share",
+            "explanation": "runIdentity 剥去零开销 newtype 外壳得到 ((1, 12), 3)。同一条组合路径 (_1 . _2) 换成 view 即可读取 2、换成 set 即可覆写，真正做到“聚焦路径即一等公民”！",
+            "heapNote": "最终范式：((1, 12), 3)"
           }
         ]
       }

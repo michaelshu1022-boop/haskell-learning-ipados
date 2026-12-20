@@ -43,34 +43,44 @@
       "Eq",
       "Ord"
     ],
-    "relatedH99": [
+    "mentalModel": {
+      "title": "程序即数学等式，求值即按需化简",
+      "analogy": "把 Haskell 程序想象成一张由纯公式构成的电子表格：单元格之间只有永恒依赖关系，没有“先改 A 再改 B”的时间线；只有当你真正查看某个格子时，它才按需算一次并永久缓存结果。",
+      "coreFormula": "x = expr  ⇒  f(x) == f(expr)   （引用透明 · Call-by-Need）",
+      "whyItMatters": "摆脱“逐行修改内存状态”的命令式惯性后，你可以像化简代数方程一样重构、并行化并推理任何局部代码，而无需提心吊胆地追查隐式全局副作用。"
+    },
+    "keyLaws": [
       {
-        "id": "1",
-        "title": "Find the last element of a list",
-        "difficulty": "*",
-        "categoryZh": "列表操作",
-        "why": "用纯函数与模式匹配体验不可变列表的声明式表达。"
+        "name": "引用透明 (Referential Transparency)",
+        "formula": "let x = e in body  ≡  body[x := e]",
+        "meaning": "任意表达式皆可用其求值结果无损替换，且不改变程序任何外部可观察行为。"
       },
       {
-        "id": "4",
-        "title": "Find the number of elements in a list",
-        "difficulty": "*",
-        "categoryZh": "列表操作",
-        "why": "将“循环计数”转化为无状态纯函数定义的经典热身题。"
+        "name": "惰性图归约共享 (Call-by-Need Sharing)",
+        "formula": "let x = 2 + 3 in x * x  ⇒  (thunk 5) * (same 5)  ⇒  25",
+        "meaning": "同名局部绑定在堆上共享同一个 Thunk，首次求值至 WHNF 后原地覆写，绝不重复计算。"
       },
       {
-        "id": "5",
-        "title": "Reverse a list",
-        "difficulty": "*",
-        "categoryZh": "列表操作",
-        "why": "体会不修改原列表、构造新列表的纯函数思维。"
+        "name": "表达式完备性 (Expression Completeness)",
+        "formula": "if c then a else b :: T   (a :: T, b :: T)",
+        "meaning": "Haskell 中没有无返回值的控制语句，条件分支必须永远产出同一静态类型的值。"
+      }
+    ],
+    "engineeringBridge": [
+      {
+        "ecosystem": "Swift / SwiftUI",
+        "concept": "值类型语义与声明式 View = f(State)",
+        "comparison": "SwiftUI 将界面声明为状态的纯函数映射，正是引用透明思想在现代 UI 框架中的直接落地。"
       },
       {
-        "id": "6",
-        "title": "Find out whether a list is a palindrome",
-        "difficulty": "*",
-        "categoryZh": "列表操作",
-        "why": "用函数组合一行判断回文，体会第 1 章的引用透明与等式推理。"
+        "ecosystem": "Rust",
+        "concept": "默认不可变绑定（let vs let mut）",
+        "comparison": "Rust 借所有权限制可变别名，而 Haskell 更进一步从语言根基默认全面不可变并隔离副作用。"
+      },
+      {
+        "ecosystem": "TypeScript / React",
+        "concept": "纯组件与 useMemo 记忆化",
+        "comparison": "React 要求渲染函数保持纯粹无副作用；Haskell 在编译器层面把这种纯度推广至整个程序。"
       }
     ]
   },
@@ -117,34 +127,39 @@
       "Eq",
       "Ord"
     ],
-    "relatedH99": [
+    "mentalModel": {
+      "title": "列表是可按需展开的不可变单向流",
+      "analogy": "把 [a] 想象成一条装在惰性弹匣里的同型号车厢队列：头部 (:) 追加只需瞬间扣上一节新车厢并共享整条旧列车；而元组 (a, b) 则是栏位固定、每栏类型独立的精密仪表盘。",
+      "coreFormula": "[1, 2, 3]  ≡  1 : (2 : (3 : []))",
+      "whyItMatters": "看清列表的递归单链表本质与惰性构造特征，才能写出 O(1) 头插、支持无限区间 [1..] 消费且零越界崩溃的声明式数据处理代码。"
+    },
+    "keyLaws": [
       {
-        "id": "1",
-        "title": "Find the last element of a list",
-        "difficulty": "*",
-        "categoryZh": "列表操作",
-        "why": "对比内置 last 与自定义列表操作，注意空列表边界处理。"
+        "name": "列表构造等价 (Cons Desugaring)",
+        "formula": "[x1, x2, x3] == x1 : x2 : x3 : []",
+        "meaning": "方括号语法只是右结合中缀构造子 (:) 与空列表 [] 的语法糖。"
       },
       {
-        "id": "2",
-        "title": "Find the last-but-one (or second-last) element of a list",
-        "difficulty": "*",
-        "categoryZh": "列表操作",
-        "why": "练习 init、reverse 与列表切片组合技巧。"
+        "name": "头插与尾接复杂度法则",
+        "formula": "(:) :: O(1)   vs   xs ++ ys :: O(length xs)",
+        "meaning": "(:) 仅分配 1 个节点并共享原列表尾部；(++) 必须完整复制左侧列表脊柱。"
       },
       {
-        "id": "3",
-        "title": "Find the K'th element of a list",
-        "difficulty": "*",
-        "categoryZh": "列表操作",
-        "why": "理解 1-based 索引与 (!!) 的边界差异。"
+        "name": "列表推导式等价律",
+        "formula": "[f x | x <- xs, p x] == map f (filter p xs)",
+        "meaning": "声明式集合构建语法可直接翻译为过滤与映射管道，天然支持惰性流式消费。"
+      }
+    ],
+    "engineeringBridge": [
+      {
+        "ecosystem": "Python / Rust",
+        "concept": "Generator 表达式与 Iterator 适配器",
+        "comparison": "Python 的 (x*2 for x in count(1)) 与 Rust 的 (1..).map(|x| x*2).take(5) 都是 Haskell 惰性无限列表在主流语言中的对应物。"
       },
       {
-        "id": "6",
-        "title": "Find out whether a list is a palindrome",
-        "difficulty": "*",
-        "categoryZh": "列表操作",
-        "why": "结合 Eq 相等比较与 reverse 验证列表对称性。"
+        "ecosystem": "Swift",
+        "concept": "Array vs Tuple 与 LazySequence",
+        "comparison": "Swift 的元组同样是定长异构积类型；而数组 [T] 是连续内存，对应 Haskell 生产中的 Data.Vector 而非单链表 [a]。"
       }
     ]
   },
@@ -192,34 +207,44 @@
       "Semigroup",
       "Monoid"
     ],
-    "relatedH99": [
+    "mentalModel": {
+      "title": "类型是编译期的形式化契约，Typeclass 是代数协议",
+      "analogy": "如果把函数比作精密齿轮，类型签名就是游标卡尺上的齿距规格，Hindley-Milner 类型推导自动检查所有啮合接口；而 Typeclass 就像“支持相等比较”或“可排序”的行业标准认证。",
+      "coreFormula": "值 (42)  ::  类型 (Int)  ::  种类 (*)",
+      "whyItMatters": "读懂多态类型签名与约束箭头 (=>) 后，往往只需看一眼函数签名就能推断出它的核心实现，甚至在编码前就让编译器排除整类逻辑错误。"
+    },
+    "keyLaws": [
       {
-        "id": "31",
-        "title": "Determine whether a given integer number is prime",
-        "difficulty": "**",
-        "categoryZh": "数论与算术",
-        "why": "练习 Integral 类型类约束（mod、quot、sqrt + fromIntegral 类型转换）。"
+        "name": "参数多态免费定理 (Free Theorem)",
+        "formula": "f :: a -> a  (且非发散)  ⇒  f ≡ id",
+        "meaning": "类型签名中的约束越少，函数能做的事越受限，从而换取越强的静态行为保证。"
       },
       {
-        "id": "32",
-        "title": "Determine the greatest common divisor of two positive integer numbers",
-        "difficulty": "**",
-        "categoryZh": "数论与算术",
-        "why": "写出通用的 Integral a => a -> a -> a 欧几里得算法。"
+        "name": "Eq 等价关系公理",
+        "formula": "x == x  ∧  (x == y ⇔ y == x)  ∧  (x /= y ⇔ not (x == y))",
+        "meaning": "自定义 Eq 实例必须构成数学等价关系，否则去重、查表与集合运算会全面失真。"
       },
       {
-        "id": "33",
-        "title": "Determine whether two positive integer numbers are coprime",
-        "difficulty": "*",
-        "categoryZh": "数论与算术",
-        "why": "结合第 3 章的 Eq 与 Integral 类型类约束，组合 gcd 实现互质判定。"
+        "name": "Kind 层级归约规则",
+        "formula": "Either :: * -> * -> *  ⇒  Either String :: * -> *",
+        "meaning": "类型构造子像函数一样支持部分应用，这是写 Functor (Either e) 等高阶实例的前提。"
+      }
+    ],
+    "engineeringBridge": [
+      {
+        "ecosystem": "Swift",
+        "concept": "Protocol 与 Associated Types",
+        "comparison": "Swift 的 Equatable、Comparable、Hashable 协议直接对标 Haskell 的 Eq、Ord；但 Haskell 的 Typeclass 支持高阶类型（HKT）与按需孤儿外挂解耦。"
       },
       {
-        "id": "39",
-        "title": "A list of prime numbers in a given range",
-        "difficulty": "*",
-        "categoryZh": "数论与算术",
-        "why": "练习区间枚举类型类 Enum 与多态数值函数组合。"
+        "ecosystem": "Rust",
+        "concept": "Trait 系统与单态化/词典传递",
+        "comparison": "Rust 的 Trait 深受 Haskell Typeclass 启发：impl Ord for T 对应 instance Ord T，只是 Rust 默认编译期单态化而 GHC 结合词典传递与特化优化。"
+      },
+      {
+        "ecosystem": "TypeScript",
+        "concept": "泛型约束与结构化类型",
+        "comparison": "TypeScript 缺少内建高阶类型类自动派发，往往需要显式传入比较器或策略对象；Haskell 编译器会自动帮你传递 Typeclass 词典。"
       }
     ]
   },
@@ -274,34 +299,39 @@
       "Eq",
       "Ord"
     ],
-    "relatedH99": [
+    "mentalModel": {
+      "title": "按数据形状解构分支，让编译器检查完备性",
+      "analogy": "模式匹配就像海关的形状分拣模版：数据构造子从上到下依次落入对应的轮廓槽位并自动拆包绑定内部字段；守卫则是过检后的精细数值量尺。",
+      "coreFormula": "f (x:xs) | p x = ...   （结构解构 + 布尔守卫）",
+      "whyItMatters": "用模式匹配替代层层嵌套的 if/null/索引下标访问，代码结构与数据构造定义完全同构，配合 -Wincomplete-patterns 彻底消灭漏判分支。"
+    },
+    "keyLaws": [
       {
-        "id": "8",
-        "title": "Eliminate consecutive duplicates of list elements",
-        "difficulty": "**",
-        "categoryZh": "列表操作",
-        "why": "综合练习第 4 章的模式匹配与守卫：匹配 (x:y:xs) 与单元素、空列表边界。"
+        "name": "语法统一律 (Desugaring to Case)",
+        "formula": "函数多方程模式匹配  ≡  显式 case ... of 表达式",
+        "meaning": "函数头的模式匹配、let 绑定与 lambda 参数解构，最终在 GHC Core 中都统一归约为 case 表达式。"
       },
       {
-        "id": "9",
-        "title": "Pack consecutive duplicates of list elements into sublists",
-        "difficulty": "**",
-        "categoryZh": "列表操作",
-        "why": "练习 span、where 绑定与 @-模式（as-pattern）拆分连续片段。"
+        "name": "表达式与作用域分工",
+        "formula": "let ... in (任意位置表达式)   vs   where (跨守卫共享绑定)",
+        "meaning": "where 附着于方程并跨全部守卫可见；let ... in 本身产出值，可嵌入任何子表达式。"
       },
       {
-        "id": "10",
-        "title": "Run-length encoding of a list",
-        "difficulty": "*",
-        "categoryZh": "列表操作",
-        "why": "在第 9 题基础上用列表推导或模式匹配生成 (长度, 元素) 元组。"
+        "name": "As-Pattern 零重建共享",
+        "formula": "all@(x:xs)  ⇒  all 直接复用原链表头指针",
+        "meaning": "同时拿到整体引用与拆包后的头尾绑定，避免匹配后重新分配 x:xs。"
+      }
+    ],
+    "engineeringBridge": [
+      {
+        "ecosystem": "Swift",
+        "concept": "switch 完备模式匹配与 where 子句",
+        "comparison": "Swift 的 switch case let .some(x) where x > 0 与 Haskell 的模式匹配加守卫几乎一一对应，均提供编译期穷尽性检查。"
       },
       {
-        "id": "46",
-        "title": "Truth tables for logical expressions",
-        "difficulty": "**",
-        "categoryZh": "逻辑与编码",
-        "why": "用简洁的多方程模式匹配定义布尔逻辑算子与真值表。"
+        "ecosystem": "Rust",
+        "concept": "match 表达式与 @ 绑定",
+        "comparison": "Rust 的 match 同样是返回值表达式，且其 xs @ [first, ..] 语法直接承袭自 Haskell 的 as-pattern。"
       }
     ]
   },
@@ -341,41 +371,39 @@
       "Ord",
       "Foldable"
     ],
-    "relatedH99": [
+    "mentalModel": {
+      "title": "用数学归纳法替代可变循环，用共递归生成无限流",
+      "analogy": "结构递归像一层层拆俄罗斯套娃直到最内层的空盒（基线条件）；共递归则像一台按需吐出票据的打印机，每扯下一张（模式匹配）才沿着构造子 (:) 惰性印出下一张。",
+      "coreFormula": "P([]) ∧ (P(xs) ⇒ P(x:xs))   ⇔   结构递归正确性",
+      "whyItMatters": "不可变世界中没有 i++ 循环计数器；把问题拆成“基线情景 + 缩小后的同构子问题”，既是写函数的方法，也是证明函数正确的数学归纳步骤。"
+    },
+    "keyLaws": [
       {
-        "id": "7",
-        "title": "Flatten a nested list structure",
-        "difficulty": "**",
-        "categoryZh": "列表操作",
-        "why": "练习在自定义递归数据类型 NestedList a 上做结构递归。"
+        "name": "结构归纳终止条件",
+        "formula": "递归调用必须作用于严格更小的子结构（如 x:xs → xs）",
+        "meaning": "有限数据结构上每次剥离一层构造子，保证了函数必然到达基线条件并终止。"
       },
       {
-        "id": "14",
-        "title": "Duplicate the elements of a list",
-        "difficulty": "*",
-        "categoryZh": "列表操作",
-        "why": "对比最简结构递归 x : x : dupli xs 与高阶展开写法。"
+        "name": "受保护共递归 (Guarded Corecursion)",
+        "formula": "fibs = 0 : 1 : zipWith (+) fibs (tail fibs)",
+        "meaning": "只要递归引用被非严格数据构造子 (:) 保护，无限结构就能按需一步步产出而不死循环。"
       },
       {
-        "id": "15",
-        "title": "Replicate the elements of a list a given number of times",
-        "difficulty": "**",
-        "categoryZh": "列表操作",
-        "why": "练习双参数递归与边界条件控制。"
+        "name": "严格累加器规则",
+        "formula": "go !acc (x:xs) = go (acc + x) xs   ⇒   O(1) 堆空间",
+        "meaning": "惰性尾递归若不强制累加器至 WHNF 会堆积 O(n) Thunk 链，必须加 ! 或使用 foldl'。"
+      }
+    ],
+    "engineeringBridge": [
+      {
+        "ecosystem": "Swift / Rust",
+        "concept": "while 循环状态机 vs 尾递归",
+        "comparison": "命令式循环本质上等价于带严格累加器的尾递归；Haskell 把状态显式化为函数参数，消除了循环体内的隐式变量修改。"
       },
       {
-        "id": "16",
-        "title": "Drop every N'th element from a list",
-        "difficulty": "**",
-        "categoryZh": "列表操作",
-        "why": "练习携带计数辅助函数的局部递归 go k xs。"
-      },
-      {
-        "id": "35",
-        "title": "Determine the prime factors of a given positive integer",
-        "difficulty": "**",
-        "categoryZh": "数论与算术",
-        "why": "用递归试除把整数分解为有序质因数列表。"
+        "ecosystem": "Scala / Clojure",
+        "concept": "@tailrec 与 LazyList / lazy-seq",
+        "comparison": "JVM 函数式语言需要显式标记尾递归与惰性序列构造器；Haskell 原生提供无限惰性流与 GHC Core 尾调用优化。"
       }
     ]
   },
@@ -423,41 +451,44 @@
       "Category",
       "Semigroup"
     ],
-    "relatedH99": [
+    "mentalModel": {
+      "title": "函数是一等积木：柯里化拆解参数，fold 统摄所有循环",
+      "analogy": "把每个多参数函数看成一台可分步投币的自动贩卖机（柯里化）：先投第一个参数就吐出一台定制好的专属新机器；再用 (.) 把多台机器首尾焊成一条流式生产线。",
+      "coreFormula": "foldr f z (x1 : x2 : [])  ==  x1 `f` (x2 `f` z)",
+      "whyItMatters": "90% 的手写递归本质上都是 map、filter、foldr 或 foldl' 的特例；把遍历骨架抽成高阶组合子后，代码既浓缩为清晰管道，又让 GHC 能够自动做流融合优化。"
+    },
+    "keyLaws": [
       {
-        "id": "11",
-        "title": "Modified run-length encoding",
-        "difficulty": "*",
-        "categoryZh": "列表操作",
-        "why": "用 map 与高阶管道把游程编码映射为代数数据类型 ListItem。"
+        "name": "右结合箭头与左结合应用",
+        "formula": "a -> b -> c ≡ a -> (b -> c)   且   f x y ≡ (f x) y",
+        "meaning": "柯里化使部分应用无需任何额外语法糖，天然适配高阶函数参数槽位。"
       },
       {
-        "id": "12",
-        "title": "Decode a run-length encoded list",
-        "difficulty": "**",
-        "categoryZh": "列表操作",
-        "why": "练习 concatMap 与 foldr 将编码结构无显式递归地展开回原列表。"
+        "name": "foldr 构造子替换律",
+        "formula": "foldr (:) [] xs == xs",
+        "meaning": "foldr 将列表中的每个 (:) 替换为 f、末尾 [] 替换为 z，因此天然支持短路与无限流产出。"
       },
       {
-        "id": "17",
-        "title": "Split a list into two parts; the length of the first part is given",
-        "difficulty": "*",
-        "categoryZh": "列表操作",
-        "why": "对比递归实现与高阶组合子写法，体会函数抽象边界。"
+        "name": "折叠选型黄金律",
+        "formula": "短路/构建惰性流 ⇒ foldr   |   归约单一严格值 ⇒ foldl'",
+        "meaning": "选错折叠方向要么失去短路能力，要么在大数据上引发 foldl 的 O(n) Thunk 空间泄漏。"
+      }
+    ],
+    "engineeringBridge": [
+      {
+        "ecosystem": "Swift",
+        "concept": "map / filter / reduce 与函数式链式调用",
+        "comparison": "Swift 的 array.reduce(0, +) 对应 Haskell 严格左折叠 foldl' (+) 0；但 Swift 默认急切求值，每次 .map 都会分配中间数组，除非改用 .lazy。"
       },
       {
-        "id": "19",
-        "title": "Rotate a list N places to the left",
-        "difficulty": "**",
-        "categoryZh": "列表操作",
-        "why": "综合运用 cycle、drop、take 与 ($) / (.) 管道实现列表左旋。"
+        "ecosystem": "TypeScript / Ramda",
+        "concept": "Array.prototype.reduce 与 pipe/compose",
+        "comparison": "前端函数式管道 pipe(filter, map, reduce) 直接源自 Haskell 的 (.) 复合与高阶组合子哲学。"
       },
       {
-        "id": "26",
-        "title": "Generate combinations of K distinct objects chosen from the N elements of a list",
-        "difficulty": "**",
-        "categoryZh": "列表操作",
-        "why": "结合高阶函数与 tails / concatMap 生成全部 K 元组合。"
+        "ecosystem": "Rust",
+        "concept": "Iterator::fold / try_fold 与零成本融合",
+        "comparison": "Rust 的迭代器链在编译期单态化消除中间分配，与 Haskell 借 Functor/foldr 融合定律达成异曲同工之妙。"
       }
     ]
   },
@@ -505,34 +536,34 @@
       "Foldable",
       "Monoid"
     ],
-    "relatedH99": [
+    "mentalModel": {
+      "title": "用限定命名空间隔离冲突，用精准容器替代通用列表",
+      "analogy": "模块系统就像精密实验室的试剂柜：用 import qualified 给每瓶试剂贴上清晰标签（M.lookup、T.pack），而不要把所有容器都倒进“列表”这一只大烧杯里。",
+      "coreFormula": "import qualified Data.Map.Strict as M   （O(log n) 不可变平衡树）",
+      "whyItMatters": "列表 [a] 是绝佳的流式控制结构，但作为键值字典或长文本存储会退化为 O(n) 或内存膨胀；熟悉标准库容器分工是从“写玩具脚本”迈向“生产级 Haskell”的分水岭。"
+    },
+    "keyLaws": [
       {
-        "id": "18",
-        "title": "Extract a slice from a list",
-        "difficulty": "**",
-        "categoryZh": "列表操作",
-        "why": "熟练调用 Data.List 中的 take、drop 切片组合子。"
+        "name": "模块封装与不变量边界",
+        "formula": "module Email (Email, mkEmail) where   （隐藏数据构造子）",
+        "meaning": "仅导出类型名与智能构造器，就能在模块边界用编译器强制守护领域不变量。"
       },
       {
-        "id": "20",
-        "title": "Remove the K'th element from a list",
-        "difficulty": "*",
-        "categoryZh": "列表操作",
-        "why": "利用 Data.List.splitAt 与模式匹配精炼地移除第 K 项。"
+        "name": "生产容器复杂度选型律",
+        "formula": "String/[] O(n)  →  Text/ByteString O(1)切片 · Map/Set O(log n) · Seq 两端O(1)",
+        "meaning": "依据访问模式选择不可变持久化数据结构，通过结构共享兼顾纯度与高性能。"
+      }
+    ],
+    "engineeringBridge": [
+      {
+        "ecosystem": "Swift / Rust",
+        "concept": "命名空间访问控制与 BTreeMap / String",
+        "comparison": "Rust 的 BTreeMap 与 Haskell 的 Data.Map.Strict 同样保持键有序；而 Haskell 模块导出列表类似 Rust 的 pub 精细可见性控制。"
       },
       {
-        "id": "28",
-        "title": "Sorting a list of lists according to length of sublists",
-        "difficulty": null,
-        "categoryZh": "列表操作",
-        "why": "直接演练第 7 章的 Data.List.sortBy / sortOn、Data.Function.on 与 groupBy。"
-      },
-      {
-        "id": "37",
-        "title": "Calculate Euler's totient function phi(m) (improved)",
-        "difficulty": "**",
-        "categoryZh": "数论与算术",
-        "why": "结合第 7 章 Data.List.group 与 map 统计质因数幂次，按乘积公式高效计算欧拉函数。"
+        "ecosystem": "Clojure / Scala",
+        "concept": "持久化不可变集合（Persistent HashMap / Vector）",
+        "comparison": "结构共享（Structural Sharing）使不可变 Map 插入新键只需复制 O(log n) 路径节点，无需深拷贝整棵树。"
       }
     ]
   },
@@ -596,41 +627,44 @@
       "Functor",
       "Bifunctor"
     ],
-    "relatedH99": [
+    "mentalModel": {
+      "title": "用“和与积”的代数算术，把业务规则直接刻进类型里",
+      "analogy": "代数数据类型就像乐高精密模具：积类型（记录/元组）把必填字段捆成整体（乘法），和类型（枚举分支）把互斥状态严密隔开（加法），让非法组合在物理上根本拼不出来。",
+      "coreFormula": "|Either a b| = |a| + |b|     |(a, b)| = |a| × |b|",
+      "whyItMatters": "优秀的 Haskell 工程始于数据建模：先用 ADT 与 newtype 把非法状态变成“不可表示”，业务逻辑代码往往会自然缩减一半且零空指针异常。"
+    },
+    "keyLaws": [
       {
-        "id": "54A",
-        "title": "Check whether a given term represents a binary tree",
-        "difficulty": "*",
-        "categoryZh": "二叉树",
-        "why": "对照第 8 章的代数数据类型建模，看 Haskell 如何在编译期直接排除“非树结构”。"
+        "name": "ADT 代数基数定律",
+        "formula": "|Maybe a| = 1 + |a|   ·   |(a, Either b c)| ≅ |Either (a,b) (a,c)|",
+        "meaning": "类型同构遵循小学代数分配律，帮助你识别冗余布尔标志并压缩非法状态空间。"
       },
       {
-        "id": "55",
-        "title": "Construct completely balanced binary trees",
-        "difficulty": "**",
-        "categoryZh": "二叉树",
-        "why": "在递归 ADT data Tree a = Empty | Branch a (Tree a) (Tree a) 上构造完全平衡二叉树。"
+        "name": "type / newtype / data 三分律",
+        "formula": "type (透明别名) · newtype (单构造单字段零开销) · data (通用和积类型)",
+        "meaning": "需要零运行时开销的语义隔离时永远首选 newtype（如 UserId、Sum、Product）。"
       },
       {
-        "id": "56",
-        "title": "Symmetric binary trees",
-        "difficulty": "**",
-        "categoryZh": "二叉树",
-        "why": "通过双树同步模式匹配判断二叉树镜像对称性。"
+        "name": "Functor / Typeclass 实例一致性",
+        "formula": "deriving (Eq, Ord, Show, Functor)   （编译器自动生成合法实例）",
+        "meaning": "优先利用 GHC deriving 机制生成标准类型类实例，减少手写样板并确保定律成立。"
+      }
+    ],
+    "engineeringBridge": [
+      {
+        "ecosystem": "Swift",
+        "concept": "带关联值的 enum + struct",
+        "comparison": "Swift 的 enum Result<T, E> 与 indirect enum 二叉树直接源自 Haskell 的代数和类型（Sum Type）设计。"
       },
       {
-        "id": "57",
-        "title": "Binary search trees",
-        "difficulty": "**",
-        "categoryZh": "二叉树",
-        "why": "结合 Ord 约束与 foldl 实现纯不可变二叉搜索树插入。"
+        "ecosystem": "Rust",
+        "concept": "enum + struct + #[derive(...)]",
+        "comparison": "Rust 的 Option<T> / Result<T, E>、newtype 模式 struct UserId(u64) 与 #[derive] 几乎 1:1 复刻了本章核心概念。"
       },
       {
-        "id": "61",
-        "title": "Count the leaves of a binary tree",
-        "difficulty": null,
-        "categoryZh": "二叉树",
-        "why": "二叉树结构递归的经典入门练手题。"
+        "ecosystem": "TypeScript",
+        "concept": "可辨识联合类型（Discriminated Unions）",
+        "comparison": "TS 需要手工加 kind: \"paid\" | \"shipped\" 标签字段模拟和类型；Haskell 原生内建零样板的构造子标签与穷尽模式匹配。"
       }
     ]
   },
@@ -678,34 +712,39 @@
       "Applicative",
       "Monad"
     ],
-    "relatedH99": [
+    "mentalModel": {
+      "title": "IO a 不是“执行副作用”，而是“一张纯函数拼装的行动蓝图”",
+      "analogy": "把 IO String 想象成一份烹饪菜谱而不是已经下锅炒熟的菜：你可以在纯函数世界里随意复制、传递、用 (>>=) 拼接两份菜谱，直到 main 交给 GHC 运行时厨师，副作用才在程序边界真正发生。",
+      "coreFormula": "main :: IO ()   （纯核心 ⊂ 极薄 IO 壳）",
+      "whyItMatters": "彻底理解“描述副作用”与“执行副作用”的分离后，你会自然采用 Functional Core, Imperative Shell 架构：核心逻辑 100% 纯粹易测，外部交互被类型系统牢牢关在 IO 围栏内。"
+    },
+    "keyLaws": [
       {
-        "id": "23",
-        "title": "Extract a given number of randomly selected elements from a list",
-        "difficulty": null,
-        "categoryZh": "列表操作",
-        "why": "对应第 9 章 System.Random 与 IO 动作组合：用随机生成器从列表中抽取指定数量的元素，并体会随机源的传递。"
+        "name": "IO 值的引用透明性",
+        "formula": "let act = putStrLn \"hi\" in act >> act  （同一蓝图执行两次）",
+        "meaning": "创建 IO 值本身不触发任何外部动作；只有被串联进 main 并在运行时求值执行时才产生效果。"
       },
       {
-        "id": "24",
-        "title": "Lotto: Draw N different random numbers from the set 1..M",
-        "difficulty": null,
-        "categoryZh": "列表操作",
-        "why": "对应第 9 章随机数与纯/IO 分层：把区间 [1..m] 构造留给纯函数，在 IO 中完成不重复随机抽号。"
+        "name": "do 块去糖核心律",
+        "formula": "do { x <- m; f x }  ≡  m >>= \\x -> f x",
+        "meaning": "<- 用于从 IO 蓝图中绑定未来执行结果，let 用于在纯世界命名普通表达式，二者泾渭分明。"
       },
       {
-        "id": "25",
-        "title": "Generate a random permutation of the elements of a list",
-        "difficulty": null,
-        "categoryZh": "列表操作",
-        "why": "对应第 9 章随机数生成与不可变数据洗牌：在 IO 中借随机索引生成随机排列，并对比纯 StdGen 传递写法。"
+        "name": "资源安全释放法则 (Bracket)",
+        "formula": "withFile path mode action  ≡  bracket (openFile ...) hClose action",
+        "meaning": "惰性 IO 句柄容易泄露文件描述符，工程中必须用 withFile / bracket 确保异常安全关闭。"
+      }
+    ],
+    "engineeringBridge": [
+      {
+        "ecosystem": "TypeScript / Effect-TS",
+        "concept": "Effect<A, E, R> 惰性描述 vs Promise 急切执行",
+        "comparison": "JS 的 Promise 一经创建立刻开始执行（破坏引用透明）；Effect-TS 与 Scala ZIO / Cats Effect 均师法 Haskell IO 的惰性蓝图模型。"
       },
       {
-        "id": "46",
-        "title": "Truth tables for logical expressions",
-        "difficulty": "**",
-        "categoryZh": "逻辑与编码",
-        "why": "对应第 9 章“纯计算核心 + IO 外壳”边界：纯函数计算布尔真值表，再由返回 IO () 的 table 函数通过 putStrLn 逐行打印。"
+        "ecosystem": "Swift",
+        "concept": "async/await 与结构化并发边界",
+        "comparison": "Swift 通过 async 标记隔离异步效应；Haskell 的 IO 类型隔离更为彻底——不仅隔离异步，还隔离一切磁盘、网络、随机数与可变引用。"
       }
     ]
   },
@@ -753,34 +792,34 @@
       "Monoid",
       "Semigroup"
     ],
-    "relatedH99": [
+    "mentalModel": {
+      "title": "先定义干净的数据变换流水线，再用 fold 驱动状态演进",
+      "analogy": "面对复杂算法题（如逆波兰求值或最短路径规划），不要急着声明全局可变数组，而是把“每读入一个输入项，如何把旧摘要变成新摘要”写成一个纯步进函数，剩下的全部交给 foldl'。",
+      "coreFormula": "solve = extractResult . foldl' step initialState . parseInput",
+      "whyItMatters": "这一章展示了真实问题如何被优雅地分解为“解析 → 不可变状态归约 → 结果提取”三段式纯管道，每一段都能独立推理和单独验证。"
+    },
+    "keyLaws": [
       {
-        "id": "81",
-        "title": "Paths between two given nodes",
-        "difficulty": "**",
-        "categoryZh": "图算法",
-        "why": "呼应第 10 章 Heathrow 路径求解：在无可变访问标记数组的前提下，用纯函数累加已访节点列表完成图路径搜索。"
+        "name": "流式状态归约范式",
+        "formula": "foldl' :: (State -> Token -> State) -> State -> [Token] -> State",
+        "meaning": "逆波兰计算器栈与希思罗机场动态规划最优路径，本质上都是同一个高阶左折叠骨架。"
       },
       {
-        "id": "84",
-        "title": "Construct the minimal spanning trees",
-        "difficulty": "**",
-        "categoryZh": "图算法",
-        "why": "延伸第 10 章带权路径规划思路：以 Prim 算法逐步选择最小代价边，将带权图优化表达为不可变状态递推。"
+        "name": "动态规划最优子结构递推",
+        "formula": "dp(k) = transition(dp(k-1), section_k)",
+        "meaning": "只需保留前一步的不可变双路径对 (pathA, pathB)，即可在 O(n) 时间内线性推出全局最优解。"
+      }
+    ],
+    "engineeringBridge": [
+      {
+        "ecosystem": "Redux / TCA (Swift)",
+        "concept": "Reducer: (State, Action) -> State",
+        "comparison": "前端 Redux 与 iOS The Composable Architecture 的 Reducer 签名，与本章逆波兰/路径规划的 foldl' 步进函数完全同构。"
       },
       {
-        "id": "90",
-        "title": "Eight queens problem",
-        "difficulty": "**",
-        "categoryZh": "综合难题",
-        "why": "呼应第 10 章“把问题建模为折叠与数据变换”：将逐列放皇后的状态递推写成 foldM 或列表推导。"
-      },
-      {
-        "id": "96",
-        "title": "Syntax checker",
-        "difficulty": "**",
-        "categoryZh": "综合难题",
-        "why": "呼应第 10 章 RPN 记号流解析：按字符序列推进有限状态转移，用纯函数校验标识符语法合法性。"
+        "ecosystem": "Rust / 数据流引擎",
+        "concept": "Scan / Fold 流式聚合管道",
+        "comparison": "把输入切分为 Token 流后用纯状态转换器折叠，使同一套业务算法无缝复用于批处理与实时流处理。"
       }
     ]
   },
@@ -830,7 +869,8 @@
     "relatedReductionIds": [
       "monad-desugar",
       "fold-comparison",
-      "applicative-validation"
+      "applicative-validation",
+      "functor-fusion"
     ],
     "relatedTypeclassIds": [
       "Semigroup",
@@ -840,34 +880,44 @@
       "Foldable",
       "Traversable"
     ],
-    "relatedH99": [
+    "mentalModel": {
+      "title": "Functor 映射单盒，Applicative 协调多盒，Monoid 折叠聚合",
+      "analogy": "想象三套升级装备：Functor (fmap) 能把手伸进一个加密盒子里改造里面的物品而不拆盒；Applicative (<*>) 能让装在盒子里的函数与装在盒子里的参数隔空配对；Monoid (<>, mempty) 则定义了任意多个同类结果的无损合并法则。",
+      "coreFormula": "fmap :: (a->b) -> f a -> f b   ·   (<*>) :: f (a->b) -> f a -> f b",
+      "whyItMatters": "Functor、Applicative 与 Monoid 构成 Haskell 代数抽象的黄金三角：它们比 Monad 更轻量、更易组合与并行化，是解析器、表单多错误校验、Foldable 与 Traversable 的直接基石。"
+    },
+    "keyLaws": [
       {
-        "id": "58",
-        "title": "Generate-and-test paradigm",
-        "difficulty": "**",
-        "categoryZh": "二叉树",
-        "why": "用列表 Applicative / 过滤组合生成全部对称完全平衡二叉树。"
+        "name": "Functor 融合律 (Composition Law)",
+        "formula": "fmap f . fmap g == fmap (f . g)",
+        "meaning": "连续两次映射可安全融合为单次遍历，消除中间容器分配而不改变任何结果。"
       },
       {
-        "id": "61A",
-        "title": "Collect the leaves of a binary tree in a list",
-        "difficulty": null,
-        "categoryZh": "二叉树",
-        "why": "尝试同时用递归与 Foldable / Monoid（Endo 差列表）实现叶子收集。"
+        "name": "Applicative 同态与交换律",
+        "formula": "pure f <*> pure x == pure (f x)   ·   f <$> u <*> v == liftA2 f u v",
+        "meaning": "pure 仅打包纯值不引入额外效应，独立上下文参数可静态分析与并行组合。"
       },
       {
-        "id": "70C",
-        "title": "Count the nodes of a multiway tree",
-        "difficulty": "*",
-        "categoryZh": "多叉树",
-        "why": "为第 11 章的自定义容器（Rose Tree）派生 Foldable 后，直接复用 length 与 foldMap 完成节点计数。"
+        "name": "Monoid 结合律与单位元",
+        "formula": "(x <> y) <> z == x <> (y <> z)   ·   mempty <> x == x == x <> mempty",
+        "meaning": "结合律允许任意切分任务做并行归约（MapReduce），单位元保证空输入总有安全默认值。"
+      }
+    ],
+    "engineeringBridge": [
+      {
+        "ecosystem": "Swift",
+        "concept": "Optional.map / Result.map 与 zip 组合",
+        "comparison": "Swift 的 Optional.map、Array.map 与 Combine Publisher.map 都是 Functor 的具体实例，只是缺少统一的高阶类型类把它们抽象成同一个 fmap。"
       },
       {
-        "id": "72",
-        "title": "Construct bottom-up order sequence of multiway tree nodes",
-        "difficulty": "*",
-        "categoryZh": "多叉树",
-        "why": "用 Monoid / foldMap 思维处理多叉树自底向上序列汇总。"
+        "ecosystem": "Rust",
+        "concept": "Option::map / Result::and / Iterator::fold",
+        "comparison": "Rust 的 Option/Result map 对标 Functor，而表单并发校验库则借用了 Applicative Validation 收集全部错误的模式。"
+      },
+      {
+        "ecosystem": "分布式系统 / MapReduce",
+        "concept": "可并行分治归约（Monoid Aggregation）",
+        "comparison": "Spark / Flink 的分布式聚合要求合并算子满足结合律与单位元——这正是 Haskell 的 Monoid 公理！"
       }
     ]
   },
@@ -924,34 +974,44 @@
       "MonadFail",
       "Alternative"
     ],
-    "relatedH99": [
+    "mentalModel": {
+      "title": "Monad = 带上下文的流水线胶水，允许下一步依赖上一步的值",
+      "analogy": "如果 Applicative 是一张出发前就画死的静态流水线，那么 Monad (>>=) 就是带条件分叉的智能轨道：每一站拆开上一个盒子里的结果，现场决定下一站要走进哪个新盒子，最后用 join 自动抚平双层嵌套。",
+      "coreFormula": "m >>= f  ≡  join (fmap f m)",
+      "whyItMatters": "Maybe 的空值短路、Either 的错误传播、列表的非确定性搜索与 IO 的顺序执行，全都被统一在 (>>=) 与 do 语法这一套极简接口之下，学会一次即可通吃整个生态。"
+    },
+    "keyLaws": [
       {
-        "id": "81",
-        "title": "Paths between two given nodes",
-        "difficulty": "**",
-        "categoryZh": "图算法",
-        "why": "用第 12 章的 List Monad do 块与 guard 表达非确定性图路径搜索。"
+        "name": "Monad 左/右单位律",
+        "formula": "return a >>= k == k a    ∧    m >>= return == m",
+        "meaning": "return 只是把纯值无副作用地装进上下文，在 bind 链头尾加减 return 绝不改变语义。"
       },
       {
-        "id": "82",
-        "title": "Cycle from a given node",
-        "difficulty": "*",
-        "categoryZh": "图算法",
-        "why": "在 List Monad 路径搜索上自然延伸出环路查找。"
+        "name": "Monad 结合律 (Associativity)",
+        "formula": "(m >>= k) >>= h == m >>= (\\x -> k x >>= h)",
+        "meaning": "等价于 Kleisli 复合 (f >=> g) >=> h == f >=> (g >=> h)，保证 do 代码块可以像普通函数一样自由抽取重构。"
       },
       {
-        "id": "90",
-        "title": "Eight queens problem",
-        "difficulty": "**",
-        "categoryZh": "综合难题",
-        "why": "List Monad + guard + foldM 实现回溯剪枝的教科书级范例。"
+        "name": "do 语法等价转换律",
+        "formula": "do { x <- a; y <- b x; pure (x, y) }  ≡  a >>= \\x -> b x >>= \\y -> pure (x, y)",
+        "meaning": "do 并不是魔法命令式模式，而纯粹是编译器按机械规则去糖成的嵌套 (>>=) 表达式。"
+      }
+    ],
+    "engineeringBridge": [
+      {
+        "ecosystem": "Swift",
+        "concept": "Optional.flatMap / Result.flatMap 与 try 链",
+        "comparison": "Swift 中的 flatMap 就是 Haskell 的 flip (>>=)；而 Swift 的 throws / try 错误早退链本质上就是 Either Error Monad 的专用语法糖。"
       },
       {
-        "id": "91",
-        "title": "Knight's tour",
-        "difficulty": "**",
-        "categoryZh": "综合难题",
-        "why": "直接承接第 12 章骑士走日（knightPos）的 List Monad 建模，拓展为完整棋盘巡游。"
+        "ecosystem": "Rust",
+        "concept": "Option/Result::and_then 与 ? 运算符",
+        "comparison": "Rust 的 ? 运算符相当于针对 Option/Result 特化的单子 do 语法糖，遇 None/Err 自动短路返回。"
+      },
+      {
+        "ecosystem": "TypeScript",
+        "concept": "Promise.then / async-await 与 Array.flatMap",
+        "comparison": "async/await 如同特化版的 do 语法，而 Array.prototype.flatMap 则是 List Monad 的 (>>=) 映射与展平。"
       }
     ]
   },
@@ -1001,7 +1061,9 @@
     "relatedReductionIds": [
       "monad-desugar",
       "currying-compose",
-      "state-monad-threading"
+      "state-monad-threading",
+      "writer-monad-logging",
+      "reader-env-injection"
     ],
     "relatedTypeclassIds": [
       "Monad",
@@ -1009,36 +1071,48 @@
       "Category",
       "Arrow",
       "MonadTrans",
-      "MonadIO"
+      "MonadIO",
+      "MonadReader",
+      "MonadState"
     ],
-    "relatedH99": [
+    "mentalModel": {
+      "title": "RWS 三剑客（只读、只写、状态）+ 变换器栈把纯计算武装到生产",
+      "analogy": "Reader 是全链路只读广播（配置注入），Writer 是沿途自动盖章的审计账本（日志收集），State 是隐式接力传递的不可变接力棒（纯状态机）；而 Monad Transformer 则是把这几种能力自由叠装的模块化插槽。",
+      "coreFormula": "Reader r a ≅ r -> a  ·  Writer w a ≅ (a, w)  ·  State s a ≅ s -> (a, s)",
+      "whyItMatters": "真实工程从不只用一种效应：理解 Reader/Writer/State 的纯函数本质、变换器堆叠顺序以及 mtl 能力约束（MonadReader/MonadState/MonadIO），就打通了构建大型 Haskell 后端服务的任督二脉。"
+    },
+    "keyLaws": [
       {
-        "id": "23",
-        "title": "Extract a given number of randomly selected elements from a list",
-        "difficulty": null,
-        "categoryZh": "列表操作",
-        "why": "对应第 13 章 State Monad：用 State StdGen 把随机抽样改造成纯函数、可复现的状态传递方案。"
+        "name": "Reader / State 绑定展开律",
+        "formula": "(f >>= k) r = k (f r) r   ·   runState (m >>= k) s = let (a, s1) = runState m s in runState (k a) s1",
+        "meaning": "揭开语法糖后，Reader 只是共享同一入参 r，State 只是把新状态 s1 穿线传给下一阶段。"
       },
       {
-        "id": "87",
-        "title": "Depth-first order graph traversal (alternative solution)",
-        "difficulty": "**",
-        "categoryZh": "图算法",
-        "why": "对应第 13 章 State Monad：用 State (Set Node) 维护 DFS 已访问集合，体会状态线程化。"
+        "name": "MonadTrans 提升同态律",
+        "formula": "lift . return == return   ∧   lift (m >>= f) == lift m >>= (lift . f)",
+        "meaning": "把内层效应提升进外层变换器栈必须完整保持内层 Monad 结构，不偷加额外副作用。"
       },
       {
-        "id": "95",
-        "title": "English number words",
-        "difficulty": "**",
-        "categoryZh": "综合难题",
-        "why": "对应第 13 章 Writer 与差分列表（DList）：对比普通列表追加与差分列表拼接英文数字串的开销。"
+        "name": "变换器堆叠非交换律",
+        "formula": "StateT s (Either e) a  (遇错回滚)   ≠   ExceptT e (State s) a  (遇错保留状态)",
+        "meaning": "外层决定状态何时被包裹或抛弃；选对内外顺序直接决定事务回滚语义。"
+      }
+    ],
+    "engineeringBridge": [
+      {
+        "ecosystem": "Swift / SwiftUI",
+        "concept": "@Environment 依赖注入与 @State 状态流",
+        "comparison": "SwiftUI 的 @Environment 向下传播只读上下文对应 Reader，而局部覆写 .environment(...) 精准对标 Reader 的 local！"
       },
       {
-        "id": "97",
-        "title": "Sudoku",
-        "difficulty": "**",
-        "categoryZh": "综合难题",
-        "why": "综合运用第 13 章的 State / Maybe 与第 12 章的 List Monad 组合约束传播与回溯搜索。"
+        "ecosystem": "React / TypeScript",
+        "concept": "Context Provider 与不可变 Reducer",
+        "comparison": "React Context 避免逐层透传 props（prop drilling），与 Reader Monad 解决“全局配置参数污染”的动机如出一辙。"
+      },
+      {
+        "ecosystem": "生产后端架构",
+        "concept": "ReaderT Env IO 设计模式",
+        "comparison": "现代 Haskell 生产服务（如 Servant/Yesod 后端）广泛以 ReaderT Env IO 为主干，配合 STM TVar 兼顾并发性能与类型清晰。"
       }
     ]
   },
@@ -1079,42 +1153,49 @@
     ],
     "relatedReductionIds": [
       "adt-zipper",
-      "monad-desugar"
+      "monad-desugar",
+      "lens-focus-update"
     ],
     "relatedTypeclassIds": [
       "Functor",
       "Traversable",
       "Monad",
-      "Bifunctor"
+      "Bifunctor",
+      "Comonad"
     ],
-    "relatedH99": [
+    "mentalModel": {
+      "title": "Zipper 把树从“焦点”拎起来，用面包屑栈实现 O(1) 不可变局部修改",
+      "analogy": "修改一棵不可变二叉树的深层叶子，不必每次从树根重写整条路径：就像拉拉链一样，把焦点停在当前子树，把沿途经过的父节点与未进入的兄弟子树折叠进手边的“面包屑栈”，改完再原路拉合，未触及的子树 100% 零拷贝共享。",
+      "coreFormula": "Zipper a  =  (Focus Tree a, [Crumb a])   ≅   ∂(Tree a) × a",
+      "whyItMatters": "Zipper 不仅解决了不可变树/文本编辑器光标的 O(1) 局部导航与编辑难题，更在数学上揭示了数据结构“求导（One-Hole Context）”以及 Comonad / Lens 光学抽象的深刻联系。"
+    },
+    "keyLaws": [
       {
-        "id": "68",
-        "title": "Preorder and inorder sequences of binary trees",
-        "difficulty": null,
-        "categoryZh": "二叉树",
-        "why": "深入掌握二叉树前序/中序遍历与树结构重建，加深树路径上下文理解。"
+        "name": "焦点回溯互逆律",
+        "formula": "goLeft z >>= goUp == Just z   （当左子树存在时）",
+        "meaning": "压入 LeftCrumb 后再弹出重建父节点，与原树结构完全一致且未修改分支严格指针共享。"
       },
       {
-        "id": "69",
-        "title": "Dotstring representation of binary trees",
-        "difficulty": null,
-        "categoryZh": "二叉树",
-        "why": "在树结构与紧凑点串之间互转，体会递归数据结构的状态解析。"
+        "name": "局部 O(1) 修改与结构共享",
+        "formula": "modify f (Node x l r, bs) = (Node (f x) l r, bs)   （O(1) 分配 1 个节点）",
+        "meaning": "无论树有多深，焦点处更新只新分配单个节点，其余全部子树与面包屑原样共享。"
       },
       {
-        "id": "70",
-        "title": "Construct a multiway tree from a node string",
-        "difficulty": "**",
-        "categoryZh": "多叉树",
-        "why": "构造多叉树（Rose Tree），呼应第 14 章文件系统 FSItem 多叉树 Zipper 的目录层级建模。"
+        "name": "Zipper 与 Comonad 对偶直觉",
+        "formula": "extract :: Zipper a -> a   ·   duplicate :: Zipper a -> Zipper (Zipper a)",
+        "meaning": "带非空焦点的 Zipper 天然构成 Comonad：随时可 extract 当前焦点，亦可基于邻域上下文做局部演化。"
+      }
+    ],
+    "engineeringBridge": [
+      {
+        "ecosystem": "现代文本编辑器 / IDE",
+        "concept": "Gap Buffer / Rope 光标与不可变撤销栈",
+        "comparison": "编辑器在光标处高频局部插入删除、同时 O(1) 保存历史快照以支持无限 Undo/Redo，正是 Zipper 不可变结构共享的经典战场。"
       },
       {
-        "id": "73",
-        "title": "Lisp-like multiway tree representation",
-        "difficulty": "**",
-        "categoryZh": "多叉树",
-        "why": "在多叉树与 Lisp S-表达式之间双向转换，巩固复杂树结构操作。"
+        "ecosystem": "XMonad / 窗口管理器",
+        "concept": "StackSet 聚焦工作区导航",
+        "comparison": "著名 Haskell 平铺窗口管理器 XMonad 直接使用非空列表 Zipper 管理当前焦点窗口与左右窗口栈，并在 QuickCheck 下形式化验证不变量。"
       }
     ]
   }

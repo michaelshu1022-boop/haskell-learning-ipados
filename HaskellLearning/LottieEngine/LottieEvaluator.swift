@@ -4,24 +4,71 @@ import SwiftUI
 
 // MARK: - Static Thread-Safe Bundle Cache
 
-/// Caches decoded `LottieAnimationData` instances in memory so each bundled
-/// Lottie JSON file is parsed only once across the app lifetime.
+/// Caches both decoded `LottieAnimationData` and pre-compiled `CompiledLottieAnimation`
+/// instances in memory so each bundled Lottie JSON file is parsed, color-adapted,
+/// and geometry-compiled only once across the app lifetime.
 public final class LottieCache: @unchecked Sendable {
     public static let shared = LottieCache()
 
     private let lock = NSLock()
-    private var storage: [String: LottieAnimationData] = [:]
+    private var rawStorage: [String: LottieAnimationData] = [:]
+    private var compiledStorage: [String: CompiledLottieAnimation] = [:]
 
     private init() {}
 
-    /// Loads and caches a named Lottie JSON animation from the given bundle.
+    /// Fast O(1) memory-only lookup for an already-compiled animation (no disk I/O).
+    public func cachedCompiledAnimation(named name: String, in bundle: Bundle = .main) -> CompiledLottieAnimation? {
+        let cleanName = name.hasSuffix(".json") ? String(name.dropLast(5)) : name
+        let cacheKey = "\(bundle.bundlePath)::\(cleanName)"
+        lock.lock()
+        let hit = compiledStorage[cacheKey]
+        lock.unlock()
+        return hit
+    }
+
+    /// Loads, compiles, and caches a named Lottie animation for zero-allocation rendering.
+    public func compiledAnimation(named name: String, in bundle: Bundle = .main) -> CompiledLottieAnimation? {
+        let cleanName = name.hasSuffix(".json") ? String(name.dropLast(5)) : name
+        let cacheKey = "\(bundle.bundlePath)::\(cleanName)"
+
+        lock.lock()
+        if let cached = compiledStorage[cacheKey] {
+            lock.unlock()
+            return cached
+        }
+        let existingRaw = rawStorage[cacheKey]
+        lock.unlock()
+
+        let decoded: LottieAnimationData
+        if let existingRaw {
+            decoded = existingRaw
+        } else {
+            guard let url = resolveURL(for: cleanName, in: bundle),
+                  let data = try? Data(contentsOf: url),
+                  let parsed = try? JSONDecoder().decode(LottieAnimationData.self, from: data)
+            else {
+                return nil
+            }
+            decoded = parsed
+        }
+
+        let compiled = CompiledLottieAnimation(from: decoded)
+
+        lock.lock()
+        rawStorage[cacheKey] = decoded
+        compiledStorage[cacheKey] = compiled
+        lock.unlock()
+        return compiled
+    }
+
+    /// Loads and caches a named raw Lottie JSON animation from the given bundle.
     /// Searches `Lottie/`, `Resources/Lottie/`, and the bundle root automatically.
     public func animation(named name: String, in bundle: Bundle = .main) -> LottieAnimationData? {
         let cleanName = name.hasSuffix(".json") ? String(name.dropLast(5)) : name
         let cacheKey = "\(bundle.bundlePath)::\(cleanName)"
 
         lock.lock()
-        if let cached = storage[cacheKey] {
+        if let cached = rawStorage[cacheKey] {
             lock.unlock()
             return cached
         }
@@ -34,22 +81,28 @@ public final class LottieCache: @unchecked Sendable {
             return nil
         }
 
+        let compiled = CompiledLottieAnimation(from: decoded)
+
         lock.lock()
-        storage[cacheKey] = decoded
+        rawStorage[cacheKey] = decoded
+        compiledStorage[cacheKey] = compiled
         lock.unlock()
         return decoded
     }
 
     /// Inserts a pre-decoded animation directly into the cache (useful for previews & tests).
     public func store(_ animation: LottieAnimationData, forKey key: String) {
+        let compiled = CompiledLottieAnimation(from: animation)
         lock.lock()
-        storage[key] = animation
+        rawStorage[key] = animation
+        compiledStorage[key] = compiled
         lock.unlock()
     }
 
     public func clear() {
         lock.lock()
-        storage.removeAll()
+        rawStorage.removeAll()
+        compiledStorage.removeAll()
         lock.unlock()
     }
 
@@ -64,10 +117,12 @@ public final class LottieCache: @unchecked Sendable {
     }
 }
 
-// MARK: - Theme-Aware Editorial Color Adapter
+// MARK: - Theme-Aware Editorial Color Adapter (Compile-Time Only)
 
 /// Remaps Warm Paper Editorial Monograph palette colors inside Lottie JSONs
 /// to their calibrated Deep Ink equivalents when `isDarkTheme == true`.
+/// Called once at compile time inside `CompiledLottieAnimation` so rendering
+/// performs zero per-frame RGB distance calculations.
 public enum LottieThemeAdapter {
     private struct PalettePair {
         let paper: (Double, Double, Double)
@@ -105,7 +160,6 @@ public enum LottieThemeAdapter {
         let rawB = rgba.count > 2 ? rgba[2] : 0.0
         let rawA = rgba.count > 3 ? rgba[3] : 1.0
 
-        // Normalize 0..255 colors if encountered in third-party Lottie files
         let scale = (rawR > 1.0 || rawG > 1.0 || rawB > 1.0) ? 255.0 : 1.0
         let r = min(max(rawR / scale, 0.0), 1.0)
         let g = min(max(rawG / scale, 0.0), 1.0)
@@ -116,7 +170,6 @@ public enum LottieThemeAdapter {
             return (r, g, b, a)
         }
 
-        // Exact or near-exact palette token match
         var bestIndex = -1
         var bestDistSq = Double.greatestFiniteMagnitude
         for (idx, pair) in mappings.enumerated() {
@@ -135,7 +188,6 @@ public enum LottieThemeAdapter {
             return (ink.0, ink.1, ink.2, a)
         }
 
-        // Graceful fallback for arbitrary colors: invert luminance while preserving hue character
         let lum = 0.2126 * r + 0.7152 * g + 0.0722 * b
         if lum > 0.72 {
             let factor = 0.18
@@ -147,58 +199,77 @@ public enum LottieThemeAdapter {
     }
 }
 
-// MARK: - Core Evaluator & SwiftUI Canvas Renderer
+// MARK: - Pre-Compiled Zero-Allocation Representation
 
-public enum LottieEvaluator {
+/// Pre-baked cubic-bezier easing coefficients with fast stack-only 3-step Newton-Raphson solver.
+public struct CompiledCubicBezier: Sendable {
+    let isLinear: Bool
+    let ax: Double
+    let bx: Double
+    let cx: Double
+    let ay: Double
+    let by: Double
+    let cy: Double
 
-    // MARK: Cubic-Bezier Easing Solver
+    init(x1: Double, y1: Double, x2: Double, y2: Double) {
+        if abs(x1 - y1) < 1e-6 && abs(x2 - y2) < 1e-6 {
+            self.isLinear = true
+            self.ax = 0.0
+            self.bx = 0.0
+            self.cx = 0.0
+            self.ay = 0.0
+            self.by = 0.0
+            self.cy = 0.0
+        } else {
+            self.isLinear = false
+            let cxVal = 3.0 * x1
+            let bxVal = 3.0 * (x2 - x1) - cxVal
+            let axVal = 1.0 - cxVal - bxVal
+            let cyVal = 3.0 * y1
+            let byVal = 3.0 * (y2 - y1) - cyVal
+            let ayVal = 1.0 - cyVal - byVal
+            self.ax = axVal
+            self.bx = bxVal
+            self.cx = cxVal
+            self.ay = ayVal
+            self.by = byVal
+            self.cy = cyVal
+        }
+    }
 
-    /// Evaluates a standard CSS / Bodymovin cubic-bezier timing curve `(0,0) -> (x1,y1) -> (x2,y2) -> (1,1)`.
-    /// Uses Newton-Raphson iteration with automatic bisection fallback for guaranteed convergence.
-    public static func solveCubicBezier(
-        x: Double,
-        x1: Double,
-        y1: Double,
-        x2: Double,
-        y2: Double
-    ) -> Double {
+    @inline(__always)
+    func solve(_ x: Double) -> Double {
         if x <= 0.0 { return 0.0 }
         if x >= 1.0 { return 1.0 }
-        if abs(x1 - y1) < 1e-6 && abs(x2 - y2) < 1e-6 { return x }
+        if isLinear { return x }
 
-        let cx = 3.0 * x1
-        let bx = 3.0 * (x2 - x1) - cx
-        let ax = 1.0 - cx - bx
-
-        let cy = 3.0 * y1
-        let by = 3.0 * (y2 - y1) - cy
-        let ay = 1.0 - cy - by
-
-        func sampleX(_ t: Double) -> Double { ((ax * t + bx) * t + cx) * t }
-        func sampleY(_ t: Double) -> Double { ((ay * t + by) * t + cy) * t }
-        func sampleDerivativeX(_ t: Double) -> Double { (3.0 * ax * t + 2.0 * bx) * t + cx }
-
-        // Newton-Raphson fast path
+        // Fast 3-step Newton-Raphson path (converges to < 1e-5 for standard easing curves)
         var t = x
-        for _ in 0..<8 {
-            let err = sampleX(t) - x
-            if abs(err) < 1e-6 {
-                return sampleY(t)
+        var converged = false
+        for _ in 0..<4 {
+            let err = ((ax * t + bx) * t + cx) * t - x
+            if abs(err) < 1e-5 {
+                converged = true
+                break
             }
-            let d = sampleDerivativeX(t)
+            let d = (3.0 * ax * t + 2.0 * bx) * t + cx
             if abs(d) < 1e-6 { break }
             let next = t - err / d
             if next < 0.0 || next > 1.0 { break }
             t = next
         }
 
-        // Bisection fallback for steep / flat tangents
+        if converged {
+            return ((ay * t + by) * t + cy) * t
+        }
+
+        // Bisection fallback for extreme/flat tangents
         var lo = 0.0
         var hi = 1.0
         t = x
-        for _ in 0..<18 {
-            let err = sampleX(t) - x
-            if abs(err) < 1e-6 { break }
+        for _ in 0..<12 {
+            let err = ((ax * t + bx) * t + cx) * t - x
+            if abs(err) < 1e-5 { break }
             if err < 0.0 {
                 lo = t
             } else {
@@ -206,79 +277,1069 @@ public enum LottieEvaluator {
             }
             t = 0.5 * (lo + hi)
         }
-        return sampleY(t)
+        return ((ay * t + by) * t + cy) * t
+    }
+}
+
+public struct CompiledRGBA: Sendable {
+    let r: Double
+    let g: Double
+    let b: Double
+    let a: Double
+
+    @inline(__always)
+    func toColor(opacityScale: Double = 1.0) -> Color {
+        Color(.sRGB, red: r, green: g, blue: b, opacity: a * opacityScale)
     }
 
-    // MARK: Property Interpolation
-
-    public static func evaluateScalar(_ property: LottieAnimatedScalar, at frame: Double) -> Double {
-        guard property.isAnimated, !property.keyframes.isEmpty else {
-            return property.staticValue
-        }
-        let values = evaluateKeyframes(property.keyframes, at: frame, fallback: [property.staticValue])
-        return values.first ?? property.staticValue
+    @inline(__always)
+    static func lerp(_ c0: CompiledRGBA, _ c1: CompiledRGBA, t: Double, opacityScale: Double) -> Color {
+        Color(
+            .sRGB,
+            red: c0.r + (c1.r - c0.r) * t,
+            green: c0.g + (c1.g - c0.g) * t,
+            blue: c0.b + (c1.b - c0.b) * t,
+            opacity: (c0.a + (c1.a - c0.a) * t) * opacityScale
+        )
     }
+}
 
-    public static func evaluateVector(_ property: LottieAnimatedVector, at frame: Double) -> [Double] {
-        if property.isSeparated, let sx = property.separatedX, let sy = property.separatedY {
-            return [evaluateScalar(sx, at: frame), evaluateScalar(sy, at: frame)]
-        }
-        guard property.isAnimated, !property.keyframes.isEmpty else {
-            return property.staticValue
-        }
-        return evaluateKeyframes(property.keyframes, at: frame, fallback: property.staticValue)
-    }
+struct CompiledScalarKeyframe: Sendable {
+    let startTime: Double
+    let endTime: Double
+    let invDuration: Double
+    let startValue: Double
+    let endValue: Double
+    let hold: Bool
+    let bezier: CompiledCubicBezier?
+}
 
-    public static func evaluatePoint(_ property: LottieAnimatedVector, at frame: Double) -> CGPoint {
-        let vec = evaluateVector(property, at: frame)
-        let x = vec.count > 0 ? vec[0] : 0.0
-        let y = vec.count > 1 ? vec[1] : 0.0
-        return CGPoint(x: x, y: y)
-    }
+struct CompiledScalar: Sendable {
+    let isAnimated: Bool
+    let staticValue: Double
+    let keyframes: [CompiledScalarKeyframe]
+    let firstTime: Double
+    let lastTime: Double
+    let lastValue: Double
 
-    public static func evaluateColor(
-        _ property: LottieAnimatedColor,
-        at frame: Double,
-        isDarkTheme: Bool
-    ) -> Color {
-        guard property.isAnimated, !property.keyframes.isEmpty else {
-            let c = LottieThemeAdapter.adaptRGBA(property.staticValue, isDarkTheme: isDarkTheme)
-            return Color(.sRGB, red: c.r, green: c.g, blue: c.b, opacity: c.a)
-        }
-
-        let kfs = property.keyframes
-        if frame <= kfs[0].time {
-            let c = LottieThemeAdapter.adaptRGBA(kfs[0].startValue, isDarkTheme: isDarkTheme)
-            return Color(.sRGB, red: c.r, green: c.g, blue: c.b, opacity: c.a)
-        }
-        if let last = kfs.last, frame >= last.time {
-            let raw = last.startValue.isEmpty ? (last.endValue ?? property.staticValue) : last.startValue
-            let c = LottieThemeAdapter.adaptRGBA(raw, isDarkTheme: isDarkTheme)
-            return Color(.sRGB, red: c.r, green: c.g, blue: c.b, opacity: c.a)
+    init(from prop: LottieAnimatedScalar) {
+        guard prop.isAnimated, !prop.keyframes.isEmpty else {
+            self.isAnimated = false
+            self.staticValue = prop.staticValue
+            self.keyframes = []
+            self.firstTime = 0.0
+            self.lastTime = 0.0
+            self.lastValue = prop.staticValue
+            return
         }
 
-        for idx in 0..<(kfs.count - 1) {
-            let k0 = kfs[idx]
-            let k1 = kfs[idx + 1]
-            if frame >= k0.time && frame <= k1.time {
-                let c0 = LottieThemeAdapter.adaptRGBA(k0.startValue, isDarkTheme: isDarkTheme)
-                if k0.hold || k1.time <= k0.time {
-                    return Color(.sRGB, red: c0.r, green: c0.g, blue: c0.b, opacity: c0.a)
+        let raw = prop.keyframes
+        let firstVal = raw[0].startValue.first ?? prop.staticValue
+        var compiled: [CompiledScalarKeyframe] = []
+        if raw.count > 1 {
+            compiled.reserveCapacity(raw.count - 1)
+            for idx in 0..<(raw.count - 1) {
+                let k0 = raw[idx]
+                let k1 = raw[idx + 1]
+                let sVal = k0.startValue.first ?? prop.staticValue
+                let eVal = k0.endValue?.first ?? k1.startValue.first ?? sVal
+                let dt = k1.time - k0.time
+                let isHold = k0.hold || dt <= 1e-6 || abs(eVal - sVal) < 1e-7
+                let bezier: CompiledCubicBezier?
+                if !isHold, let o = k0.outTangent, let i = k0.inTangent {
+                    bezier = CompiledCubicBezier(x1: o.x, y1: o.y, x2: i.x, y2: i.y)
+                } else {
+                    bezier = nil
                 }
-                let endRaw = k0.endValue ?? k1.startValue
-                let c1 = LottieThemeAdapter.adaptRGBA(endRaw, isDarkTheme: isDarkTheme)
-                let progress = easedProgress(frame: frame, k0: k0, k1Time: k1.time)
-                let r = lerp(c0.r, c1.r, progress)
-                let g = lerp(c0.g, c1.g, progress)
-                let b = lerp(c0.b, c1.b, progress)
-                let a = lerp(c0.a, c1.a, progress)
-                return Color(.sRGB, red: r, green: g, blue: b, opacity: a)
+                compiled.append(CompiledScalarKeyframe(
+                    startTime: k0.time,
+                    endTime: k1.time,
+                    invDuration: dt > 1e-6 ? (1.0 / dt) : 0.0,
+                    startValue: sVal,
+                    endValue: eVal,
+                    hold: isHold,
+                    bezier: bezier
+                ))
             }
         }
 
-        let fallback = LottieThemeAdapter.adaptRGBA(property.staticValue, isDarkTheme: isDarkTheme)
-        return Color(.sRGB, red: fallback.r, green: fallback.g, blue: fallback.b, opacity: fallback.a)
+        let lastKf = raw[raw.count - 1]
+        let finalVal = lastKf.startValue.first ?? lastKf.endValue?.first ?? firstVal
+
+        // Collapse degenerate keyframe tracks where every value is identical
+        let allEqual = compiled.allSatisfy { abs($0.startValue - firstVal) < 1e-7 && abs($0.endValue - firstVal) < 1e-7 }
+            && abs(finalVal - firstVal) < 1e-7
+
+        if allEqual {
+            self.isAnimated = false
+            self.staticValue = firstVal
+            self.keyframes = []
+            self.firstTime = 0.0
+            self.lastTime = 0.0
+            self.lastValue = firstVal
+        } else {
+            self.isAnimated = true
+            self.staticValue = firstVal
+            self.keyframes = compiled
+            self.firstTime = raw[0].time
+            self.lastTime = lastKf.time
+            self.lastValue = finalVal
+        }
     }
+
+    @inline(__always)
+    func evaluate(at frame: Double) -> Double {
+        if !isAnimated { return staticValue }
+        if frame <= firstTime { return staticValue }
+        if frame >= lastTime { return lastValue }
+        for seg in keyframes {
+            if frame <= seg.endTime {
+                if seg.hold { return seg.startValue }
+                let linear = min(max((frame - seg.startTime) * seg.invDuration, 0.0), 1.0)
+                let t = seg.bezier?.solve(linear) ?? linear
+                return seg.startValue + (seg.endValue - seg.startValue) * t
+            }
+        }
+        return lastValue
+    }
+}
+
+struct CompiledVec2Keyframe: Sendable {
+    let startTime: Double
+    let endTime: Double
+    let invDuration: Double
+    let startX: Double
+    let startY: Double
+    let endX: Double
+    let endY: Double
+    let hold: Bool
+    let bezier: CompiledCubicBezier?
+}
+
+struct CompiledVec2: Sendable {
+    let isAnimated: Bool
+    let isSeparated: Bool
+    let staticX: Double
+    let staticY: Double
+    let keyframes: [CompiledVec2Keyframe]
+    let firstTime: Double
+    let lastTime: Double
+    let lastX: Double
+    let lastY: Double
+    let separatedX: CompiledScalar?
+    let separatedY: CompiledScalar?
+
+    init(from prop: LottieAnimatedVector) {
+        if prop.isSeparated, let sx = prop.separatedX, let sy = prop.separatedY {
+            let csx = CompiledScalar(from: sx)
+            let csy = CompiledScalar(from: sy)
+            self.isSeparated = true
+            self.isAnimated = csx.isAnimated || csy.isAnimated
+            self.staticX = csx.staticValue
+            self.staticY = csy.staticValue
+            self.keyframes = []
+            self.firstTime = 0.0
+            self.lastTime = 0.0
+            self.lastX = csx.staticValue
+            self.lastY = csy.staticValue
+            self.separatedX = csx
+            self.separatedY = csy
+            return
+        }
+
+        self.isSeparated = false
+        self.separatedX = nil
+        self.separatedY = nil
+
+        let defX = prop.staticValue.count > 0 ? prop.staticValue[0] : 0.0
+        let defY = prop.staticValue.count > 1 ? prop.staticValue[1] : 0.0
+
+        guard prop.isAnimated, !prop.keyframes.isEmpty else {
+            self.isAnimated = false
+            self.staticX = defX
+            self.staticY = defY
+            self.keyframes = []
+            self.firstTime = 0.0
+            self.lastTime = 0.0
+            self.lastX = defX
+            self.lastY = defY
+            return
+        }
+
+        let raw = prop.keyframes
+        let firstX = raw[0].startValue.count > 0 ? raw[0].startValue[0] : defX
+        let firstY = raw[0].startValue.count > 1 ? raw[0].startValue[1] : defY
+
+        var compiled: [CompiledVec2Keyframe] = []
+        if raw.count > 1 {
+            compiled.reserveCapacity(raw.count - 1)
+            for idx in 0..<(raw.count - 1) {
+                let k0 = raw[idx]
+                let k1 = raw[idx + 1]
+                let sx = k0.startValue.count > 0 ? k0.startValue[0] : defX
+                let sy = k0.startValue.count > 1 ? k0.startValue[1] : defY
+                let endSrc = (k0.endValue?.isEmpty == false) ? k0.endValue! : k1.startValue
+                let ex = endSrc.count > 0 ? endSrc[0] : sx
+                let ey = endSrc.count > 1 ? endSrc[1] : sy
+                let dt = k1.time - k0.time
+                let isHold = k0.hold || dt <= 1e-6 || (abs(ex - sx) < 1e-7 && abs(ey - sy) < 1e-7)
+                let bezier: CompiledCubicBezier?
+                if !isHold, let o = k0.outTangent, let i = k0.inTangent {
+                    bezier = CompiledCubicBezier(x1: o.x, y1: o.y, x2: i.x, y2: i.y)
+                } else {
+                    bezier = nil
+                }
+                compiled.append(CompiledVec2Keyframe(
+                    startTime: k0.time,
+                    endTime: k1.time,
+                    invDuration: dt > 1e-6 ? (1.0 / dt) : 0.0,
+                    startX: sx,
+                    startY: sy,
+                    endX: ex,
+                    endY: ey,
+                    hold: isHold,
+                    bezier: bezier
+                ))
+            }
+        }
+
+        let lastKf = raw[raw.count - 1]
+        let lastSrc = lastKf.startValue.isEmpty ? (lastKf.endValue ?? prop.staticValue) : lastKf.startValue
+        let endX = lastSrc.count > 0 ? lastSrc[0] : firstX
+        let endY = lastSrc.count > 1 ? lastSrc[1] : firstY
+
+        let allEqual = compiled.allSatisfy {
+            abs($0.startX - firstX) < 1e-7 && abs($0.startY - firstY) < 1e-7
+                && abs($0.endX - firstX) < 1e-7 && abs($0.endY - firstY) < 1e-7
+        } && abs(endX - firstX) < 1e-7 && abs(endY - firstY) < 1e-7
+
+        if allEqual {
+            self.isAnimated = false
+            self.staticX = firstX
+            self.staticY = firstY
+            self.keyframes = []
+            self.firstTime = 0.0
+            self.lastTime = 0.0
+            self.lastX = firstX
+            self.lastY = firstY
+        } else {
+            self.isAnimated = true
+            self.staticX = firstX
+            self.staticY = firstY
+            self.keyframes = compiled
+            self.firstTime = raw[0].time
+            self.lastTime = lastKf.time
+            self.lastX = endX
+            self.lastY = endY
+        }
+    }
+
+    @inline(__always)
+    func evaluate(at frame: Double) -> (Double, Double) {
+        if !isAnimated { return (staticX, staticY) }
+        if isSeparated, let sx = separatedX, let sy = separatedY {
+            return (sx.evaluate(at: frame), sy.evaluate(at: frame))
+        }
+        if frame <= firstTime { return (staticX, staticY) }
+        if frame >= lastTime { return (lastX, lastY) }
+        for seg in keyframes {
+            if frame <= seg.endTime {
+                if seg.hold { return (seg.startX, seg.startY) }
+                let linear = min(max((frame - seg.startTime) * seg.invDuration, 0.0), 1.0)
+                let t = seg.bezier?.solve(linear) ?? linear
+                return (
+                    seg.startX + (seg.endX - seg.startX) * t,
+                    seg.startY + (seg.endY - seg.startY) * t
+                )
+            }
+        }
+        return (lastX, lastY)
+    }
+
+    @inline(__always)
+    func evaluatePoint(at frame: Double) -> CGPoint {
+        let v = evaluate(at: frame)
+        return CGPoint(x: CGFloat(v.0), y: CGFloat(v.1))
+    }
+}
+
+struct CompiledColorKeyframe: Sendable {
+    let startTime: Double
+    let endTime: Double
+    let invDuration: Double
+    let lightStart: CompiledRGBA
+    let lightEnd: CompiledRGBA
+    let darkStart: CompiledRGBA
+    let darkEnd: CompiledRGBA
+    let hold: Bool
+    let bezier: CompiledCubicBezier?
+}
+
+struct CompiledColor: Sendable {
+    let isAnimated: Bool
+    let staticLightRGBA: CompiledRGBA
+    let staticDarkRGBA: CompiledRGBA
+    let lastLightRGBA: CompiledRGBA
+    let lastDarkRGBA: CompiledRGBA
+    let firstTime: Double
+    let lastTime: Double
+    let keyframes: [CompiledColorKeyframe]
+
+    private static func makeRGBA(_ raw: [Double], isDarkTheme: Bool) -> CompiledRGBA {
+        let c = LottieThemeAdapter.adaptRGBA(raw, isDarkTheme: isDarkTheme)
+        return CompiledRGBA(r: c.r, g: c.g, b: c.b, a: c.a)
+    }
+
+    init(from prop: LottieAnimatedColor) {
+        guard prop.isAnimated, !prop.keyframes.isEmpty else {
+            let l = Self.makeRGBA(prop.staticValue, isDarkTheme: false)
+            let d = Self.makeRGBA(prop.staticValue, isDarkTheme: true)
+            self.isAnimated = false
+            self.staticLightRGBA = l
+            self.staticDarkRGBA = d
+            self.lastLightRGBA = l
+            self.lastDarkRGBA = d
+            self.firstTime = 0.0
+            self.lastTime = 0.0
+            self.keyframes = []
+            return
+        }
+
+        let raw = prop.keyframes
+        let firstRaw = raw[0].startValue.isEmpty ? prop.staticValue : raw[0].startValue
+        let firstL = Self.makeRGBA(firstRaw, isDarkTheme: false)
+        let firstD = Self.makeRGBA(firstRaw, isDarkTheme: true)
+
+        var compiled: [CompiledColorKeyframe] = []
+        if raw.count > 1 {
+            compiled.reserveCapacity(raw.count - 1)
+            for idx in 0..<(raw.count - 1) {
+                let k0 = raw[idx]
+                let k1 = raw[idx + 1]
+                let sRaw = k0.startValue.isEmpty ? prop.staticValue : k0.startValue
+                let eRaw = (k0.endValue?.isEmpty == false) ? k0.endValue! : (k1.startValue.isEmpty ? sRaw : k1.startValue)
+                let dt = k1.time - k0.time
+                let isHold = k0.hold || dt <= 1e-6
+                let bezier: CompiledCubicBezier?
+                if !isHold, let o = k0.outTangent, let i = k0.inTangent {
+                    bezier = CompiledCubicBezier(x1: o.x, y1: o.y, x2: i.x, y2: i.y)
+                } else {
+                    bezier = nil
+                }
+                compiled.append(CompiledColorKeyframe(
+                    startTime: k0.time,
+                    endTime: k1.time,
+                    invDuration: dt > 1e-6 ? (1.0 / dt) : 0.0,
+                    lightStart: Self.makeRGBA(sRaw, isDarkTheme: false),
+                    lightEnd: Self.makeRGBA(eRaw, isDarkTheme: false),
+                    darkStart: Self.makeRGBA(sRaw, isDarkTheme: true),
+                    darkEnd: Self.makeRGBA(eRaw, isDarkTheme: true),
+                    hold: isHold,
+                    bezier: bezier
+                ))
+            }
+        }
+
+        let lastKf = raw[raw.count - 1]
+        let lastRaw = lastKf.startValue.isEmpty ? (lastKf.endValue ?? prop.staticValue) : lastKf.startValue
+
+        self.isAnimated = true
+        self.staticLightRGBA = firstL
+        self.staticDarkRGBA = firstD
+        self.lastLightRGBA = Self.makeRGBA(lastRaw, isDarkTheme: false)
+        self.lastDarkRGBA = Self.makeRGBA(lastRaw, isDarkTheme: true)
+        self.firstTime = raw[0].time
+        self.lastTime = lastKf.time
+        self.keyframes = compiled
+    }
+
+    @inline(__always)
+    func evaluate(at frame: Double, isDarkTheme: Bool, opacityScale: Double) -> Color {
+        if !isAnimated {
+            let base = isDarkTheme ? staticDarkRGBA : staticLightRGBA
+            return base.toColor(opacityScale: opacityScale)
+        }
+        if frame <= firstTime {
+            let base = isDarkTheme ? staticDarkRGBA : staticLightRGBA
+            return base.toColor(opacityScale: opacityScale)
+        }
+        if frame >= lastTime {
+            let base = isDarkTheme ? lastDarkRGBA : lastLightRGBA
+            return base.toColor(opacityScale: opacityScale)
+        }
+        for seg in keyframes {
+            if frame <= seg.endTime {
+                let c0 = isDarkTheme ? seg.darkStart : seg.lightStart
+                if seg.hold {
+                    return c0.toColor(opacityScale: opacityScale)
+                }
+                let c1 = isDarkTheme ? seg.darkEnd : seg.lightEnd
+                let linear = min(max((frame - seg.startTime) * seg.invDuration, 0.0), 1.0)
+                let t = seg.bezier?.solve(linear) ?? linear
+                return CompiledRGBA.lerp(c0, c1, t: t, opacityScale: opacityScale)
+            }
+        }
+        let fallback = isDarkTheme ? lastDarkRGBA : lastLightRGBA
+        return fallback.toColor(opacityScale: opacityScale)
+    }
+}
+
+struct CompiledTransform {
+    let isStaticMatrix: Bool
+    let isIdentityMatrix: Bool
+    let staticMatrix: CGAffineTransform
+    let isOpacityStatic: Bool
+    let staticOpacity: Double
+
+    let opacity: CompiledScalar
+    let position: CompiledVec2
+    let anchorPoint: CompiledVec2
+    let scale: CompiledVec2
+    let rotation: CompiledScalar
+    let skew: CompiledScalar?
+    let skewAxis: CompiledScalar?
+
+    init(from tr: LottieTransform) {
+        let cOpacity = CompiledScalar(from: tr.opacity)
+        let cPos = CompiledVec2(from: tr.position)
+        let cAnchor = CompiledVec2(from: tr.anchorPoint)
+        let cScale = CompiledVec2(from: tr.scale)
+        let cRot = CompiledScalar(from: tr.rotation)
+        let cSkew = tr.skew.map { CompiledScalar(from: $0) }
+        let cSkewAxis = tr.skewAxis.map { CompiledScalar(from: $0) }
+
+        self.opacity = cOpacity
+        self.position = cPos
+        self.anchorPoint = cAnchor
+        self.scale = cScale
+        self.rotation = cRot
+        self.skew = cSkew
+        self.skewAxis = cSkewAxis
+
+        self.isOpacityStatic = !cOpacity.isAnimated
+        self.staticOpacity = min(max(cOpacity.staticValue / 100.0, 0.0), 1.0)
+
+        let matrixStatic = !cPos.isAnimated
+            && !cAnchor.isAnimated
+            && !cScale.isAnimated
+            && !cRot.isAnimated
+            && !(cSkew?.isAnimated ?? false)
+            && !(cSkewAxis?.isAnimated ?? false)
+        self.isStaticMatrix = matrixStatic
+
+        if matrixStatic {
+            let m = Self.composeMatrix(
+                pos: (cPos.staticX, cPos.staticY),
+                anchor: (cAnchor.staticX, cAnchor.staticY),
+                scale: (cScale.staticX, cScale.staticY),
+                rotationDeg: cRot.staticValue,
+                skewDeg: cSkew?.staticValue ?? 0.0,
+                skewAxisDeg: cSkewAxis?.staticValue ?? 0.0
+            )
+            self.staticMatrix = m
+            self.isIdentityMatrix = m.isIdentity
+        } else {
+            self.staticMatrix = .identity
+            self.isIdentityMatrix = false
+        }
+    }
+
+    @inline(__always)
+    func evaluateOpacity(at frame: Double) -> Double {
+        if isOpacityStatic { return staticOpacity }
+        return min(max(opacity.evaluate(at: frame) / 100.0, 0.0), 1.0)
+    }
+
+    @inline(__always)
+    func evaluateMatrix(at frame: Double) -> CGAffineTransform {
+        if isStaticMatrix { return staticMatrix }
+        let pos = position.evaluate(at: frame)
+        let anchor = anchorPoint.evaluate(at: frame)
+        let scl = scale.evaluate(at: frame)
+        let rotDeg = rotation.evaluate(at: frame)
+        let skewDeg = skew?.evaluate(at: frame) ?? 0.0
+        let skewAxisDeg = skewAxis?.evaluate(at: frame) ?? 0.0
+        return Self.composeMatrix(
+            pos: pos,
+            anchor: anchor,
+            scale: scl,
+            rotationDeg: rotDeg,
+            skewDeg: skewDeg,
+            skewAxisDeg: skewAxisDeg
+        )
+    }
+
+    @inline(__always)
+    private static func composeMatrix(
+        pos: (Double, Double),
+        anchor: (Double, Double),
+        scale: (Double, Double),
+        rotationDeg: Double,
+        skewDeg: Double,
+        skewAxisDeg: Double
+    ) -> CGAffineTransform {
+        let sx = scale.0 / 100.0
+        let sy = scale.1 / 100.0
+        let rotationRad = rotationDeg * .pi / 180.0
+
+        var matrix = CGAffineTransform.identity
+        if abs(pos.0) > 1e-6 || abs(pos.1) > 1e-6 {
+            matrix = matrix.translatedBy(x: CGFloat(pos.0), y: CGFloat(pos.1))
+        }
+        if abs(rotationRad) > 1e-6 {
+            matrix = matrix.rotated(by: CGFloat(rotationRad))
+        }
+        if abs(skewDeg) > 1e-4 {
+            let axisRad = skewAxisDeg * .pi / 180.0
+            let skewTan = tan(-skewDeg * .pi / 180.0)
+            if abs(axisRad) > 1e-6 {
+                matrix = matrix.rotated(by: CGFloat(-axisRad))
+            }
+            let skewMatrix = CGAffineTransform(a: 1.0, b: 0.0, c: CGFloat(skewTan), d: 1.0, tx: 0.0, ty: 0.0)
+            matrix = skewMatrix.concatenating(matrix)
+            if abs(axisRad) > 1e-6 {
+                matrix = matrix.rotated(by: CGFloat(axisRad))
+            }
+        }
+        if abs(sx - 1.0) > 1e-6 || abs(sy - 1.0) > 1e-6 {
+            matrix = matrix.scaledBy(x: CGFloat(sx), y: CGFloat(sy))
+        }
+        if abs(anchor.0) > 1e-6 || abs(anchor.1) > 1e-6 {
+            matrix = matrix.translatedBy(x: CGFloat(-anchor.0), y: CGFloat(-anchor.1))
+        }
+        return matrix
+    }
+}
+
+struct CompiledTrimPath {
+    let isStatic: Bool
+    let start: CompiledScalar
+    let end: CompiledScalar
+    let offset: CompiledScalar
+
+    init(from tm: LottieTrimPath) {
+        let cs = CompiledScalar(from: tm.start)
+        let ce = CompiledScalar(from: tm.end)
+        let co = CompiledScalar(from: tm.offset)
+        self.start = cs
+        self.end = ce
+        self.offset = co
+        self.isStatic = !cs.isAnimated && !ce.isAnimated && !co.isAnimated
+    }
+
+    @inline(__always)
+    func apply(to path: Path, at frame: Double) -> Path {
+        let rawS = min(max(start.evaluate(at: frame) / 100.0, 0.0), 1.0)
+        let rawE = min(max(end.evaluate(at: frame) / 100.0, 0.0), 1.0)
+        let s = min(rawS, rawE)
+        let e = max(rawS, rawE)
+
+        let span = e - s
+        if span <= 1e-4 { return Path() }
+        if span >= 0.9999 { return path }
+
+        let offsetDeg = offset.evaluate(at: frame)
+        let offsetNorm = (offsetDeg / 360.0).truncatingRemainder(dividingBy: 1.0)
+
+        var trimStart = (s + offsetNorm).truncatingRemainder(dividingBy: 1.0)
+        if trimStart < 0.0 { trimStart += 1.0 }
+        trimStart = min(max(trimStart, 0.0), 1.0)
+        let trimEnd = trimStart + span
+
+        if trimEnd <= 1.0 {
+            let clampedEnd = min(max(trimEnd, trimStart), 1.0)
+            return path.trimmedPath(from: CGFloat(trimStart), to: CGFloat(clampedEnd))
+        } else {
+            var combined = trimStart < 1.0 ? path.trimmedPath(from: CGFloat(trimStart), to: CGFloat(1.0)) : Path()
+            let wrappedEnd = min(max(trimEnd - 1.0, 0.0), 1.0)
+            if wrappedEnd > 1e-4 {
+                combined.addPath(path.trimmedPath(from: CGFloat(0.0), to: CGFloat(wrappedEnd)))
+            }
+            return combined
+        }
+    }
+}
+
+enum CompiledGeometry {
+    case staticPath(Path)
+    case dynamicRect(position: CompiledVec2, size: CompiledVec2, cornerRadius: CompiledScalar)
+    case dynamicEllipse(position: CompiledVec2, size: CompiledVec2, direction: Int)
+    case dynamicBezier(LottieAnimatedPath)
+
+    var isStatic: Bool {
+        if case .staticPath = self { return true }
+        return false
+    }
+
+    @inline(__always)
+    func evaluatePath(at frame: Double) -> Path {
+        switch self {
+        case .staticPath(let path):
+            return path
+        case .dynamicRect(let posProp, let sizeProp, let radiusProp):
+            let center = posProp.evaluatePoint(at: frame)
+            let sz = sizeProp.evaluate(at: frame)
+            let w = CGFloat(max(0.0, sz.0))
+            let h = CGFloat(max(0.0, sz.1))
+            let rawR = CGFloat(max(0.0, radiusProp.evaluate(at: frame)))
+            let r = min(rawR, min(w, h) * CGFloat(0.5))
+            let cgRect = CGRect(x: center.x - w * CGFloat(0.5), y: center.y - h * CGFloat(0.5), width: w, height: h)
+            if r > CGFloat(0.001) {
+                return Path(roundedRect: cgRect, cornerRadius: r, style: .continuous)
+            }
+            return Path(cgRect)
+        case .dynamicEllipse(let posProp, let sizeProp, let direction):
+            let center = posProp.evaluatePoint(at: frame)
+            let sz = sizeProp.evaluate(at: frame)
+            return LottieEvaluator.buildEllipsePathFromValues(
+                center: center,
+                rx: CGFloat(max(0.0, sz.0 * 0.5)),
+                ry: CGFloat(max(0.0, sz.1 * 0.5)),
+                direction: direction
+            )
+        case .dynamicBezier(let animPath):
+            let bezier = LottieEvaluator.evaluateBezierShape(animPath, at: frame)
+            return LottieEvaluator.buildPath(from: bezier)
+        }
+    }
+}
+
+struct CompiledFill {
+    let fillStyle: FillStyle
+    let color: CompiledColor
+    let opacity: CompiledScalar
+    let staticLightColor: Color?
+    let staticDarkColor: Color?
+    let isStaticInvisible: Bool
+
+    init(from fl: LottieFillStyle) {
+        self.fillStyle = FillStyle(eoFill: fl.fillRule == 2, antialiased: true)
+        let cColor = CompiledColor(from: fl.color)
+        let cOpacity = CompiledScalar(from: fl.opacity)
+        self.color = cColor
+        self.opacity = cOpacity
+
+        if !cOpacity.isAnimated {
+            let op = min(max(cOpacity.staticValue / 100.0, 0.0), 1.0)
+            self.isStaticInvisible = op <= 1e-4
+            if !cColor.isAnimated {
+                self.staticLightColor = cColor.staticLightRGBA.toColor(opacityScale: op)
+                self.staticDarkColor = cColor.staticDarkRGBA.toColor(opacityScale: op)
+            } else {
+                self.staticLightColor = nil
+                self.staticDarkColor = nil
+            }
+        } else {
+            self.isStaticInvisible = false
+            self.staticLightColor = nil
+            self.staticDarkColor = nil
+        }
+    }
+
+    @inline(__always)
+    func resolveColor(at frame: Double, isDarkTheme: Bool) -> Color? {
+        if isStaticInvisible { return nil }
+        if let light = staticLightColor, let dark = staticDarkColor {
+            return isDarkTheme ? dark : light
+        }
+        let op = min(max(opacity.evaluate(at: frame) / 100.0, 0.0), 1.0)
+        guard op > 1e-4 else { return nil }
+        return color.evaluate(at: frame, isDarkTheme: isDarkTheme, opacityScale: op)
+    }
+}
+
+struct CompiledStrokeDash {
+    let isOffset: Bool
+    let value: CompiledScalar
+}
+
+struct CompiledStroke {
+    let color: CompiledColor
+    let opacity: CompiledScalar
+    let width: CompiledScalar
+    let lineCap: CGLineCap
+    let lineJoin: CGLineJoin
+    let miterLimit: CGFloat
+    let dashes: [CompiledStrokeDash]
+    let staticStrokeStyle: StrokeStyle?
+    let staticLightColor: Color?
+    let staticDarkColor: Color?
+    let isStaticInvisible: Bool
+
+    init(from st: LottieStrokeStyle) {
+        let cColor = CompiledColor(from: st.color)
+        let cOpacity = CompiledScalar(from: st.opacity)
+        let cWidth = CompiledScalar(from: st.width)
+
+        let cap: CGLineCap
+        switch st.lineCap {
+        case 1: cap = .butt
+        case 3: cap = .square
+        default: cap = .round
+        }
+
+        let join: CGLineJoin
+        switch st.lineJoin {
+        case 1: join = .miter
+        case 3: join = .bevel
+        default: join = .round
+        }
+
+        let compiledDashes: [CompiledStrokeDash] = (st.dashes ?? []).map {
+            CompiledStrokeDash(isOffset: $0.type == "o", value: CompiledScalar(from: $0.value))
+        }
+
+        self.color = cColor
+        self.opacity = cOpacity
+        self.width = cWidth
+        self.lineCap = cap
+        self.lineJoin = join
+        self.miterLimit = CGFloat(st.miterLimit)
+        self.dashes = compiledDashes
+
+        let opStatic = !cOpacity.isAnimated
+        let opVal = min(max(cOpacity.staticValue / 100.0, 0.0), 1.0)
+        let widthStatic = !cWidth.isAnimated
+        let widthVal = max(0.0, cWidth.staticValue)
+        let dashesStatic = compiledDashes.allSatisfy { !$0.value.isAnimated }
+
+        self.isStaticInvisible = (opStatic && opVal <= 1e-4) || (widthStatic && widthVal <= 1e-4)
+
+        if opStatic && !cColor.isAnimated && !self.isStaticInvisible {
+            self.staticLightColor = cColor.staticLightRGBA.toColor(opacityScale: opVal)
+            self.staticDarkColor = cColor.staticDarkRGBA.toColor(opacityScale: opVal)
+        } else {
+            self.staticLightColor = nil
+            self.staticDarkColor = nil
+        }
+
+        if widthStatic && dashesStatic && widthVal > 1e-4 {
+            var dashPattern: [CGFloat] = []
+            var dashPhase: CGFloat = 0.0
+            for item in compiledDashes {
+                let v = CGFloat(max(0.0, item.value.staticValue))
+                if item.isOffset {
+                    dashPhase = v
+                } else {
+                    dashPattern.append(v)
+                }
+            }
+            self.staticStrokeStyle = StrokeStyle(
+                lineWidth: CGFloat(widthVal),
+                lineCap: cap,
+                lineJoin: join,
+                miterLimit: CGFloat(st.miterLimit),
+                dash: dashPattern,
+                dashPhase: dashPhase
+            )
+        } else {
+            self.staticStrokeStyle = nil
+        }
+    }
+
+    @inline(__always)
+    func resolveColor(at frame: Double, isDarkTheme: Bool) -> Color? {
+        if isStaticInvisible { return nil }
+        if let light = staticLightColor, let dark = staticDarkColor {
+            return isDarkTheme ? dark : light
+        }
+        let op = min(max(opacity.evaluate(at: frame) / 100.0, 0.0), 1.0)
+        guard op > 1e-4 else { return nil }
+        return color.evaluate(at: frame, isDarkTheme: isDarkTheme, opacityScale: op)
+    }
+
+    @inline(__always)
+    func resolveStrokeStyle(at frame: Double) -> StrokeStyle? {
+        if let staticStrokeStyle { return staticStrokeStyle }
+        let w = max(0.0, width.evaluate(at: frame))
+        guard w > 1e-4 else { return nil }
+        var dashPattern: [CGFloat] = []
+        var dashPhase: CGFloat = 0.0
+        if !dashes.isEmpty {
+            dashPattern.reserveCapacity(dashes.count)
+            for item in dashes {
+                let v = CGFloat(max(0.0, item.value.evaluate(at: frame)))
+                if item.isOffset {
+                    dashPhase = v
+                } else {
+                    dashPattern.append(v)
+                }
+            }
+        }
+        return StrokeStyle(
+            lineWidth: CGFloat(w),
+            lineCap: lineCap,
+            lineJoin: lineJoin,
+            miterLimit: miterLimit,
+            dash: dashPattern,
+            dashPhase: dashPhase
+        )
+    }
+}
+
+indirect enum CompiledDrawCommand {
+    case group(CompiledShapeGroup)
+    case fill(CompiledFill)
+    case stroke(CompiledStroke)
+}
+
+struct CompiledShapeGroup {
+    let transform: CompiledTransform?
+    let needsGroupLayer: Bool
+    let staticPaths: [Path]?
+    let geometries: [CompiledGeometry]
+    let effectiveTrims: [CompiledTrimPath]
+    let drawCommands: [CompiledDrawCommand]
+
+    init(items: [LottieShapeItem], inheritedTrims: [CompiledTrimPath]) {
+        var foundTransform: CompiledTransform?
+        var localTrims: [CompiledTrimPath] = inheritedTrims
+        var rawGeometries: [CompiledGeometry] = []
+
+        for item in items {
+            switch item {
+            case .transform(let tr):
+                foundTransform = CompiledTransform(from: tr)
+            case .trim(let tm):
+                if !tm.hidden {
+                    localTrims.append(CompiledTrimPath(from: tm))
+                }
+            case .rect(let rc):
+                guard !rc.hidden else { continue }
+                let cPos = CompiledVec2(from: rc.position)
+                let cSize = CompiledVec2(from: rc.size)
+                let cRad = CompiledScalar(from: rc.cornerRadius)
+                if !cPos.isAnimated && !cSize.isAnimated && !cRad.isAnimated {
+                    let center = CGPoint(x: CGFloat(cPos.staticX), y: CGFloat(cPos.staticY))
+                    let w = CGFloat(max(0.0, cSize.staticX))
+                    let h = CGFloat(max(0.0, cSize.staticY))
+                    let r = min(CGFloat(max(0.0, cRad.staticValue)), min(w, h) * CGFloat(0.5))
+                    let cgRect = CGRect(x: center.x - w * CGFloat(0.5), y: center.y - h * CGFloat(0.5), width: w, height: h)
+                    let p = r > CGFloat(0.001)
+                        ? Path(roundedRect: cgRect, cornerRadius: r, style: .continuous)
+                        : Path(cgRect)
+                    rawGeometries.append(.staticPath(p))
+                } else {
+                    rawGeometries.append(.dynamicRect(position: cPos, size: cSize, cornerRadius: cRad))
+                }
+            case .ellipse(let el):
+                guard !el.hidden else { continue }
+                let cPos = CompiledVec2(from: el.position)
+                let cSize = CompiledVec2(from: el.size)
+                if !cPos.isAnimated && !cSize.isAnimated {
+                    let center = CGPoint(x: CGFloat(cPos.staticX), y: CGFloat(cPos.staticY))
+                    let p = LottieEvaluator.buildEllipsePathFromValues(
+                        center: center,
+                        rx: CGFloat(max(0.0, cSize.staticX * 0.5)),
+                        ry: CGFloat(max(0.0, cSize.staticY * 0.5)),
+                        direction: el.direction
+                    )
+                    rawGeometries.append(.staticPath(p))
+                } else {
+                    rawGeometries.append(.dynamicEllipse(position: cPos, size: cSize, direction: el.direction))
+                }
+            case .path(let sh):
+                guard !sh.hidden else { continue }
+                if !sh.path.isAnimated || sh.path.keyframes.isEmpty {
+                    rawGeometries.append(.staticPath(LottieEvaluator.buildPath(from: sh.path.staticShape)))
+                } else {
+                    rawGeometries.append(.dynamicBezier(sh.path))
+                }
+            default:
+                break
+            }
+        }
+
+        self.transform = foundTransform
+        if let tr = foundTransform {
+            self.needsGroupLayer = !(tr.isIdentityMatrix && tr.isOpacityStatic && tr.staticOpacity >= 0.9999)
+        } else {
+            self.needsGroupLayer = false
+        }
+
+        // Pre-bake final trimmed geometry paths ONCE if all geometry & trims in this group are static!
+        let allGeoStatic = rawGeometries.allSatisfy { $0.isStatic }
+        let allTrimsStatic = localTrims.allSatisfy { $0.isStatic }
+        if allGeoStatic && allTrimsStatic {
+            var baked: [Path] = []
+            baked.reserveCapacity(rawGeometries.count)
+            for geo in rawGeometries {
+                var p = geo.evaluatePath(at: 0.0)
+                for trim in localTrims {
+                    p = trim.apply(to: p, at: 0.0)
+                }
+                if !p.isEmpty {
+                    baked.append(p)
+                }
+            }
+            self.staticPaths = baked
+            self.geometries = []
+            self.effectiveTrims = []
+        } else {
+            self.staticPaths = nil
+            self.geometries = rawGeometries
+            self.effectiveTrims = localTrims
+        }
+
+        // Pre-order sub-groups and paints in exact bottom-to-top draw order
+        var commands: [CompiledDrawCommand] = []
+        commands.reserveCapacity(items.count)
+        for item in items.reversed() {
+            switch item {
+            case .group(let gr):
+                guard !gr.hidden else { continue }
+                let compiledSub = CompiledShapeGroup(items: gr.items, inheritedTrims: localTrims)
+                if !compiledSub.drawCommands.isEmpty {
+                    commands.append(.group(compiledSub))
+                }
+            case .fill(let fl):
+                guard !fl.hidden else { continue }
+                let compiledFill = CompiledFill(from: fl)
+                if !compiledFill.isStaticInvisible {
+                    commands.append(.fill(compiledFill))
+                }
+            case .stroke(let st):
+                guard !st.hidden else { continue }
+                let compiledStroke = CompiledStroke(from: st)
+                if !compiledStroke.isStaticInvisible {
+                    commands.append(.stroke(compiledStroke))
+                }
+            default:
+                break
+            }
+        }
+        self.drawCommands = commands
+    }
+}
+
+struct CompiledLayer {
+    let inPoint: Double
+    let outPoint: Double
+    let transformIndex: Int
+    let parentChain: [Int] // Pre-resolved ancestor indices in flat `allTransforms` (bottom-up: immediate parent first)
+    let hasAnimatedWorldTransform: Bool
+    let staticWorldTransform: CGAffineTransform
+    let isIdentityWorldTransform: Bool
+    let rootGroup: CompiledShapeGroup
+}
+
+/// Pre-compiled, immutable, thread-safe Lottie animation ready for 60/120fps Canvas rendering.
+public final class CompiledLottieAnimation: @unchecked Sendable {
+    public let width: CGFloat
+    public let height: CGFloat
+    public let inPoint: Double
+    public let outPoint: Double
+    public let totalFrames: Double
+    public let frameRate: Double
+    public let duration: Double
+    public let name: String?
+
+    let allTransforms: [CompiledTransform]
+    let drawableLayers: [CompiledLayer]
+
+    public init(from data: LottieAnimationData) {
+        self.width = CGFloat(data.width)
+        self.height = CGFloat(data.height)
+        self.inPoint = data.inPoint
+        self.outPoint = data.outPoint
+        self.totalFrames = data.totalFrames
+        self.frameRate = data.frameRate
+        self.duration = data.duration
+        self.name = data.name
+
+        // 1. Build flat transform table & one-time `ind -> arrayIndex` map (ZERO runtime dictionaries!)
+        var transforms: [CompiledTransform] = []
+        transforms.reserveCapacity(data.layers.count)
+        var indToArrayIndex: [Int: Int] = [:]
+        indToArrayIndex.reserveCapacity(data.layers.count)
+
+        for (arrayIdx, layer) in data.layers.enumerated() {
+            transforms.append(CompiledTransform(from: layer.transform))
+            if let ind = layer.index {
+                indToArrayIndex[ind] = arrayIdx
+            }
+        }
+
+        // 2. Pre-resolve acyclic parent chains in flat array index space
+        var parentIndices: [Int?] = Array(repeating: nil, count: data.layers.count)
+        for (arrayIdx, layer) in data.layers.enumerated() {
+            if let pInd = layer.parentIndex, let pIdx = indToArrayIndex[pInd], pIdx != arrayIdx {
+                parentIndices[arrayIdx] = pIdx
+            }
+        }
+
+        // 3. Compile visible shape layers in bottom-to-top draw order (reversed from Bodymovin front-to-back)
+        var drawables: [CompiledLayer] = []
+        drawables.reserveCapacity(data.layers.count)
+
+        for arrayIdx in stride(from: data.layers.count - 1, through: 0, by: -1) {
+            let layer = data.layers[arrayIdx]
+            guard !layer.hidden, layer.type == 4 else { continue }
+
+            let rootGroup = CompiledShapeGroup(items: layer.shapes, inheritedTrims: [])
+            guard !rootGroup.drawCommands.isEmpty else { continue }
+
+            // Collect acyclic parent chain (immediate parent -> root ancestor)
+            var chain: [Int] = []
+            var visited = Set<Int>([arrayIdx])
+            var cursor = parentIndices[arrayIdx]
+            while let pIdx = cursor, !visited.contains(pIdx) {
+                visited.insert(pIdx)
+                chain.append(pIdx)
+                cursor = parentIndices[pIdx]
+            }
+
+            let ownTransform = transforms[arrayIdx]
+            let animatedWorld = !ownTransform.isStaticMatrix || chain.contains { !transforms[$0].isStaticMatrix }
+
+            let staticWorld: CGAffineTransform
+            if !animatedWorld {
+                var matrix = ownTransform.staticMatrix
+                for pIdx in chain {
+                    let pm = transforms[pIdx].staticMatrix
+                    if !pm.isIdentity {
+                        matrix = matrix.concatenating(pm)
+                    }
+                }
+                staticWorld = matrix
+            } else {
+                staticWorld = .identity
+            }
+
+            drawables.append(CompiledLayer(
+                inPoint: layer.inPoint,
+                outPoint: layer.outPoint,
+                transformIndex: arrayIdx,
+                parentChain: chain,
+                hasAnimatedWorldTransform: animatedWorld,
+                staticWorldTransform: staticWorld,
+                isIdentityWorldTransform: !animatedWorld && staticWorld.isIdentity,
+                rootGroup: rootGroup
+            ))
+        }
+
+        self.allTransforms = transforms
+        self.drawableLayers = drawables
+    }
+}
+
+// MARK: - Core Evaluator & SwiftUI Canvas Renderer
+
+public enum LottieEvaluator {
+
+    // MARK: Cubic-Bezier Easing Solver (Public API Preserved)
+
+    public static func solveCubicBezier(
+        x: Double,
+        x1: Double,
+        y1: Double,
+        x2: Double,
+        y2: Double
+    ) -> Double {
+        CompiledCubicBezier(x1: x1, y1: y1, x2: x2, y2: y2).solve(x)
+    }
+
+    // MARK: Bezier Path Helpers
 
     public static func evaluateBezierShape(_ property: LottieAnimatedPath, at frame: Double) -> LottieBezierShape {
         guard property.isAnimated, !property.keyframes.isEmpty else {
@@ -304,85 +1365,17 @@ public enum LottieEvaluator {
                 else {
                     return s0
                 }
-                let t = easedProgress(
-                    frame: frame,
-                    t0: k0.time,
-                    t1: k1.time,
-                    outTangent: k0.outTangent,
-                    inTangent: k0.inTangent
-                )
+                let linear = min(max((frame - k0.time) / (k1.time - k0.time), 0.0), 1.0)
+                let t: Double
+                if let o = k0.outTangent, let i = k0.inTangent {
+                    t = solveCubicBezier(x: linear, x1: o.x, y1: o.y, x2: i.x, y2: i.y)
+                } else {
+                    t = linear
+                }
                 return interpolateBezier(s0, s1, t: t)
             }
         }
         return property.staticShape
-    }
-
-    private static func evaluateKeyframes(
-        _ keyframes: [LottieNumericKeyframe],
-        at frame: Double,
-        fallback: [Double]
-    ) -> [Double] {
-        guard let first = keyframes.first else { return fallback }
-        if frame <= first.time {
-            return first.startValue.isEmpty ? fallback : first.startValue
-        }
-        if let last = keyframes.last, frame >= last.time {
-            if !last.startValue.isEmpty { return last.startValue }
-            if let end = last.endValue, !end.isEmpty { return end }
-            return fallback
-        }
-
-        for idx in 0..<(keyframes.count - 1) {
-            let k0 = keyframes[idx]
-            let k1 = keyframes[idx + 1]
-            if frame >= k0.time && frame <= k1.time {
-                let startVal = k0.startValue.isEmpty ? fallback : k0.startValue
-                if k0.hold || k1.time <= k0.time {
-                    return startVal
-                }
-                let endVal = (k0.endValue?.isEmpty == false ? k0.endValue! : k1.startValue)
-                if endVal.isEmpty { return startVal }
-                let progress = easedProgress(frame: frame, k0: k0, k1Time: k1.time)
-                let count = max(startVal.count, endVal.count)
-                var out = [Double](repeating: 0.0, count: count)
-                for i in 0..<count {
-                    let a = i < startVal.count ? startVal[i] : 0.0
-                    let b = i < endVal.count ? endVal[i] : a
-                    out[i] = lerp(a, b, progress)
-                }
-                return out
-            }
-        }
-        return fallback
-    }
-
-    private static func easedProgress(frame: Double, k0: LottieNumericKeyframe, k1Time: Double) -> Double {
-        easedProgress(
-            frame: frame,
-            t0: k0.time,
-            t1: k1Time,
-            outTangent: k0.outTangent,
-            inTangent: k0.inTangent
-        )
-    }
-
-    private static func easedProgress(
-        frame: Double,
-        t0: Double,
-        t1: Double,
-        outTangent: LottieEasingTangent?,
-        inTangent: LottieEasingTangent?
-    ) -> Double {
-        guard t1 > t0 else { return 0.0 }
-        let linear = min(max((frame - t0) / (t1 - t0), 0.0), 1.0)
-        if let o = outTangent, let i = inTangent {
-            return solveCubicBezier(x: linear, x1: o.x, y1: o.y, x2: i.x, y2: i.y)
-        }
-        return linear
-    }
-
-    private static func lerp(_ a: Double, _ b: Double, _ t: Double) -> Double {
-        a + (b - a) * t
     }
 
     private static func interpolateBezier(_ a: LottieBezierShape, _ b: LottieBezierShape, t: Double) -> LottieBezierShape {
@@ -397,7 +1390,7 @@ public enum LottieEvaluator {
                 let y0 = p0.count > 1 ? p0[1] : 0.0
                 let x1 = p1.count > 0 ? p1[0] : x0
                 let y1 = p1.count > 1 ? p1[1] : y0
-                result.append([lerp(x0, x1, t), lerp(y0, y1, t)])
+                result.append([x0 + (x1 - x0) * t, y0 + (y1 - y0) * t])
             }
             return result
         }
@@ -409,88 +1402,21 @@ public enum LottieEvaluator {
         )
     }
 
-    // MARK: Transform Matrix Composition
-
-    public static func evaluateTransformMatrix(_ transform: LottieTransform, at frame: Double) -> CGAffineTransform {
-        let pos = evaluatePoint(transform.position, at: frame)
-        let anchor = evaluatePoint(transform.anchorPoint, at: frame)
-        let scaleVec = evaluateVector(transform.scale, at: frame)
-        let sx = (scaleVec.count > 0 ? scaleVec[0] : 100.0) / 100.0
-        let sy = (scaleVec.count > 1 ? scaleVec[1] : 100.0) / 100.0
-        let rotationDeg = evaluateScalar(transform.rotation, at: frame)
-        let rotationRad = rotationDeg * .pi / 180.0
-
-        var matrix = CGAffineTransform.identity
-        matrix = matrix.translatedBy(x: pos.x, y: pos.y)
-        if abs(rotationRad) > 1e-6 {
-            matrix = matrix.rotated(by: rotationRad)
-        }
-        if let skewProp = transform.skew {
-            let skewDeg = evaluateScalar(skewProp, at: frame)
-            if abs(skewDeg) > 1e-4 {
-                let axisDeg = transform.skewAxis.map { evaluateScalar($0, at: frame) } ?? 0.0
-                let axisRad = axisDeg * .pi / 180.0
-                let skewTan = tan(-skewDeg * .pi / 180.0)
-                if abs(axisRad) > 1e-6 {
-                    matrix = matrix.rotated(by: -axisRad)
-                }
-                let skewMatrix = CGAffineTransform(a: 1, b: 0, c: skewTan, d: 1, tx: 0, ty: 0)
-                matrix = skewMatrix.concatenating(matrix)
-                if abs(axisRad) > 1e-6 {
-                    matrix = matrix.rotated(by: axisRad)
-                }
-            }
-        }
-        if abs(sx - 1.0) > 1e-6 || abs(sy - 1.0) > 1e-6 {
-            matrix = matrix.scaledBy(x: sx, y: sy)
-        }
-        if abs(anchor.x) > 1e-6 || abs(anchor.y) > 1e-6 {
-            matrix = matrix.translatedBy(x: -anchor.x, y: -anchor.y)
-        }
-        return matrix
-    }
-
-    /// Recursively resolves the world transform matrix for a layer following its `parent` chain.
-    public static func worldTransform(
-        for layer: LottieLayer,
-        layersByIndex: [Int: LottieLayer],
-        at frame: Double,
-        visited: inout Set<Int>
-    ) -> CGAffineTransform {
-        let local = evaluateTransformMatrix(layer.transform, at: frame)
-        guard let parentId = layer.parentIndex,
-              let parentLayer = layersByIndex[parentId],
-              !visited.contains(parentId)
-        else {
-            return local
-        }
-        visited.insert(parentId)
-        let parentMatrix = worldTransform(
-            for: parentLayer,
-            layersByIndex: layersByIndex,
-            at: frame,
-            visited: &visited
-        )
-        return local.concatenating(parentMatrix)
-    }
-
-    // MARK: Path Builders & Trim Paths
-
     public static func buildPath(from shape: LottieBezierShape) -> Path {
         var path = Path()
         let count = shape.vertices.count
         guard count > 0 else { return path }
 
+        @inline(__always)
         func point(_ arr: [[Double]], _ idx: Int) -> CGPoint {
             guard idx < arr.count else { return .zero }
             let pair = arr[idx]
             let x = pair.count > 0 ? pair[0] : 0.0
             let y = pair.count > 1 ? pair[1] : 0.0
-            return CGPoint(x: x, y: y)
+            return CGPoint(x: CGFloat(x), y: CGFloat(y))
         }
 
-        let first = point(shape.vertices, 0)
-        path.move(to: first)
+        path.move(to: point(shape.vertices, 0))
 
         let segmentCount = shape.closed ? count : (count - 1)
         for idx in 0..<segmentCount {
@@ -500,7 +1426,8 @@ public enum LottieEvaluator {
             let outT = point(shape.outTangents, idx)
             let inT = point(shape.inTangents, nextIdx)
 
-            let isLinear = abs(outT.x) < 1e-5 && abs(outT.y) < 1e-5 && abs(inT.x) < 1e-5 && abs(inT.y) < 1e-5
+            let eps = CGFloat(1e-5)
+            let isLinear = abs(outT.x) < eps && abs(outT.y) < eps && abs(inT.x) < eps && abs(inT.y) < eps
             if isLinear {
                 path.addLine(to: v1)
             } else {
@@ -516,27 +1443,14 @@ public enum LottieEvaluator {
         return path
     }
 
-    public static func buildRectPath(_ rect: LottieRectShape, at frame: Double) -> Path {
-        let center = evaluatePoint(rect.position, at: frame)
-        let sizePt = evaluatePoint(rect.size, at: frame)
-        let w = max(0.0, sizePt.x)
-        let h = max(0.0, sizePt.y)
-        let cornerRadius = CGFloat(evaluateScalar(rect.cornerRadius, at: frame))
-        let r = min(max(0.0, cornerRadius), min(w, h) * 0.5)
-        let cgRect = CGRect(x: center.x - w * 0.5, y: center.y - h * 0.5, width: w, height: h)
-        if r > 0.001 {
-            return Path(roundedRect: cgRect, cornerRadius: r, style: .continuous)
-        }
-        return Path(cgRect)
-    }
-
     /// Builds an ellipse starting at 12-o'clock clockwise via 4 cubic Beziers,
     /// matching Bodymovin's exact parameterization for predictable `tm` trim paths.
-    public static func buildEllipsePath(_ ellipse: LottieEllipseShape, at frame: Double) -> Path {
-        let center = evaluatePoint(ellipse.position, at: frame)
-        let sizePt = evaluatePoint(ellipse.size, at: frame)
-        let rx = max(0.0, sizePt.x * 0.5)
-        let ry = max(0.0, sizePt.y * 0.5)
+    static func buildEllipsePathFromValues(
+        center: CGPoint,
+        rx: CGFloat,
+        ry: CGFloat,
+        direction: Int
+    ) -> Path {
         let kappa: CGFloat = 0.5522847498307936
         let ox = rx * kappa
         let oy = ry * kappa
@@ -548,14 +1462,12 @@ public enum LottieEvaluator {
 
         var path = Path()
         path.move(to: top)
-        if ellipse.direction == 3 {
-            // Counter-clockwise
+        if direction == 3 {
             path.addCurve(to: left, control1: CGPoint(x: center.x - ox, y: top.y), control2: CGPoint(x: left.x, y: center.y - oy))
             path.addCurve(to: bottom, control1: CGPoint(x: left.x, y: center.y + oy), control2: CGPoint(x: center.x - ox, y: bottom.y))
             path.addCurve(to: right, control1: CGPoint(x: center.x + ox, y: bottom.y), control2: CGPoint(x: right.x, y: center.y + oy))
             path.addCurve(to: top, control1: CGPoint(x: right.x, y: center.y - oy), control2: CGPoint(x: center.x + ox, y: top.y))
         } else {
-            // Clockwise (Bodymovin default)
             path.addCurve(to: right, control1: CGPoint(x: center.x + ox, y: top.y), control2: CGPoint(x: right.x, y: center.y - oy))
             path.addCurve(to: bottom, control1: CGPoint(x: right.x, y: center.y + oy), control2: CGPoint(x: center.x + ox, y: bottom.y))
             path.addCurve(to: left, control1: CGPoint(x: center.x - ox, y: bottom.y), control2: CGPoint(x: left.x, y: center.y + oy))
@@ -565,40 +1477,86 @@ public enum LottieEvaluator {
         return path
     }
 
-    public static func applyTrim(_ path: Path, trim: LottieTrimPath, at frame: Double) -> Path {
-        guard !trim.hidden else { return path }
-        let rawS = min(max(evaluateScalar(trim.start, at: frame) / 100.0, 0.0), 1.0)
-        let rawE = min(max(evaluateScalar(trim.end, at: frame) / 100.0, 0.0), 1.0)
-        let s = min(rawS, rawE)
-        let e = max(rawS, rawE)
+    // MARK: Ultra-Fast Pre-Compiled Canvas Rendering
 
-        let span = e - s
-        if span <= 1e-4 { return Path() }
-        if span >= 0.9999 { return path }
+    /// Primary zero-allocation 60/120fps render path operating on `CompiledLottieAnimation`.
+    public static func render(
+        compiled: CompiledLottieAnimation,
+        at frame: Double,
+        in context: inout GraphicsContext,
+        size: CGSize,
+        isDarkTheme: Bool
+    ) {
+        guard compiled.width > CGFloat(0.0),
+              compiled.height > CGFloat(0.0),
+              size.width > CGFloat(0.0),
+              size.height > CGFloat(0.0)
+        else {
+            return
+        }
 
-        let offsetDeg = evaluateScalar(trim.offset, at: frame)
-        let offsetNorm = (offsetDeg / 360.0).truncatingRemainder(dividingBy: 1.0)
+        let scaleX = size.width / compiled.width
+        let scaleY = size.height / compiled.height
+        let fitScale = min(scaleX, scaleY)
+        let offsetX = (size.width - compiled.width * fitScale) * CGFloat(0.5)
+        let offsetY = (size.height - compiled.height * fitScale) * CGFloat(0.5)
 
-        var start = (s + offsetNorm).truncatingRemainder(dividingBy: 1.0)
-        if start < 0.0 { start += 1.0 }
-        start = min(max(start, 0.0), 1.0)
-        let end = start + span
+        let transforms = compiled.allTransforms
 
-        if end <= 1.0 {
-            let clampedEnd = min(max(end, start), 1.0)
-            return path.trimmedPath(from: CGFloat(start), to: CGFloat(clampedEnd))
-        } else {
-            var combined = start < 1.0 ? path.trimmedPath(from: CGFloat(start), to: 1.0) : Path()
-            let wrappedEnd = min(max(end - 1.0, 0.0), 1.0)
-            if wrappedEnd > 1e-4 {
-                combined.addPath(path.trimmedPath(from: 0.0, to: CGFloat(wrappedEnd)))
+        context.drawLayer { rootCtx in
+            rootCtx.translateBy(x: offsetX, y: offsetY)
+            rootCtx.scaleBy(x: fitScale, y: fitScale)
+
+            for layer in compiled.drawableLayers {
+                let isAtFinalFrame = abs(frame - compiled.outPoint) < 1e-4 && layer.outPoint >= compiled.outPoint
+                guard frame >= layer.inPoint && (frame < layer.outPoint || isAtFinalFrame) else { continue }
+
+                let ownTransform = transforms[layer.transformIndex]
+                let localOpacity = ownTransform.evaluateOpacity(at: frame)
+                guard localOpacity > 1e-4 else { continue }
+
+                let matrix: CGAffineTransform
+                if !layer.hasAnimatedWorldTransform {
+                    matrix = layer.staticWorldTransform
+                } else {
+                    var m = ownTransform.evaluateMatrix(at: frame)
+                    for pIdx in layer.parentChain {
+                        let pm = transforms[pIdx].evaluateMatrix(at: frame)
+                        if !pm.isIdentity {
+                            m = m.concatenating(pm)
+                        }
+                    }
+                    matrix = m
+                }
+
+                if matrix.isIdentity && localOpacity >= 0.9999 {
+                    renderCompiledGroup(
+                        layer.rootGroup,
+                        at: frame,
+                        in: &rootCtx,
+                        isDarkTheme: isDarkTheme
+                    )
+                } else {
+                    rootCtx.drawLayer { layerCtx in
+                        if localOpacity < 0.9999 {
+                            layerCtx.opacity *= localOpacity
+                        }
+                        if !matrix.isIdentity {
+                            layerCtx.concatenate(matrix)
+                        }
+                        renderCompiledGroup(
+                            layer.rootGroup,
+                            at: frame,
+                            in: &layerCtx,
+                            isDarkTheme: isDarkTheme
+                        )
+                    }
+                }
             }
-            return combined
         }
     }
 
-    // MARK: Full Canvas Frame Rendering
-
+    /// Backwards-compatible convenience wrapper that compiles on demand.
     public static func render(
         animation: LottieAnimationData,
         at frame: Double,
@@ -606,196 +1564,91 @@ public enum LottieEvaluator {
         size: CGSize,
         isDarkTheme: Bool
     ) {
-        guard animation.width > 0, animation.height > 0, size.width > 0, size.height > 0 else {
-            return
-        }
-
-        let animW = CGFloat(animation.width)
-        let animH = CGFloat(animation.height)
-        let scaleX = size.width / animW
-        let scaleY = size.height / animH
-        let fitScale = min(scaleX, scaleY)
-        let offsetX = (size.width - animW * fitScale) * 0.5
-        let offsetY = (size.height - animH * fitScale) * 0.5
-
-        var layersByIndex: [Int: LottieLayer] = [:]
-        for layer in animation.layers {
-            if let idx = layer.index {
-                layersByIndex[idx] = layer
-            }
-        }
-
-        context.drawLayer { rootCtx in
-            rootCtx.translateBy(x: offsetX, y: offsetY)
-            rootCtx.scaleBy(x: fitScale, y: fitScale)
-
-            // Bodymovin stacks layers front-to-back (index 0 = topmost), so render reversed
-            for layer in animation.layers.reversed() {
-                guard !layer.hidden, layer.type == 4 else { continue }
-                let isAtFinalFrame = abs(frame - animation.outPoint) < 1e-4 && layer.outPoint >= animation.outPoint
-                guard frame >= layer.inPoint && (frame < layer.outPoint || isAtFinalFrame) else { continue }
-
-                let localOpacity = max(0.0, min(1.0, evaluateScalar(layer.transform.opacity, at: frame) / 100.0))
-                guard localOpacity > 1e-4 else { continue }
-
-                var visited: Set<Int> = []
-                if let idx = layer.index { visited.insert(idx) }
-                let matrix = worldTransform(for: layer, layersByIndex: layersByIndex, at: frame, visited: &visited)
-
-                rootCtx.drawLayer { layerCtx in
-                    layerCtx.opacity *= localOpacity
-                    layerCtx.concatenate(matrix)
-                    renderShapeItems(
-                        layer.shapes,
-                        at: frame,
-                        in: &layerCtx,
-                        inheritedTrims: [],
-                        isDarkTheme: isDarkTheme
-                    )
-                }
-            }
-        }
+        let compiled = CompiledLottieAnimation(from: animation)
+        render(compiled: compiled, at: frame, in: &context, size: size, isDarkTheme: isDarkTheme)
     }
 
-    private static func renderShapeItems(
-        _ items: [LottieShapeItem],
+    private static func renderCompiledGroup(
+        _ group: CompiledShapeGroup,
         at frame: Double,
         in context: inout GraphicsContext,
-        inheritedTrims: [LottieTrimPath],
         isDarkTheme: Bool
     ) {
-        // 1. Extract optional group transform (`tr`) and local trims (`tm`)
-        var groupTransform: LottieTransform?
-        var localTrims: [LottieTrimPath] = inheritedTrims
-        var geometryPaths: [Path] = []
-
-        for item in items {
-            switch item {
-            case .transform(let tr):
-                groupTransform = tr
-            case .trim(let tm):
-                if !tm.hidden {
-                    localTrims.append(tm)
-                }
-            case .rect(let rc):
-                if !rc.hidden {
-                    geometryPaths.append(buildRectPath(rc, at: frame))
-                }
-            case .ellipse(let el):
-                if !el.hidden {
-                    geometryPaths.append(buildEllipsePath(el, at: frame))
-                }
-            case .path(let sh):
-                if !sh.hidden {
-                    let bezier = evaluateBezierShape(sh.path, at: frame)
-                    geometryPaths.append(buildPath(from: bezier))
-                }
-            default:
-                break
-            }
-        }
-
-        // Apply trims to all collected local geometry paths
-        if !localTrims.isEmpty && !geometryPaths.isEmpty {
-            geometryPaths = geometryPaths.map { path in
-                var current = path
-                for trim in localTrims {
-                    current = applyTrim(current, trim: trim, at: frame)
-                }
-                return current
-            }
-        }
-
-        let drawBody: (inout GraphicsContext) -> Void = { ctx in
-            // Render sub-groups and paints in reverse order (Bodymovin front-to-back convention)
-            for item in items.reversed() {
-                switch item {
-                case .group(let gr):
-                    guard !gr.hidden else { continue }
-                    renderShapeItems(
-                        gr.items,
-                        at: frame,
-                        in: &ctx,
-                        inheritedTrims: localTrims,
-                        isDarkTheme: isDarkTheme
-                    )
-
-                case .fill(let fl):
-                    guard !fl.hidden, !geometryPaths.isEmpty else { continue }
-                    let op = max(0.0, min(1.0, evaluateScalar(fl.opacity, at: frame) / 100.0))
-                    guard op > 1e-4 else { continue }
-                    let color = evaluateColor(fl.color, at: frame, isDarkTheme: isDarkTheme)
-                    let style = FillStyle(eoFill: fl.fillRule == 2, antialiased: true)
-                    for path in geometryPaths {
-                        ctx.fill(path, with: .color(color.opacity(op)), style: style)
-                    }
-
-                case .stroke(let st):
-                    guard !st.hidden, !geometryPaths.isEmpty else { continue }
-                    let op = max(0.0, min(1.0, evaluateScalar(st.opacity, at: frame) / 100.0))
-                    let width = max(0.0, evaluateScalar(st.width, at: frame))
-                    guard op > 1e-4, width > 1e-4 else { continue }
-                    let color = evaluateColor(st.color, at: frame, isDarkTheme: isDarkTheme)
-                    let strokeStyle = buildStrokeStyle(st, width: width, at: frame)
-                    for path in geometryPaths {
-                        ctx.stroke(path, with: .color(color.opacity(op)), style: strokeStyle)
-                    }
-
-                default:
-                    break
-                }
-            }
-        }
-
-        if let tr = groupTransform {
-            let groupOpacity = max(0.0, min(1.0, evaluateScalar(tr.opacity, at: frame) / 100.0))
+        if group.needsGroupLayer, let tr = group.transform {
+            let groupOpacity = tr.evaluateOpacity(at: frame)
             guard groupOpacity > 1e-4 else { return }
-            let matrix = evaluateTransformMatrix(tr, at: frame)
-            context.drawLayer { groupCtx in
-                groupCtx.opacity *= groupOpacity
-                groupCtx.concatenate(matrix)
-                drawBody(&groupCtx)
+            let matrix = tr.evaluateMatrix(at: frame)
+            if matrix.isIdentity && groupOpacity >= 0.9999 {
+                drawGroupContents(group, at: frame, in: &context, isDarkTheme: isDarkTheme)
+            } else {
+                context.drawLayer { groupCtx in
+                    if groupOpacity < 0.9999 {
+                        groupCtx.opacity *= groupOpacity
+                    }
+                    if !matrix.isIdentity {
+                        groupCtx.concatenate(matrix)
+                    }
+                    drawGroupContents(group, at: frame, in: &groupCtx, isDarkTheme: isDarkTheme)
+                }
             }
         } else {
-            drawBody(&context)
+            drawGroupContents(group, at: frame, in: &context, isDarkTheme: isDarkTheme)
         }
     }
 
-    private static func buildStrokeStyle(_ stroke: LottieStrokeStyle, width: Double, at frame: Double) -> StrokeStyle {
-        let cap: CGLineCap
-        switch stroke.lineCap {
-        case 1: cap = .butt
-        case 3: cap = .square
-        default: cap = .round
+    private static func drawGroupContents(
+        _ group: CompiledShapeGroup,
+        at frame: Double,
+        in context: inout GraphicsContext,
+        isDarkTheme: Bool
+    ) {
+        // Resolve geometry paths only once for this group (zero allocation when pre-baked static!)
+        let paths: [Path]
+        if let baked = group.staticPaths {
+            paths = baked
+        } else if group.geometries.isEmpty {
+            paths = []
+        } else {
+            var dynamicPaths: [Path] = []
+            dynamicPaths.reserveCapacity(group.geometries.count)
+            for geo in group.geometries {
+                var p = geo.evaluatePath(at: frame)
+                if !group.effectiveTrims.isEmpty {
+                    for trim in group.effectiveTrims {
+                        p = trim.apply(to: p, at: frame)
+                    }
+                }
+                if !p.isEmpty {
+                    dynamicPaths.append(p)
+                }
+            }
+            paths = dynamicPaths
         }
 
-        let join: CGLineJoin
-        switch stroke.lineJoin {
-        case 1: join = .miter
-        case 3: join = .bevel
-        default: join = .round
-        }
+        for command in group.drawCommands {
+            switch command {
+            case .group(let subGroup):
+                renderCompiledGroup(subGroup, at: frame, in: &context, isDarkTheme: isDarkTheme)
 
-        var dashPattern: [CGFloat] = []
-        var dashPhase: CGFloat = 0.0
-        if let dashes = stroke.dashes, !dashes.isEmpty {
-            for item in dashes {
-                let v = CGFloat(max(0.0, evaluateScalar(item.value, at: frame)))
-                if item.type == "o" {
-                    dashPhase = v
-                } else {
-                    dashPattern.append(v)
+            case .fill(let fill):
+                guard !paths.isEmpty,
+                      let color = fill.resolveColor(at: frame, isDarkTheme: isDarkTheme)
+                else { continue }
+                let shading = GraphicsContext.Shading.color(color)
+                for path in paths {
+                    context.fill(path, with: shading, style: fill.fillStyle)
+                }
+
+            case .stroke(let stroke):
+                guard !paths.isEmpty,
+                      let color = stroke.resolveColor(at: frame, isDarkTheme: isDarkTheme),
+                      let strokeStyle = stroke.resolveStrokeStyle(at: frame)
+                else { continue }
+                let shading = GraphicsContext.Shading.color(color)
+                for path in paths {
+                    context.stroke(path, with: shading, style: strokeStyle)
                 }
             }
         }
-
-        return StrokeStyle(
-            lineWidth: CGFloat(width),
-            lineCap: cap,
-            lineJoin: join,
-            miterLimit: CGFloat(stroke.miterLimit),
-            dash: dashPattern,
-            dashPhase: dashPhase
-        )
     }
 }

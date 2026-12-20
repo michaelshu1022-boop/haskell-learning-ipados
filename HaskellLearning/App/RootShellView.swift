@@ -1,6 +1,6 @@
 import SwiftUI
 
-// MARK: - Adaptive Root Shell View (iPadOS 17.0+)
+// MARK: - Adaptive Root Shell View (V2 Unified Editorial Studio · iPadOS 17.0+)
 
 struct RootShellView: View {
     @Environment(AppStateStore.self) private var store
@@ -17,23 +17,23 @@ struct RootShellView: View {
     // Compact size class navigation state (Slide Over & 1/3 Split View)
     @State private var compactTab: CompactRootTab = .reader
     @State private var compactMorePath: [AppMode] = []
-    @State private var showCompactChapterSheet: Bool = false
 
-    private static let coreModes: [AppMode] = [.reader, .reduction, .typeclass, .h99]
-    private static let advancedModes: [AppMode] = [.patterns, .flashcards, .sandbox, .hackage]
-
-    private var inspectorPresentedBinding: Binding<Bool> {
-        Binding(
-            get: { store.showGhciInspector && store.activeMode != .sandbox },
-            set: { store.showGhciInspector = $0 }
-        )
-    }
+    private static let monographModes: [AppMode] = [.reader, .reduction, .typeclass]
+    private static let referenceModes: [AppMode] = [.patterns, .flashcards, .hackage]
 
     private var scratchpadPresentedBinding: Binding<Bool> {
         Binding(
             get: { store.showScratchpad },
             set: { store.showScratchpad = $0 }
         )
+    }
+
+    private var masteredFlashcardsCount: Int {
+        store.flashcardMastery.values.filter { $0 == 3 }.count
+    }
+
+    private var totalFlashcardsCount: Int {
+        max(repository.flashcards.count, 56)
     }
 
     var body: some View {
@@ -65,12 +65,16 @@ struct RootShellView: View {
                 .zIndex(100)
             }
         }
-        .animation(reduceMotion ? nil : .spring(response: 0.32, dampingFraction: 0.86), value: store.celebrationMessage)
+        .animation(
+            reduceMotion ? nil : .spring(response: 0.32, dampingFraction: 0.86),
+            value: store.celebrationMessage
+        )
         .sheet(isPresented: scratchpadPresentedBinding) {
             PencilScratchpadView(chapterId: store.activeChapterId)
                 .presentationDetents([.large])
         }
         .onChange(of: store.activeMode) { _, newMode in
+            store.showDirectoryInCompact = false
             syncCompactNavigation(for: newMode)
         }
         .onAppear {
@@ -78,12 +82,12 @@ struct RootShellView: View {
         }
     }
 
-    // MARK: - Regular Width Layout (NavigationSplitView + Trailing GHCi Inspector)
+    // MARK: - Regular Width Layout (Constant 6-Mode NavigationSplitView)
 
     private var regularWorkspace: some View {
         NavigationSplitView(columnVisibility: $columnVisibility) {
             regularSidebar
-                .navigationSplitViewColumnWidth(min: 268, ideal: 304, max: 356)
+                .navigationSplitViewColumnWidth(min: 220, ideal: 236, max: 252)
                 .toolbar(.hidden, for: .navigationBar)
         } detail: {
             activeWorkspaceView
@@ -96,10 +100,6 @@ struct RootShellView: View {
                 }
         }
         .navigationSplitViewStyle(.balanced)
-        .inspector(isPresented: inspectorPresentedBinding) {
-            GhciWorkbenchView(isEmbedded: false)
-                .inspectorColumnWidth(min: 320, ideal: 390, max: 480)
-        }
     }
 
     private var regularSidebar: some View {
@@ -108,112 +108,75 @@ struct RootShellView: View {
 
             HairlineDivider()
 
-            if store.activeMode == .reader {
-                // Compact 2-column mode grid keeps all 8 modes one tap away
-                // while reserving generous vertical space for the 14-chapter outline.
-                compactModeGridInSidebar
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 10)
-
-                HairlineDivider(structural: true)
-
-                ChapterSidebarView(selectedSectionId: $scrollTargetSectionId)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 18) {
-                        sidebarModeSection(title: "核心学习", modes: Self.coreModes)
-                        sidebarModeSection(title: "进阶与工具", modes: Self.advancedModes)
-                        sidebarQuickResumeCard
-                    }
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 14)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    sidebarModeSection(title: "核心专著", modes: Self.monographModes)
+                    sidebarModeSection(title: "内化与参考", modes: Self.referenceModes)
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 14)
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+            HairlineDivider()
+
+            sidebarBottomUtilityBar
         }
         .background(palette.folio.ignoresSafeArea())
     }
 
     private var sidebarMasthead: some View {
         HStack(spacing: 10) {
-            LottieAnimationView(
-                name: "lambda_masthead_pulse",
-                loopMode: .loop,
-                speed: 0.9,
-                isPlaying: true,
-                isDarkTheme: palette.isDark
-            )
-            .frame(width: 38, height: 38)
-            .accessibilityHidden(true)
+            EditorialLambdaMonogram(size: 32)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text("λ Haskell")
                     .font(EditorialFonts.subheading)
                     .fontWeight(EditorialFonts.weight(for: legibilityWeight, regular: .semibold, bold: .bold))
                     .foregroundStyle(palette.ink)
+                    .lineLimit(1)
 
-                Text("已精读 \(store.completedChapterIds.count)/14 章 · H-99 \(store.solvedH99Ids.count) 题")
+                Text("已精读 \(store.completedChapterIds.count)/14 · 掌握 \(masteredFlashcardsCount)/\(totalFlashcardsCount) 卡")
                     .font(EditorialFonts.monoBadge)
                     .foregroundStyle(palette.mutedInk)
                     .lineLimit(1)
+                    .minimumScaleFactor(0.85)
             }
 
-            Spacer(minLength: 4)
-
-            if store.activeMode == .reader {
-                Button {
-                    openWindow(id: "chapter-window", value: store.activeChapterId)
-                } label: {
-                    Image(systemName: "rectangle.badge.plus")
-                        .font(.subheadline)
-                        .foregroundStyle(palette.secondaryInk)
-                        .frame(width: 32, height: 32)
-                        .contentShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-                }
-                .buttonStyle(.plain)
-                .hoverEffect(.highlight)
-                .accessibilityLabel("在新窗口打开当前章节")
-            }
+            Spacer(minLength: 0)
         }
         .padding(.horizontal, 14)
-        .padding(.vertical, 12)
+        .padding(.vertical, 14)
     }
 
-    private var compactModeGridInSidebar: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            sidebarGridGroup(label: "核心学习", modes: Self.coreModes)
-            sidebarGridGroup(label: "进阶与工具", modes: Self.advancedModes)
-        }
-    }
-
-    private func sidebarGridGroup(label: String, modes: [AppMode]) -> some View {
+    private func sidebarModeSection(title: String, modes: [AppMode]) -> some View {
         VStack(alignment: .leading, spacing: 5) {
-            Text(label)
+            Text(title)
                 .font(EditorialFonts.monoBadge)
                 .foregroundStyle(palette.mutedInk)
-                .padding(.leading, 2)
+                .padding(.horizontal, 10)
+                .padding(.bottom, 2)
 
-            LazyVGrid(
-                columns: [
-                    GridItem(.flexible(), spacing: 6),
-                    GridItem(.flexible(), spacing: 6)
-                ],
-                spacing: 6
-            ) {
+            VStack(spacing: 3) {
                 ForEach(modes) { mode in
                     let isSelected = store.activeMode == mode
+
                     Button {
                         selectMode(mode)
                     } label: {
-                        HStack(spacing: 6) {
-                            Image(systemName: mode.systemImage)
-                                .font(.caption.weight(.medium))
-                                .foregroundStyle(isSelected ? palette.accent : palette.secondaryInk)
-                                .frame(width: 16)
+                        HStack(spacing: 10) {
+                            RoundedRectangle(cornerRadius: 1.5, style: .continuous)
+                                .fill(isSelected ? palette.accent : Color.clear)
+                                .frame(width: 3, height: 20)
+                                .accessibilityHidden(true)
 
-                            Text(mode.shortTitle)
-                                .font(EditorialFonts.footnote)
+                            Image(systemName: mode.systemImage)
+                                .font(.subheadline.weight(.medium))
+                                .foregroundStyle(isSelected ? palette.accent : palette.secondaryInk)
+                                .frame(width: 20)
+
+                            Text(mode.title)
+                                .font(EditorialFonts.captionProse)
                                 .fontWeight(EditorialFonts.weight(
                                     for: legibilityWeight,
                                     regular: isSelected ? .semibold : .medium,
@@ -221,71 +184,6 @@ struct RootShellView: View {
                                 ))
                                 .foregroundStyle(isSelected ? palette.ink : palette.secondaryInk)
                                 .lineLimit(1)
-
-                            Spacer(minLength: 0)
-                        }
-                        .padding(.horizontal, 9)
-                        .padding(.vertical, 8)
-                        .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
-                        .background(
-                            RoundedRectangle(cornerRadius: EditorialMetrics.chipCornerRadius, style: .continuous)
-                                .fill(isSelected ? palette.accentTint : palette.canvas.opacity(0.65))
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: EditorialMetrics.chipCornerRadius, style: .continuous)
-                                .strokeBorder(
-                                    isSelected ? palette.accent.opacity(palette.isHighContrast ? 0.85 : 0.45) : palette.hairline,
-                                    lineWidth: isSelected ? 1.25 : 0.75
-                                )
-                        )
-                        .contentShape(RoundedRectangle(cornerRadius: EditorialMetrics.chipCornerRadius, style: .continuous))
-                    }
-                    .buttonStyle(.plain)
-                    .hoverEffect(.highlight)
-                    .contextMenu {
-                        modeContextMenu(for: mode)
-                    }
-                    .accessibilityLabel("\(mode.title)，\(mode.subtitle)")
-                    .accessibilityAddTraits(isSelected ? .isSelected : [])
-                }
-            }
-        }
-    }
-
-    private func sidebarModeSection(title: String, modes: [AppMode]) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(title)
-                .font(EditorialFonts.monoBadge)
-                .foregroundStyle(palette.mutedInk)
-                .padding(.horizontal, 8)
-
-            VStack(spacing: 4) {
-                ForEach(modes) { mode in
-                    let isSelected = store.activeMode == mode
-                    Button {
-                        selectMode(mode)
-                    } label: {
-                        HStack(spacing: 10) {
-                            Image(systemName: mode.systemImage)
-                                .font(.subheadline.weight(.medium))
-                                .foregroundStyle(isSelected ? palette.accent : palette.secondaryInk)
-                                .frame(width: 22)
-
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(mode.title)
-                                    .font(EditorialFonts.captionProse)
-                                    .fontWeight(EditorialFonts.weight(
-                                        for: legibilityWeight,
-                                        regular: isSelected ? .semibold : .medium,
-                                        bold: .bold
-                                    ))
-                                    .foregroundStyle(isSelected ? palette.ink : palette.secondaryInk)
-
-                                Text(mode.subtitle)
-                                    .font(.caption2)
-                                    .foregroundStyle(palette.mutedInk)
-                                    .lineLimit(1)
-                            }
 
                             Spacer(minLength: 4)
 
@@ -295,7 +193,8 @@ struct RootShellView: View {
                                     .foregroundStyle(isSelected ? palette.accent : palette.mutedInk)
                             }
                         }
-                        .padding(.horizontal, 10)
+                        .padding(.leading, 4)
+                        .padding(.trailing, 10)
                         .padding(.vertical, 9)
                         .frame(maxWidth: .infinity, minHeight: EditorialMetrics.minTapTarget, alignment: .leading)
                         .background(
@@ -305,8 +204,10 @@ struct RootShellView: View {
                         .overlay(
                             RoundedRectangle(cornerRadius: 8, style: .continuous)
                                 .strokeBorder(
-                                    isSelected ? palette.accent.opacity(palette.isHighContrast ? 0.85 : 0.42) : Color.clear,
-                                    lineWidth: 1
+                                    isSelected
+                                        ? palette.accent.opacity(palette.isHighContrast ? 0.72 : 0.26)
+                                        : Color.clear,
+                                    lineWidth: palette.isHighContrast ? 1.25 : 0.75
                                 )
                         )
                         .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
@@ -317,64 +218,66 @@ struct RootShellView: View {
                         modeContextMenu(for: mode)
                     }
                     .accessibilityLabel("\(mode.title)，\(mode.subtitle)")
-                    .accessibilityAddTraits(isSelected ? .isSelected : [])
+                    .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : [.isButton])
                 }
             }
         }
     }
 
-    private var sidebarQuickResumeCard: some View {
-        let currentChapter = repository.chapter(id: store.activeChapterId)
-        return VStack(alignment: .leading, spacing: 8) {
-            HairlineDivider()
-
-            Text("继续精读")
-                .font(EditorialFonts.monoBadge)
-                .foregroundStyle(palette.mutedInk)
-                .padding(.horizontal, 8)
-
+    private var sidebarBottomUtilityBar: some View {
+        HStack(spacing: 8) {
             Button {
-                store.activeMode = .reader
+                store.readerTheme.toggle()
             } label: {
-                HStack(spacing: 10) {
-                    Text(String(format: "%02d", store.activeChapterId))
-                        .font(EditorialFonts.monoNumeral)
-                        .foregroundStyle(palette.accent)
-                        .padding(.horizontal, 7)
-                        .padding(.vertical, 4)
-                        .background(palette.accentTint, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
-
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(currentChapter?.title ?? "第 \(store.activeChapterId) 章")
-                            .font(EditorialFonts.footnote)
-                            .fontWeight(.medium)
-                            .foregroundStyle(palette.ink)
-                            .lineLimit(1)
-
-                        Text(currentChapter?.lyahTitle ?? "返回 LYAH 精读正文")
-                            .font(.caption2)
-                            .foregroundStyle(palette.mutedInk)
-                            .lineLimit(1)
-                    }
-
-                    Spacer(minLength: 4)
-
-                    Image(systemName: "arrow.right")
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(palette.accent)
+                HStack(spacing: 6) {
+                    Image(systemName: store.readerTheme == .paper ? "sun.max" : "moon.stars")
+                        .font(.caption.weight(.medium))
+                    Text(store.readerTheme == .paper ? "暖纸" : "深墨")
+                        .font(EditorialFonts.footnote)
+                        .fontWeight(.medium)
                 }
-                .padding(10)
-                .background(palette.canvas, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .foregroundStyle(palette.secondaryInk)
+                .frame(maxWidth: .infinity, minHeight: 38)
+                .background(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(palette.linen)
+                )
                 .overlay(
                     RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .strokeBorder(palette.hairline, lineWidth: 1)
+                        .strokeBorder(palette.hairline, lineWidth: 0.75)
                 )
-                .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
             }
             .buttonStyle(.plain)
             .hoverEffect(.highlight)
-            .accessibilityLabel("返回第 \(store.activeChapterId) 章精读")
+            .accessibilityLabel(store.readerTheme == .paper ? "当前暖纸主题，点击切换为深墨主题" : "当前深墨主题，点击切换为暖纸主题")
+
+            Button {
+                store.showScratchpad.toggle()
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "pencil.tip.crop.circle")
+                        .font(.caption.weight(.medium))
+                    Text("演算板")
+                        .font(EditorialFonts.footnote)
+                        .fontWeight(.medium)
+                }
+                .foregroundStyle(palette.accent)
+                .frame(maxWidth: .infinity, minHeight: 38)
+                .background(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(palette.accentTint)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .strokeBorder(palette.accent.opacity(0.28), lineWidth: 0.75)
+                )
+            }
+            .buttonStyle(.plain)
+            .hoverEffect(.highlight)
+            .accessibilityLabel("打开 Apple Pencil 推导演算板")
         }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
     }
 
     @ViewBuilder
@@ -387,16 +290,29 @@ struct RootShellView: View {
                 openWindow(id: "chapter-window", value: store.activeChapterId)
             }
         }
-        if mode == .sandbox {
-            Button("打开独立 GHCi 窗口", systemImage: "macwindow.badge.plus") {
-                openWindow(id: "ghci-window")
-            }
-        }
     }
 
     @ToolbarContentBuilder
     private var regularDetailToolbar: some ToolbarContent {
         ToolbarItemGroup(placement: .topBarTrailing) {
+            if store.activeMode == .reader {
+                Button {
+                    openWindow(id: "chapter-window", value: store.activeChapterId)
+                } label: {
+                    Label("新建章节窗口", systemImage: "rectangle.badge.plus")
+                }
+                .hoverEffect(.highlight)
+                .accessibilityLabel("在独立窗口打开当前精读章节")
+            }
+
+            Button {
+                store.showScratchpad.toggle()
+            } label: {
+                Label("演算板", systemImage: "pencil.tip.crop.circle")
+            }
+            .hoverEffect(.highlight)
+            .accessibilityLabel("打开 Apple Pencil 推导演算板")
+
             Button {
                 store.readerTheme.toggle()
             } label: {
@@ -407,35 +323,6 @@ struct RootShellView: View {
             }
             .hoverEffect(.highlight)
             .accessibilityLabel(store.readerTheme == .paper ? "切换至深墨 Ink 主题" : "切换至暖纸 Paper 主题")
-
-            Button {
-                store.showScratchpad.toggle()
-            } label: {
-                Label("演算板", systemImage: "pencil.tip.crop.circle")
-            }
-            .hoverEffect(.highlight)
-            .accessibilityLabel("打开 Apple Pencil 推导演算板")
-
-            if store.activeMode != .sandbox {
-                Button {
-                    store.showGhciInspector.toggle()
-                } label: {
-                    Label(
-                        store.showGhciInspector ? "收起 GHCi" : "GHCi 侧栏",
-                        systemImage: store.showGhciInspector ? "sidebar.trailing" : "terminal"
-                    )
-                }
-                .hoverEffect(.highlight)
-                .accessibilityLabel(store.showGhciInspector ? "收起右侧 GHCi 侧栏" : "展开右侧 GHCi 侧栏")
-            }
-
-            Button {
-                openWindow(id: "ghci-window")
-            } label: {
-                Label("独立 GHCi 窗口", systemImage: "macwindow.badge.plus")
-            }
-            .hoverEffect(.highlight)
-            .accessibilityLabel("打开独立 GHCi 窗口")
         }
     }
 
@@ -443,7 +330,7 @@ struct RootShellView: View {
 
     private var compactWorkspace: some View {
         TabView(selection: $compactTab) {
-            // Tab 1: Chapter Reader + Sheet Chapter Outline
+            // Tab 1: Chapter Reader (unified EditorialDirectoryLayout built in)
             NavigationStack {
                 ChapterReaderView(
                     chapterIdOverride: nil,
@@ -452,15 +339,7 @@ struct RootShellView: View {
                 .navigationTitle(compactReaderTitle)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
-                    ToolbarItem(placement: .topBarLeading) {
-                        Button {
-                            showCompactChapterSheet = true
-                        } label: {
-                            Image(systemName: "list.bullet.indent")
-                        }
-                        .hoverEffect(.highlight)
-                        .accessibilityLabel("打开章节目录")
-                    }
+                    compactDirectoryLeadingButton
                     compactTrailingToolbar
                 }
             }
@@ -475,6 +354,7 @@ struct RootShellView: View {
                     .navigationTitle(AppMode.reduction.title)
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
+                        compactDirectoryLeadingButton
                         compactTrailingToolbar
                     }
             }
@@ -489,6 +369,7 @@ struct RootShellView: View {
                     .navigationTitle(AppMode.typeclass.title)
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
+                        compactDirectoryLeadingButton
                         compactTrailingToolbar
                     }
             }
@@ -497,10 +378,10 @@ struct RootShellView: View {
             }
             .tag(CompactRootTab.typeclass)
 
-            // Tab 4: Tools & Practice Hub (H-99, Patterns, Flashcards, GHCi, Hackage)
+            // Tab 4: More Hub (实战模式 / 概念卡片 / Hackage 速查)
             NavigationStack(path: $compactMorePath) {
-                compactToolsHubView
-                    .navigationTitle("练习与工具")
+                compactMoreHubView
+                    .navigationTitle("更多")
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
                         compactTrailingToolbar
@@ -515,11 +396,12 @@ struct RootShellView: View {
                     }
             }
             .tabItem {
-                Label("工具", systemImage: "square.grid.2x2")
+                Label("更多", systemImage: "square.grid.2x2")
             }
-            .tag(CompactRootTab.tools)
+            .tag(CompactRootTab.more)
         }
         .onChange(of: compactTab) { _, newTab in
+            store.showDirectoryInCompact = false
             switch newTab {
             case .reader:
                 if store.activeMode != .reader { store.activeMode = .reader }
@@ -527,66 +409,24 @@ struct RootShellView: View {
                 if store.activeMode != .reduction { store.activeMode = .reduction }
             case .typeclass:
                 if store.activeMode != .typeclass { store.activeMode = .typeclass }
-            case .tools:
+            case .more:
                 if let top = compactMorePath.last, store.activeMode != top {
                     store.activeMode = top
                 }
             }
         }
-        .sheet(isPresented: $showCompactChapterSheet) {
-            NavigationStack {
-                ChapterSidebarView(selectedSectionId: $scrollTargetSectionId)
-                    .navigationTitle("14 章精读目录")
-                    .navigationBarTitleDisplayMode(.inline)
-                    .toolbar {
-                        ToolbarItem(placement: .topBarTrailing) {
-                            Button("完成") {
-                                showCompactChapterSheet = false
-                            }
-                            .hoverEffect(.highlight)
-                        }
-                    }
-            }
-            .presentationDetents([.medium, .large])
-            .onChange(of: store.activeChapterId) { _, _ in
-                showCompactChapterSheet = false
-            }
-            .onChange(of: scrollTargetSectionId) { _, newValue in
-                if newValue != nil {
-                    showCompactChapterSheet = false
-                }
-            }
-        }
-        .sheet(isPresented: inspectorPresentedBinding) {
-            NavigationStack {
-                GhciWorkbenchView(isEmbedded: false)
-                    .navigationTitle("GHCi 交互求值")
-                    .navigationBarTitleDisplayMode(.inline)
-                    .toolbar {
-                        ToolbarItem(placement: .topBarTrailing) {
-                            Button("关闭") {
-                                store.showGhciInspector = false
-                            }
-                            .hoverEffect(.highlight)
-                        }
-                    }
-            }
-            .presentationDetents([.medium, .large])
-        }
     }
 
-    private var compactToolsHubView: some View {
-        let toolModes: [AppMode] = [.h99, .patterns, .flashcards, .sandbox, .hackage]
-
-        return ScrollView {
+    private var compactMoreHubView: some View {
+        ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 EditorialSectionHeader(
-                    eyebrow: "λ HASKELL WORKBENCH",
-                    title: "进阶练习与速查工具",
-                    subtitle: "适配分屏与侧拉模式的完整功能入口"
+                    eyebrow: "λ HASKELL STUDIO",
+                    title: "内化与参考工具",
+                    subtitle: "实战架构模式、56 张间隔记忆卡与 Hackage 离线速查"
                 )
 
-                ForEach(toolModes) { mode in
+                ForEach(Self.referenceModes) { mode in
                     NavigationLink(value: mode) {
                         HStack(spacing: 12) {
                             Image(systemName: mode.systemImage)
@@ -620,7 +460,10 @@ struct RootShellView: View {
                         }
                         .padding(14)
                         .frame(maxWidth: .infinity, minHeight: EditorialMetrics.minTapTarget, alignment: .leading)
-                        .background(palette.folio, in: RoundedRectangle(cornerRadius: EditorialMetrics.plateCornerRadius, style: .continuous))
+                        .background(
+                            palette.folio,
+                            in: RoundedRectangle(cornerRadius: EditorialMetrics.plateCornerRadius, style: .continuous)
+                        )
                         .overlay(
                             RoundedRectangle(cornerRadius: EditorialMetrics.plateCornerRadius, style: .continuous)
                                 .strokeBorder(palette.hairline, lineWidth: 1)
@@ -630,21 +473,23 @@ struct RootShellView: View {
                     .hoverEffect(.highlight)
                     .accessibilityLabel("\(mode.title)，\(mode.subtitle)")
                 }
-
-                HairlineDivider()
-                    .padding(.top, 4)
-
-                Button {
-                    openWindow(id: "ghci-window")
-                } label: {
-                    Label("在独立窗口打开 GHCi 工作台", systemImage: "macwindow.badge.plus")
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(EditorialOutlineButtonStyle())
             }
             .padding(16)
         }
         .background(palette.canvas.ignoresSafeArea())
+    }
+
+    @ToolbarContentBuilder
+    private var compactDirectoryLeadingButton: some ToolbarContent {
+        ToolbarItem(placement: .topBarLeading) {
+            Button {
+                store.showDirectoryInCompact = true
+            } label: {
+                Image(systemName: "sidebar.left")
+            }
+            .hoverEffect(.highlight)
+            .accessibilityLabel("打开当前模块目录")
+        }
     }
 
     @ToolbarContentBuilder
@@ -657,14 +502,6 @@ struct RootShellView: View {
             }
             .hoverEffect(.highlight)
             .accessibilityLabel("打开 Apple Pencil 演算板")
-
-            Button {
-                store.showGhciInspector.toggle()
-            } label: {
-                Image(systemName: "terminal")
-            }
-            .hoverEffect(.highlight)
-            .accessibilityLabel("打开 GHCi 面板")
 
             Button {
                 store.readerTheme.toggle()
@@ -695,14 +532,10 @@ struct RootShellView: View {
             ReductionLabView()
         case .typeclass:
             TypeclassGraphView()
-        case .h99:
-            H99ArenaView()
         case .patterns:
             PatternsCheatsheetView()
         case .flashcards:
             FlashcardsStudyView()
-        case .sandbox:
-            GhciWorkbenchView(isEmbedded: true)
         case .hackage:
             HackageExplorerView()
         }
@@ -742,8 +575,8 @@ struct RootShellView: View {
             compactTab = .reduction
         case .typeclass:
             compactTab = .typeclass
-        case .h99, .patterns, .flashcards, .sandbox, .hackage:
-            compactTab = .tools
+        case .patterns, .flashcards, .hackage:
+            compactTab = .more
             if compactMorePath.last != mode {
                 compactMorePath = [mode]
             }
@@ -754,18 +587,21 @@ struct RootShellView: View {
         switch mode {
         case .reader:
             return "\(store.completedChapterIds.count)/14"
-        case .h99:
-            let total = repository.h99Dataset.problems.count
-            return total > 0 ? "\(store.solvedH99Ids.count)/\(total)" : nil
+        case .reduction:
+            let count = repository.reductionScenarios.count
+            return count > 0 ? "\(count)" : nil
+        case .typeclass:
+            let count = repository.typeclassGraph.nodes.count
+            return count > 0 ? "\(count)" : nil
+        case .patterns:
+            let total = repository.fpPatterns.count
+            return total > 0 ? "\(store.studiedPatternIds.count)/\(total)" : nil
         case .flashcards:
             let total = repository.flashcards.count
-            let mastered = store.flashcardMastery.values.filter { $0 == 3 }.count
-            return total > 0 ? "\(mastered)/\(total)" : nil
-        case .patterns:
-            let count = repository.fpPatterns.count
-            return count > 0 ? "\(count) 篇" : nil
-        default:
-            return nil
+            return total > 0 ? "\(masteredFlashcardsCount)/\(total)" : nil
+        case .hackage:
+            let count = repository.hackageSignatures.count
+            return count > 0 ? "\(count)+" : nil
         }
     }
 }
@@ -776,25 +612,17 @@ private enum CompactRootTab: Hashable {
     case reader
     case reduction
     case typeclass
-    case tools
+    case more
 }
 
-// MARK: - Calm Editorial Loading Splash
+// MARK: - Calm Static Editorial Loading Splash (Zero Spinning Icons)
 
 struct EditorialLoadingSplashView: View {
     @Environment(\.editorialPalette) private var palette
 
     var body: some View {
         VStack(spacing: 18) {
-            LottieAnimationView(
-                name: "lambda_masthead_pulse",
-                loopMode: .loop,
-                speed: 1.0,
-                isPlaying: true,
-                isDarkTheme: palette.isDark
-            )
-            .frame(width: 96, height: 96)
-            .accessibilityHidden(true)
+            EditorialLambdaMonogram(size: 56)
 
             VStack(spacing: 6) {
                 Text("λ Haskell")
@@ -809,7 +637,7 @@ struct EditorialLoadingSplashView: View {
             HStack(spacing: 10) {
                 ProgressView()
                     .tint(palette.accent)
-                Text("正在载入 14 章专著、归约引擎与 H-99 题库…")
+                Text("正在载入 14 章专著、归约场景与类型类图谱…")
                     .font(EditorialFonts.footnote)
                     .foregroundStyle(palette.mutedInk)
             }

@@ -18,14 +18,7 @@ struct HaskellLearningApp: App {
             HaskellLearningCommands(store: store)
         }
 
-        // Secondary Multi-Window Scene: Independent GHCi Workbench (Stage Manager / External Display)
-        WindowGroup("GHCi 独立工作台", id: "ghci-window") {
-            EditorialSceneContainer(store: store, repository: repository) {
-                StandaloneGhciWindowView()
-            }
-        }
-
-        // Secondary Multi-Window Scene: Independent Chapter Reader (Side-by-Side Comparison)
+        // Secondary Multi-Window Scene: Independent Chapter Reader (Stage Manager / Side-by-Side Comparison)
         WindowGroup("章节精读窗口", id: "chapter-window", for: Int.self) { $chapterId in
             EditorialSceneContainer(store: store, repository: repository) {
                 StandaloneChapterWindowView(chapterId: chapterId ?? 1)
@@ -117,16 +110,6 @@ private struct HaskellLearningCommands: Commands {
             }
             .keyboardShortcut("t", modifiers: .command)
 
-            Button(store.showGhciInspector ? "收起 GHCi 侧栏" : "展开 GHCi 侧栏") {
-                if store.activeMode == .sandbox {
-                    store.activeMode = .reader
-                    store.showGhciInspector = true
-                } else {
-                    store.showGhciInspector.toggle()
-                }
-            }
-            .keyboardShortcut("g", modifiers: [.command, .shift])
-
             Button(store.showScratchpad ? "关闭 Pencil 演算板" : "打开 Pencil 演算板") {
                 store.showScratchpad.toggle()
             }
@@ -134,56 +117,10 @@ private struct HaskellLearningCommands: Commands {
 
             Divider()
 
-            Button("打开独立 GHCi 窗口") {
-                openWindow(id: "ghci-window")
-            }
-            .keyboardShortcut("n", modifiers: [.command, .shift])
-
             Button("在新窗口精读当前章节") {
                 openWindow(id: "chapter-window", value: store.activeChapterId)
             }
             .keyboardShortcut("o", modifiers: [.command, .shift])
-        }
-    }
-}
-
-// MARK: - Secondary Scene: Independent GHCi Window
-
-struct StandaloneGhciWindowView: View {
-    @Environment(AppStateStore.self) private var store
-    @Environment(\.editorialPalette) private var palette
-
-    @State private var showWindowScratchpad: Bool = false
-
-    var body: some View {
-        NavigationStack {
-            GhciWorkbenchView(isEmbedded: false)
-                .background(palette.canvas.ignoresSafeArea())
-                .navigationTitle("GHCi 独立工作台")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItemGroup(placement: .topBarTrailing) {
-                        Button {
-                            showWindowScratchpad.toggle()
-                        } label: {
-                            Image(systemName: "pencil.tip.crop.circle")
-                        }
-                        .hoverEffect(.highlight)
-                        .accessibilityLabel("打开 Apple Pencil 演算板")
-
-                        Button {
-                            store.readerTheme.toggle()
-                        } label: {
-                            Image(systemName: store.readerTheme == .paper ? "moon.stars" : "sun.max")
-                        }
-                        .hoverEffect(.highlight)
-                        .accessibilityLabel(store.readerTheme == .paper ? "切换至深墨 Ink 主题" : "切换至暖纸 Paper 主题")
-                    }
-                }
-        }
-        .sheet(isPresented: $showWindowScratchpad) {
-            PencilScratchpadView(chapterId: store.activeChapterId)
-                .presentationDetents([.large])
         }
     }
 }
@@ -194,11 +131,9 @@ struct StandaloneChapterWindowView: View {
     @Environment(AppStateStore.self) private var store
     @Environment(CurriculumRepository.self) private var repository
     @Environment(\.editorialPalette) private var palette
-    @Environment(\.openWindow) private var openWindow
 
     @State private var currentChapterId: Int
     @State private var scrollTargetSectionId: String? = nil
-    @State private var showLocalInspector: Bool = false
     @State private var showLocalScratchpad: Bool = false
 
     init(chapterId: Int) {
@@ -251,14 +186,7 @@ struct StandaloneChapterWindowView: View {
 
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     Button {
-                        store.readerTheme.toggle()
-                    } label: {
-                        Image(systemName: store.readerTheme == .paper ? "moon.stars" : "sun.max")
-                    }
-                    .hoverEffect(.highlight)
-                    .accessibilityLabel(store.readerTheme == .paper ? "切换至深墨 Ink 主题" : "切换至暖纸 Paper 主题")
-
-                    Button {
+                        store.showScratchpad = false
                         showLocalScratchpad = true
                     } label: {
                         Image(systemName: "pencil.tip.crop.circle")
@@ -267,26 +195,14 @@ struct StandaloneChapterWindowView: View {
                     .accessibilityLabel("打开本章 Apple Pencil 演算板")
 
                     Button {
-                        showLocalInspector.toggle()
+                        store.readerTheme.toggle()
                     } label: {
-                        Image(systemName: showLocalInspector ? "sidebar.trailing" : "terminal")
+                        Image(systemName: store.readerTheme == .paper ? "moon.stars" : "sun.max")
                     }
                     .hoverEffect(.highlight)
-                    .accessibilityLabel(showLocalInspector ? "收起 GHCi 侧栏" : "展开 GHCi 侧栏")
-
-                    Button {
-                        openWindow(id: "ghci-window")
-                    } label: {
-                        Image(systemName: "macwindow.badge.plus")
-                    }
-                    .hoverEffect(.highlight)
-                    .accessibilityLabel("打开独立 GHCi 窗口")
+                    .accessibilityLabel(store.readerTheme == .paper ? "切换至深墨 Ink 主题" : "切换至暖纸 Paper 主题")
                 }
             }
-        }
-        .inspector(isPresented: $showLocalInspector) {
-            GhciWorkbenchView(isEmbedded: false)
-                .inspectorColumnWidth(min: 320, ideal: 380, max: 480)
         }
         .sheet(isPresented: $showLocalScratchpad) {
             PencilScratchpadView(chapterId: currentChapterId)

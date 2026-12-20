@@ -1,13 +1,36 @@
 import SwiftUI
+import UIKit
 
-// MARK: - Flashcard Mastery Filter
+// MARK: - Flashcard Deck Filter
 
-private enum FlashcardMasteryFilter: String, CaseIterable, Identifiable {
-    case all = "全部"
-    case due = "待复习"
-    case mastered = "已掌握"
+private enum FlashcardDeckSelection: Hashable {
+    case all
+    case due
+    case mastered
+    case stage(Int) // 1...4
 
-    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .all: return "全部卡片"
+        case .due: return "待复习 / 未掌握"
+        case .mastered: return "已掌握"
+        case .stage(1): return "第一阶段 · 纯函数基石"
+        case .stage(2): return "第二阶段 · 类型与函数构造"
+        case .stage(3): return "第三阶段 · 代数抽象与效应世界"
+        case .stage(4): return "第四阶段 · Monad 家族与不可变结构"
+        default: return "全部卡片"
+        }
+    }
+
+    var shortStageTitle: String {
+        switch self {
+        case .stage(1): return "纯函数基石"
+        case .stage(2): return "类型与函数构造"
+        case .stage(3): return "代数抽象与效应"
+        case .stage(4): return "Monad 与不可变结构"
+        default: return title
+        }
+    }
 }
 
 // MARK: - 3D Card Flip Animatable Modifier (iPadOS 17.0+)
@@ -36,7 +59,7 @@ private struct FlashcardFlipModifier: ViewModifier, Animatable {
     }
 }
 
-// MARK: - Flashcards Study View
+// MARK: - Flashcards Study View (V2 Unified Editorial Studio)
 
 public struct FlashcardsStudyView: View {
     @Environment(AppStateStore.self) private var store
@@ -46,9 +69,9 @@ public struct FlashcardsStudyView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.legibilityWeight) private var legibilityWeight
 
-    @State private var selectedStage: String = "ALL"
+    @State private var selectedDeck: FlashcardDeckSelection = .all
     @State private var selectedCategory: String = "ALL"
-    @State private var masteryFilter: FlashcardMasteryFilter = .all
+    @State private var searchQuery: String = ""
 
     @State private var currentIndex: Int = 0
     @State private var isFlipped: Bool = false
@@ -61,47 +84,59 @@ public struct FlashcardsStudyView: View {
         repository.flashcards
     }
 
-    private var stageOptions: [String] {
-        var seen: Set<String> = []
-        var ordered: [String] = []
-        for card in allCards {
-            if !seen.contains(card.stageLabel) {
-                seen.insert(card.stageLabel)
-                ordered.append(card.stageLabel)
-            }
-        }
-        return ordered
-    }
-
     private var categoryOptions: [String] {
         var seen: Set<String> = []
         var ordered: [String] = []
         for card in allCards {
-            if !seen.contains(card.category) {
-                seen.insert(card.category)
+            if seen.insert(card.category).inserted {
                 ordered.append(card.category)
             }
         }
         return ordered
     }
 
+    private var categoryChipItems: [EditorialFilterChipItem] {
+        var items: [EditorialFilterChipItem] = [
+            EditorialFilterChipItem(id: "ALL", label: "全部分类", count: allCards.count)
+        ]
+        for category in categoryOptions {
+            let count = allCards.filter { $0.category == category }.count
+            items.append(EditorialFilterChipItem(id: category, label: category, count: count))
+        }
+        return items
+    }
+
+    private var normalizedSearch: String {
+        searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    }
+
     private var filteredDeck: [FlashcardItem] {
         allCards.filter { card in
-            if selectedStage != "ALL" && card.stageLabel != selectedStage {
-                return false
+            let level = store.flashcardMastery[card.id] ?? 0
+
+            switch selectedDeck {
+            case .all:
+                break
+            case .due:
+                if level == 3 { return false }
+            case .mastered:
+                if level != 3 { return false }
+            case .stage(let stageNum):
+                if stageNumber(for: card) != stageNum { return false }
             }
+
             if selectedCategory != "ALL" && card.category != selectedCategory {
                 return false
             }
-            let level = store.flashcardMastery[card.id] ?? 0
-            switch masteryFilter {
-            case .all:
-                return true
-            case .due:
-                return level < 3
-            case .mastered:
-                return level == 3
+
+            if !normalizedSearch.isEmpty {
+                let haystack = "\(card.frontTitle) \(card.frontPrompt) \(card.backAnswer) \(card.category) \(card.stageLabel)".lowercased()
+                if !haystack.contains(normalizedSearch) {
+                    return false
+                }
             }
+
+            return true
         }
     }
 
@@ -124,10 +159,195 @@ public struct FlashcardsStudyView: View {
     }
 
     public var body: some View {
+        EditorialDirectoryLayout(directoryTitle: "复习卡组") {
+            directoryPane
+        } detail: {
+            detailStagePane
+        }
+        .onChange(of: selectedDeck) { _, _ in resetSessionPointer() }
+        .onChange(of: selectedCategory) { _, _ in resetSessionPointer() }
+        .onChange(of: searchQuery) { _, _ in resetSessionPointer() }
+    }
+
+    // MARK: - Unified Left Directory
+
+    private var directoryPane: some View {
+        VStack(spacing: 0) {
+            EditorialDirectoryHeader(
+                kicker: "SPACED REPETITION · \(allCards.count) 卡",
+                title: "概念卡片",
+                countText: "\(masteredTotalCount)/\(allCards.count)",
+                searchText: $searchQuery,
+                searchPlaceholder: "搜索概念、签名或直觉…"
+            )
+
+            EditorialFilterChipBar(
+                items: categoryChipItems,
+                selection: $selectedCategory
+            )
+
+            HairlineDivider()
+
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 14) {
+                    // Section 1: Mastery Deck Filters
+                    VStack(alignment: .leading, spacing: 4) {
+                        directorySectionLabel("复习状态卡组")
+
+                        EditorialDirectoryRow(
+                            indexBadge: "ALL",
+                            title: "全部卡片",
+                            subtitle: "完整间隔复习卡组",
+                            isSelected: selectedDeck == .all,
+                            action: { selectDeck(.all) }
+                        ) {
+                            deckCountPill("\(allCards.count)")
+                        }
+
+                        EditorialDirectoryRow(
+                            indexBadge: "DUE",
+                            title: "待复习 / 未掌握",
+                            subtitle: "优先巩固尚未掌握的概念",
+                            isSelected: selectedDeck == .due,
+                            action: { selectDeck(.due) }
+                        ) {
+                            deckCountPill("\(dueTotalCount)", tint: dueTotalCount > 0 ? palette.warn : palette.verified)
+                        }
+
+                        EditorialDirectoryRow(
+                            indexBadge: "OK",
+                            title: "已掌握",
+                            subtitle: "随时回顾巩固长时记忆",
+                            isSelected: selectedDeck == .mastered,
+                            action: { selectDeck(.mastered) }
+                        ) {
+                            deckCountPill("\(masteredTotalCount)", tint: palette.verified)
+                        }
+                    }
+
+                    HairlineDivider()
+                        .padding(.horizontal, 4)
+
+                    // Section 2: 4 Stage-Grouped Decks
+                    VStack(alignment: .leading, spacing: 4) {
+                        directorySectionLabel("按学习阶段分组")
+
+                        ForEach(1...4, id: \.self) { stageNum in
+                            let deck = FlashcardDeckSelection.stage(stageNum)
+                            let stageCards = allCards.filter { stageNumber(for: $0) == stageNum }
+                            let stageMastered = stageCards.filter { (store.flashcardMastery[$0.id] ?? 0) == 3 }.count
+
+                            EditorialDirectoryRow(
+                                indexBadge: String(format: "S%d", stageNum),
+                                title: deck.shortStageTitle,
+                                subtitle: stageChapterRangeText(stageNum),
+                                isSelected: selectedDeck == deck,
+                                action: { selectDeck(deck) }
+                            ) {
+                                deckCountPill(
+                                    "\(stageMastered)/\(stageCards.count)",
+                                    tint: (stageMastered == stageCards.count && !stageCards.isEmpty) ? palette.verified : nil
+                                )
+                            }
+                        }
+                    }
+
+                    HairlineDivider()
+                        .padding(.horizontal, 4)
+
+                    // Section 3: Individual Card Quick-Jump List
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack {
+                            directorySectionLabel("当前卡组快跳（\(filteredDeck.count)）")
+                            Spacer()
+                        }
+
+                        if filteredDeck.isEmpty {
+                            Text("当前筛选下暂无匹配卡片")
+                                .font(EditorialFonts.footnote)
+                                .foregroundStyle(palette.mutedInk)
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 6)
+                        } else {
+                            ForEach(Array(filteredDeck.enumerated()), id: \.element.id) { index, card in
+                                let level = store.flashcardMastery[card.id] ?? 0
+                                let isCurrent = !isSessionCompleted && currentCard?.id == card.id
+
+                                EditorialDirectoryRow(
+                                    indexBadge: String(format: "%02d", index + 1),
+                                    title: card.frontTitle,
+                                    subtitle: "Ch.\(String(format: "%02d", card.chapterId)) · \(card.category)",
+                                    isSelected: isCurrent,
+                                    action: {
+                                        jumpToCard(at: index)
+                                    }
+                                ) {
+                                    masteryDot(for: level)
+                                }
+                            }
+                        }
+                    }
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 12)
+            }
+        }
+    }
+
+    private func directorySectionLabel(_ title: String) -> some View {
+        Text(title)
+            .font(EditorialFonts.monoBadge)
+            .foregroundStyle(palette.mutedInk)
+            .padding(.horizontal, 8)
+            .padding(.bottom, 2)
+    }
+
+    private func deckCountPill(_ text: String, tint: Color? = nil) -> some View {
+        Text(text)
+            .font(EditorialFonts.monoBadge)
+            .foregroundStyle(tint ?? palette.secondaryInk)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(
+                Capsule(style: .continuous)
+                    .fill(palette.linen)
+            )
+    }
+
+    private func masteryDot(for level: Int) -> some View {
+        Group {
+            switch level {
+            case 3:
+                Circle()
+                    .fill(palette.verified)
+                    .frame(width: 7, height: 7)
+                    .accessibilityLabel("完全掌握")
+            case 2:
+                Circle()
+                    .fill(palette.accent)
+                    .frame(width: 7, height: 7)
+                    .accessibilityLabel("已熟悉")
+            case 1:
+                Circle()
+                    .fill(palette.warn)
+                    .frame(width: 7, height: 7)
+                    .accessibilityLabel("需重温")
+            default:
+                Circle()
+                    .strokeBorder(palette.mutedInk.opacity(0.55), lineWidth: 1.2)
+                    .frame(width: 7, height: 7)
+                    .accessibilityLabel("新卡片")
+            }
+        }
+    }
+
+    // MARK: - Right Focused 3D Study Stage
+
+    private var detailStagePane: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                mastheadHeaderSection
-                filterControlSection
+                stageProgressHeader
+
                 HairlineDivider()
 
                 if allCards.isEmpty {
@@ -140,36 +360,22 @@ public struct FlashcardsStudyView: View {
                     studyDeckSection(for: card)
                 }
             }
-            .padding(.horizontal, horizontalSizeClass == .regular ? 28 : 16)
-            .padding(.vertical, 22)
+            .padding(.horizontal, horizontalSizeClass == .regular ? 32 : 16)
+            .padding(.vertical, 24)
+            .padding(.bottom, horizontalSizeClass == .regular ? 24 : 72)
             .frame(maxWidth: EditorialMetrics.breakoutMaxWidth, alignment: .leading)
             .frame(maxWidth: .infinity, alignment: .center)
         }
-        .background(palette.canvas.ignoresSafeArea())
-        .onChange(of: selectedStage) { _, _ in resetSessionPointer() }
-        .onChange(of: selectedCategory) { _, _ in resetSessionPointer() }
-        .onChange(of: masteryFilter) { _, _ in resetSessionPointer() }
     }
 
-    // MARK: - Editorial Masthead with Lottie Colophon
-
-    private var mastheadHeaderSection: some View {
+    private var stageProgressHeader: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .center, spacing: 14) {
-                LottieAnimationView(
-                    name: "lambda_masthead_pulse",
-                    loopMode: .loop,
-                    speed: 0.85,
-                    isPlaying: true,
-                    isDarkTheme: palette.isDark
-                )
-                .frame(width: 44, height: 44)
-                .accessibilityHidden(true)
-
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("SPACED REPETITION · 36 CORE CONCEPTS")
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("ACTIVE STUDY DECK · \(selectedDeck.title)")
                         .font(EditorialFonts.monoNumeral)
                         .foregroundStyle(palette.accent)
+
                     Text("核心概念间隔记忆卡")
                         .font(EditorialFonts.sectionHeading)
                         .foregroundStyle(palette.ink)
@@ -178,14 +384,20 @@ public struct FlashcardsStudyView: View {
                 Spacer(minLength: 8)
 
                 HStack(spacing: 8) {
-                    EditorialBadge("已掌握 \(masteredTotalCount) / \(allCards.count)", tone: masteredTotalCount > 0 ? .verified : .neutral)
+                    EditorialBadge(
+                        "已掌握 \(masteredTotalCount) / \(allCards.count)",
+                        tone: masteredTotalCount > 0 ? .verified : .neutral
+                    )
                     if horizontalSizeClass == .regular {
-                        EditorialBadge("待复习 \(dueTotalCount)", tone: dueTotalCount > 0 ? .warn : .verified)
+                        EditorialBadge(
+                            "待复习 \(dueTotalCount)",
+                            tone: dueTotalCount > 0 ? .warn : .verified
+                        )
                     }
                 }
             }
 
-            // Overall mastery progress bar
+            // Crisp overall mastery progress bar
             GeometryReader { geo in
                 let ratio = allCards.isEmpty ? 0 : CGFloat(masteredTotalCount) / CGFloat(allCards.count)
                 ZStack(alignment: .leading) {
@@ -197,79 +409,24 @@ public struct FlashcardsStudyView: View {
             }
             .frame(height: 5)
             .accessibilityLabel("总掌握进度 \(masteredTotalCount) / \(allCards.count)")
-        }
-    }
 
-    // MARK: - Filters & Session Progress
-
-    private var filterControlSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 10) {
-                Picker("掌握程度筛选", selection: $masteryFilter) {
-                    ForEach(FlashcardMasteryFilter.allCases) { item in
-                        Text(item.rawValue).tag(item)
+                Text("当前卡组：\(filteredDeck.isEmpty ? 0 : safeIndex + 1) / \(filteredDeck.count)")
+                    .font(EditorialFonts.monoNumeral)
+                    .foregroundStyle(palette.secondaryInk)
+
+                Text("· 本轮已评 \(reviewedIdsInSession.count) 张")
+                    .font(EditorialFonts.monoNumeral)
+                    .foregroundStyle(palette.accent)
+
+                Spacer(minLength: 4)
+
+                if !reviewedIdsInSession.isEmpty || currentIndex > 0 || isSessionCompleted {
+                    Button("重新开始") {
+                        resetSessionPointer()
                     }
+                    .buttonStyle(EditorialGhostButtonStyle(tint: palette.accent))
                 }
-                .pickerStyle(.segmented)
-                .frame(maxWidth: horizontalSizeClass == .regular ? 320 : .infinity)
-
-                if horizontalSizeClass == .regular {
-                    Spacer()
-                    sessionCounterBadge
-                }
-            }
-
-            // Stage filter pills
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 6) {
-                    filterChip(title: "全部阶段", isSelected: selectedStage == "ALL") {
-                        selectedStage = "ALL"
-                    }
-                    ForEach(stageOptions, id: \.self) { stage in
-                        filterChip(title: stage, isSelected: selectedStage == stage) {
-                            selectedStage = stage
-                        }
-                    }
-                }
-            }
-
-            // Category filter pills
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 6) {
-                    filterChip(title: "全部分类", isSelected: selectedCategory == "ALL") {
-                        selectedCategory = "ALL"
-                    }
-                    ForEach(categoryOptions, id: \.self) { category in
-                        filterChip(title: category, isSelected: selectedCategory == category) {
-                            selectedCategory = category
-                        }
-                    }
-                }
-            }
-
-            if horizontalSizeClass != .regular {
-                sessionCounterBadge
-            }
-        }
-    }
-
-    private var sessionCounterBadge: some View {
-        HStack(spacing: 10) {
-            Text("本轮卡组：\(filteredDeck.isEmpty ? 0 : safeIndex + 1) / \(filteredDeck.count)")
-                .font(EditorialFonts.monoNumeral)
-                .foregroundStyle(palette.secondaryInk)
-
-            Text("· 已评估 \(reviewedIdsInSession.count) 张")
-                .font(EditorialFonts.monoNumeral)
-                .foregroundStyle(palette.accent)
-
-            Spacer(minLength: 4)
-
-            if !reviewedIdsInSession.isEmpty || currentIndex > 0 {
-                Button("重新开始") {
-                    resetSessionPointer()
-                }
-                .buttonStyle(EditorialGhostButtonStyle(tint: palette.accent))
             }
         }
     }
@@ -278,7 +435,6 @@ public struct FlashcardsStudyView: View {
 
     private func studyDeckSection(for card: FlashcardItem) -> some View {
         VStack(spacing: 18) {
-            // Card Deck Container
             Group {
                 if reduceMotion {
                     ZStack {
@@ -305,14 +461,12 @@ public struct FlashcardsStudyView: View {
             .frame(maxWidth: 760)
             .frame(maxWidth: .infinity, alignment: .center)
 
-            // Rating Bar (visible when flipped)
             if isFlipped {
                 ratingBar(for: card)
                     .frame(maxWidth: 760)
                     .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
             }
 
-            // Navigation & Keyboard Shortcut Controls
             navigationControlBar(for: card)
                 .frame(maxWidth: 760)
         }
@@ -325,14 +479,17 @@ public struct FlashcardsStudyView: View {
         let level = store.flashcardMastery[card.id] ?? 0
 
         return VStack(alignment: .leading, spacing: 18) {
-            // Top Metadata
             HStack(alignment: .center, spacing: 8) {
                 EditorialBadge(card.category, tone: .accent)
 
                 Button {
                     store.jumpToChapter(card.chapterId)
                 } label: {
-                    EditorialBadge("第 \(String(format: "%02d", card.chapterId)) 章", tone: .neutral, systemImage: "book.closed")
+                    EditorialBadge(
+                        "第 \(String(format: "%02d", card.chapterId)) 章",
+                        tone: .neutral,
+                        systemImage: "book.closed"
+                    )
                 }
                 .buttonStyle(.plain)
                 .hoverEffect(.highlight)
@@ -349,9 +506,9 @@ public struct FlashcardsStudyView: View {
 
             Spacer(minLength: 4)
 
-            // Front Title & Prompt
             Text(card.frontTitle)
                 .font(EditorialFonts.chapterTitle)
+                .fontWeight(EditorialFonts.weight(for: legibilityWeight, regular: .semibold, bold: .bold))
                 .foregroundStyle(palette.ink)
                 .multilineTextAlignment(.leading)
 
@@ -361,17 +518,22 @@ public struct FlashcardsStudyView: View {
                 .lineSpacing(6)
                 .multilineTextAlignment(.leading)
 
-            if let frontCode = card.frontCode, !frontCode.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            if let frontCode = card.frontCode?.trimmingCharacters(in: .whitespacesAndNewlines), !frontCode.isEmpty {
                 ScrollView(.horizontal, showsIndicators: false) {
-                    Text(frontCode)
+                    Text(HaskellSyntaxHighlighter.highlight(frontCode, highContrast: palette.isHighContrast))
                         .font(EditorialFonts.codeBody)
-                        .foregroundStyle(palette.codeInk)
+                        .lineSpacing(4)
                         .textSelection(.enabled)
+                        .fixedSize(horizontal: true, vertical: false)
                         .padding(.horizontal, 14)
                         .padding(.vertical, 12)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(palette.codeWell, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .strokeBorder(Color.white.opacity(palette.isHighContrast ? 0.24 : 0.10), lineWidth: 1)
+                )
                 .draggable(frontCode)
             }
 
@@ -410,6 +572,8 @@ public struct FlashcardsStudyView: View {
 
     private func cardBackFace(_ card: FlashcardItem) -> some View {
         let level = store.flashcardMastery[card.id] ?? 0
+        let trimmedBackCode = card.backCode?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedExpectedOutput = card.expectedOutput?.trimmingCharacters(in: .whitespacesAndNewlines)
 
         return VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 8) {
@@ -440,18 +604,35 @@ public struct FlashcardsStudyView: View {
                 .lineSpacing(6)
                 .textSelection(.enabled)
 
-            if let backCode = card.backCode, !backCode.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                ScrollView(.horizontal, showsIndicators: true) {
-                    Text(backCode)
-                        .font(EditorialFonts.codeInline)
-                        .foregroundStyle(palette.codeInk)
-                        .textSelection(.enabled)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 12)
+            if let backCode = trimmedBackCode, !backCode.isEmpty {
+                CodePlateView(
+                    title: "核心写法与签名",
+                    code: backCode,
+                    expectedOutput: trimmedExpectedOutput,
+                    languageLabel: "Haskell"
+                )
+            }
+
+            if let expectedOutput = trimmedExpectedOutput, !expectedOutput.isEmpty {
+                HStack(alignment: .top, spacing: 10) {
+                    EditorialBadge("预期输出", tone: .verified, systemImage: "arrow.turn.down.right")
+
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        Text(expectedOutput)
+                            .font(EditorialFonts.codeInline)
+                            .foregroundStyle(palette.ink)
+                            .textSelection(.enabled)
+                            .fixedSize(horizontal: true, vertical: false)
+                    }
                 }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 10)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(palette.codeWell, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                .draggable(backCode)
+                .background(palette.verifiedTint, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .strokeBorder(palette.verified.opacity(0.32), lineWidth: 1)
+                )
             }
 
             // Intuition Callout
@@ -475,31 +656,16 @@ public struct FlashcardsStudyView: View {
             }
             .background(palette.accentTint)
             .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-
-            if let ghciCheck = card.ghciCheck, !ghciCheck.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                HStack(spacing: 10) {
-                    Button {
-                        store.openInGhci(code: ghciCheck, command: .eval, autoRun: true)
-                    } label: {
-                        Label("在 GHCi 实测", systemImage: "play.fill")
-                    }
-                    .buttonStyle(EditorialPrimaryButtonStyle(compact: true))
-                    .accessibilityLabel("在 GHCi 中实测此概念代码")
-
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        Text(ghciCheck)
-                            .font(EditorialFonts.codeCaption)
-                            .foregroundStyle(palette.secondaryInk)
-                    }
-                }
-            }
         }
         .padding(horizontalSizeClass == .regular ? 28 : 20)
         .frame(maxWidth: .infinity, minHeight: 390, alignment: .topLeading)
         .background(palette.folio, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .strokeBorder(palette.accent.opacity(palette.isHighContrast ? 0.72 : 0.40), lineWidth: palette.isHighContrast ? 1.5 : 1.2)
+                .strokeBorder(
+                    palette.accent.opacity(palette.isHighContrast ? 0.72 : 0.40),
+                    lineWidth: palette.isHighContrast ? 1.5 : 1.2
+                )
         )
         .shadow(color: Color.black.opacity(palette.isDark ? 0.28 : 0.07), radius: 14, y: 6)
         .accessibilityElement(children: .contain)
@@ -563,19 +729,17 @@ public struct FlashcardsStudyView: View {
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
-            VStack(spacing: 3) {
-                Text("\(title) (\(shortcutLabel))")
-                    .font(EditorialFonts.captionProse)
-                    .fontWeight(EditorialFonts.weight(for: legibilityWeight, regular: .semibold, bold: .bold))
-                    .foregroundStyle(tint)
-            }
-            .frame(maxWidth: .infinity)
-            .frame(minHeight: EditorialMetrics.minTapTarget)
-            .background(tintBg, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .strokeBorder(tint.opacity(palette.isHighContrast ? 0.72 : 0.36), lineWidth: 1)
-            )
+            Text("\(title) (\(shortcutLabel))")
+                .font(EditorialFonts.captionProse)
+                .fontWeight(EditorialFonts.weight(for: legibilityWeight, regular: .semibold, bold: .bold))
+                .foregroundStyle(tint)
+                .frame(maxWidth: .infinity)
+                .frame(minHeight: EditorialMetrics.minTapTarget)
+                .background(tintBg, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .strokeBorder(tint.opacity(palette.isHighContrast ? 0.72 : 0.36), lineWidth: 1)
+                )
         }
         .buttonStyle(.plain)
         .hoverEffect(.highlight)
@@ -654,9 +818,9 @@ public struct FlashcardsStudyView: View {
                 }
                 .buttonStyle(EditorialPrimaryButtonStyle())
 
-                if dueTotalCount > 0 && masteryFilter != .due {
+                if dueTotalCount > 0 && selectedDeck != .due {
                     Button("仅复习待巩固卡片 (\(dueTotalCount))") {
-                        masteryFilter = .due
+                        selectedDeck = .due
                         resetSessionPointer()
                     }
                     .buttonStyle(EditorialOutlineButtonStyle())
@@ -678,17 +842,17 @@ public struct FlashcardsStudyView: View {
             Image(systemName: "rectangle.on.rectangle.angled")
                 .font(.largeTitle)
                 .foregroundStyle(palette.mutedInk)
-            Text("当前筛选条件下暂无卡片")
+            Text("当前卡组筛选条件下暂无卡片")
                 .font(EditorialFonts.subheading)
                 .foregroundStyle(palette.ink)
-            Text("可以切换阶段、分类或选择「全部」掌握状态来浏览所有 36 张核心概念卡片。")
+            Text("可以切换复习卡组、阶段或分类，浏览全部 \(allCards.count) 张核心概念卡片。")
                 .font(EditorialFonts.captionProse)
                 .foregroundStyle(palette.secondaryInk)
                 .multilineTextAlignment(.center)
-            Button("查看全部 36 张卡片") {
-                selectedStage = "ALL"
+            Button("查看全部 \(allCards.count) 张卡片") {
+                selectedDeck = .all
                 selectedCategory = "ALL"
-                masteryFilter = .all
+                searchQuery = ""
                 resetSessionPointer()
             }
             .buttonStyle(EditorialOutlineButtonStyle(compact: true))
@@ -705,6 +869,7 @@ public struct FlashcardsStudyView: View {
     private var loadingStateView: some View {
         VStack(spacing: 12) {
             ProgressView()
+                .tint(palette.accent)
             Text("正在载入概念卡片…")
                 .font(EditorialFonts.captionProse)
                 .foregroundStyle(palette.secondaryInk)
@@ -714,6 +879,20 @@ public struct FlashcardsStudyView: View {
     }
 
     // MARK: - Actions & Helpers
+
+    private func selectDeck(_ deck: FlashcardDeckSelection) {
+        selectedDeck = deck
+        resetSessionPointer()
+        store.showDirectoryInCompact = false
+    }
+
+    private func jumpToCard(at index: Int) {
+        guard filteredDeck.indices.contains(index) else { return }
+        isSessionCompleted = false
+        isFlipped = false
+        currentIndex = index
+        store.showDirectoryInCompact = false
+    }
 
     private func flipCard() {
         if reduceMotion {
@@ -739,14 +918,11 @@ public struct FlashcardsStudyView: View {
 
         isFlipped = false
 
-        // Note: if masteryFilter == .due and user rated 3, filteredDeck shrinks by 1,
-        // so check deck completion carefully.
         let updatedDeck = filteredDeck
         if updatedDeck.isEmpty || isLastCardInCurrentDeck {
             isSessionCompleted = true
             store.triggerCelebration("完成本轮卡片复习")
-        } else if masteryFilter == .due && level == 3 {
-            // Card moved out of due deck; keep same index clamped to new deck bounds.
+        } else if selectedDeck == .due && level == 3 {
             currentIndex = min(safeIndex, updatedDeck.count - 1)
         } else {
             currentIndex = min(safeIndex + 1, updatedDeck.count - 1)
@@ -760,24 +936,26 @@ public struct FlashcardsStudyView: View {
         isSessionCompleted = false
     }
 
-    private func filterChip(title: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title)
-                .font(EditorialFonts.monoBadge)
-                .foregroundStyle(isSelected ? (palette.isDark ? Color(hex: "#0F1115") : Color(hex: "#FCFBF8")) : palette.secondaryInk)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 6)
-                .background(
-                    Capsule()
-                        .fill(isSelected ? palette.accent : palette.folio)
-                )
-                .overlay(
-                    Capsule()
-                        .strokeBorder(isSelected ? palette.accent : palette.hairline, lineWidth: 1)
-                )
+    private func stageNumber(for card: FlashcardItem) -> Int {
+        if card.stageLabel.contains("第一阶段") { return 1 }
+        if card.stageLabel.contains("第二阶段") { return 2 }
+        if card.stageLabel.contains("第三阶段") { return 3 }
+        if card.stageLabel.contains("第四阶段") { return 4 }
+        switch card.chapterId {
+        case 1...2: return 1
+        case 3...6: return 2
+        case 7...10: return 3
+        default: return 4
         }
-        .buttonStyle(.plain)
-        .hoverEffect(.highlight)
+    }
+
+    private func stageChapterRangeText(_ stageNum: Int) -> String {
+        switch stageNum {
+        case 1: return "第 01–02 章"
+        case 2: return "第 03–06 章"
+        case 3: return "第 07–10 章"
+        default: return "第 11–14 章"
+        }
     }
 
     private func masteryLabel(for level: Int) -> String {

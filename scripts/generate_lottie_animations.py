@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Generate 7 custom Bodymovin v5.7.4 Lottie JSON animations for the
+Generate 8 custom Bodymovin v5.7.4 Lottie JSON animations for the
 Haskell Learning iPadOS app (Editorial Monograph Warm Paper / Deep Ink).
 
 Every generated JSON strictly follows the Bodymovin v5.7.4 specification
@@ -384,152 +384,7 @@ def make_arrow_head_path(tip_x: float, tip_y: float, angle_deg: float, size: flo
 
 
 # ============================================================================
-# 1. lambda_masthead_pulse.json (200x200, 180 frames / 3s loop)
-# ============================================================================
-def build_lambda_masthead_pulse() -> Dict[str, Any]:
-    op = 180
-    layers: List[Dict[str, Any]] = []
-
-    # Layer 1 (Top): Apex fork pulse dot in Sage
-    apex_scale = anim_vec2([
-        (0, (85, 85), EASE_SMOOTH),
-        (45, (125, 125), EASE_SMOOTH),
-        (90, (92, 92), EASE_SMOOTH),
-        (135, (118, 118), EASE_SMOOTH),
-        (180, (85, 85), None),
-    ])
-    layers.append(make_shape_layer(
-        ind=1, name="Lambda Apex Node", op=op,
-        ks=make_transform(p=(96, 98), s=apex_scale),
-        shapes=[
-            shape_group("ApexDot", [
-                shape_ellipse("Dot", 11),
-                shape_stroke(FOLIO, 2.0),
-                shape_fill(SAGE),
-            ])
-        ],
-    ))
-
-    # Layer 2: Animated Botanical Pine λ Stroke Shimmer (trim-path sweep)
-    stem_verts = [(69, 54), (82, 58), (112, 114), (132, 146)]
-    stem_in = [(0, 0), (-5, -1), (-6, -12), (-6, -8)]
-    stem_out = [(6, -1), (8, 4), (7, 13), (0, 0)]
-
-    leg_verts = [(96, 98), (82, 123), (66, 146)]
-    leg_in = [(0, 0), (5, -8), (5, -6)]
-    leg_out = [(-5, 9), (-5, 8), (0, 0)]
-
-    shimmer_start = anim_scalar([
-        (0, 0, EASE_IN_OUT),
-        (55, 0, EASE_SMOOTH),
-        (135, 100, EASE_IN_OUT),
-        (180, 100, None),
-    ])
-    shimmer_end = anim_scalar([
-        (0, 0, EASE_SMOOTH),
-        (75, 100, EASE_IN_OUT),
-        (180, 100, None),
-    ])
-    lambda_breathe = anim_vec2([
-        (0, (100, 100), EASE_IN_OUT),
-        (90, (103.5, 103.5), EASE_IN_OUT),
-        (180, (100, 100), None),
-    ])
-    layers.append(make_shape_layer(
-        ind=2, name="Lambda Pine Shimmer", op=op,
-        ks=make_transform(p=(100, 100), a=(100, 100), s=lambda_breathe),
-        shapes=[
-            shape_group("StemHighlight", [
-                shape_path("StemPath", stem_verts, stem_in, stem_out, closed=False),
-                shape_trim(start=shimmer_start, end=shimmer_end),
-                shape_stroke(PINE, 9.0, lc=2, lj=2),
-            ]),
-            shape_group("LegHighlight", [
-                shape_path("LegPath", leg_verts, leg_in, leg_out, closed=False),
-                shape_trim(start=shimmer_start, end=shimmer_end),
-                shape_stroke(PINE, 8.5, lc=2, lj=2),
-            ]),
-        ],
-    ))
-
-    # Layer 3: Crisp Persistent Charcoal Ink λ Glyph Base
-    layers.append(make_shape_layer(
-        ind=3, name="Lambda Base Glyph", op=op,
-        ks=make_transform(p=(100, 100), a=(100, 100), s=lambda_breathe),
-        shapes=[
-            shape_group("StemBase", [
-                shape_path("StemPath", stem_verts, stem_in, stem_out, closed=False),
-                shape_stroke(CHARCOAL, 8.5, opacity=92, lc=2, lj=2),
-            ]),
-            shape_group("LegBase", [
-                shape_path("LegPath", leg_verts, leg_in, leg_out, closed=False),
-                shape_stroke(CHARCOAL, 8.0, opacity=92, lc=2, lj=2),
-            ]),
-        ],
-    ))
-
-    # Layer 4: Outer Rotating Pine Orbital Ring + Orbiting Beacon Dot
-    outer_rot = anim_scalar([(0, 0, EASE_LINEAR), (180, 360, None)])
-    layers.append(make_shape_layer(
-        ind=4, name="Outer Pine Orbit", op=op,
-        ks=make_transform(p=(100, 100), r=outer_rot),
-        shapes=[
-            shape_group("OrbitBeacon", [
-                shape_ellipse("Beacon", 7.5, cx=0, cy=-82),
-                shape_fill(PINE),
-            ]),
-            shape_group("OrbitBeaconOpposite", [
-                shape_ellipse("Beacon2", 5.0, cx=0, cy=82),
-                shape_fill(TERRACOTTA, opacity=80),
-            ]),
-            shape_group("OuterArcA", [
-                shape_ellipse("Ring", 164),
-                shape_trim(start=5, end=42, offset=0),
-                shape_stroke(PINE, 2.2, opacity=75, lc=2),
-            ]),
-            shape_group("OuterArcB", [
-                shape_ellipse("Ring2", 164),
-                shape_trim(start=55, end=88, offset=0),
-                shape_stroke(PINE, 1.8, opacity=45, lc=2),
-            ]),
-        ],
-    ))
-
-    # Layer 5: Inner Counter-Rotating Graphite Precision Ring
-    inner_rot = anim_scalar([(0, 0, EASE_LINEAR), (180, -360, None)])
-    layers.append(make_shape_layer(
-        ind=5, name="Inner Graphite Orbit", op=op,
-        ks=make_transform(p=(100, 100), r=inner_rot),
-        shapes=[
-            shape_group("InnerDashedRing", [
-                shape_ellipse("InnerRing", 136),
-                shape_stroke(GRAPHITE, 1.25, opacity=38, dashes=(5, 7)),
-            ]),
-        ],
-    ))
-
-    # Layer 6 (Bottom): Editorial Medallion Backdrop
-    layers.append(make_shape_layer(
-        ind=6, name="Medallion Surface", op=op,
-        ks=make_transform(p=(100, 100)),
-        shapes=[
-            shape_group("InnerWash", [
-                shape_ellipse("WashDisc", 122),
-                shape_fill(PINE_TINT, opacity=42),
-            ]),
-            shape_group("Medallion", [
-                shape_ellipse("Disc", 184),
-                shape_stroke(HAIRLINE, 1.5),
-                shape_fill(FOLIO),
-            ]),
-        ],
-    ))
-
-    return make_animation("lambda_masthead_pulse", 200, 200, op, layers)
-
-
-# ============================================================================
-# 2. fold_reduction_flow.json (640x360, 240 frames / 4s loop)
+# 1. fold_reduction_flow.json (640x360, 240 frames / 4s loop)
 # ============================================================================
 def build_fold_reduction_flow() -> Dict[str, Any]:
     op = 240
@@ -1976,18 +1831,898 @@ def build_chapter_complete_seal() -> Dict[str, Any]:
 
 
 # ============================================================================
+# 7. state_monad_threading.json (640x360, 240 frames / 4s loop)
+# Visual choreography of State s a threading immutable state pills s0 -> s1 -> s2
+# through pure function nodes while emitting outputs (a, s1) and (b, s2) along
+# smooth trim-path connectors.
+# ============================================================================
+def build_state_monad_threading() -> Dict[str, Any]:
+    op = 240
+    layers: List[Dict[str, Any]] = []
+    ind = 1
+
+    spine_y = 128.0
+    out_y = 252.0
+    s0_x = 92.0
+    f1_x = 232.0
+    s1_x = 330.0
+    f2_x = 428.0
+    s2_x = 548.0
+
+    # --- Layer 1: Bottom Timeline Phase Bar ---
+    phase_x = anim_vec2([
+        (0, (s0_x, 318), EASE_SMOOTH),
+        (16, (s0_x, 318), EASE_SNAPPY),
+        (56, (f1_x, 318), EASE_SMOOTH),
+        (82, (s1_x, 318), EASE_SMOOTH),
+        (114, (s1_x, 318), EASE_SNAPPY),
+        (148, (f2_x, 318), EASE_SMOOTH),
+        (184, (s2_x, 318), "hold"),
+        (220, (s2_x, 318), EASE_SMOOTH),
+        (240, (s0_x, 318), None),
+    ])
+    layers.append(make_shape_layer(
+        ind=ind, name="State Threading Phase Pill", op=op,
+        ks=make_transform(p=phase_x),
+        shapes=[
+            shape_group("PhasePill", [
+                shape_rect("Pill", 64, 6, r=3),
+                shape_fill(PINE),
+            ]),
+        ],
+    ))
+    ind += 1
+
+    # --- Layer 2: Final Verified Halo at (b, s2) Pair Badge ---
+    pair_halo_scale = anim_vec2([
+        (0, (74, 74), "hold"),
+        (186, (74, 74), EASE_OUT),
+        (222, (132, 132), None),
+    ])
+    pair_halo_op = anim_scalar([
+        (0, 0, "hold"),
+        (186, 0, "hold"),
+        (190, 72, EASE_OUT),
+        (224, 0, None),
+    ])
+    layers.append(make_shape_layer(
+        ind=ind, name="Final Tuple Verified Halo", op=op,
+        ks=make_transform(p=(s2_x, out_y), s=pair_halo_scale, o=pair_halo_op),
+        shapes=[
+            shape_group("TupleHalo", [
+                shape_rect("HaloRect", 82, 48, r=24),
+                shape_stroke(SAGE, 2.4),
+            ]),
+        ],
+    ))
+    ind += 1
+
+    # --- Layer 3: Final Emitted Tuple (b, s2) Sage Capsule ---
+    pair_op = anim_scalar([
+        (0, 0, "hold"),
+        (178, 0, EASE_SMOOTH),
+        (192, 100, "hold"),
+        (222, 100, EASE_SMOOTH),
+        (236, 0, None),
+    ])
+    pair_scale = anim_vec2([
+        (0, (82, 82), "hold"),
+        (178, (82, 82), EASE_OVERSHOOT),
+        (196, (104, 104), EASE_SMOOTH),
+        (210, (100, 100), None),
+    ])
+    pair_check_trim = anim_scalar([
+        (0, 0, "hold"),
+        (190, 0, EASE_SNAPPY),
+        (210, 100, "hold"),
+        (224, 100, EASE_SMOOTH),
+        (236, 0, None),
+    ])
+    layers.append(make_shape_layer(
+        ind=ind, name="Final Verified Tuple Pill", op=op,
+        ks=make_transform(p=(s2_x, out_y), s=pair_scale, o=pair_op),
+        shapes=[
+            shape_group("PairDotLeft", [
+                shape_ellipse("ValDot", 13, cx=-18, cy=0),
+                shape_fill(TERRACOTTA),
+            ]),
+            shape_group("PairDotRight", [
+                shape_ellipse("StateDot", 13, cx=2, cy=0),
+                shape_fill(SAGE),
+            ]),
+            shape_group("PairCheck", [
+                shape_path("Check", [(15, 1), (20, 6), (29, -5)], closed=False),
+                shape_trim(start=0, end=pair_check_trim),
+                shape_stroke(SAGE, 2.6, lc=2, lj=2),
+            ]),
+            shape_group("PairCapsule", [
+                shape_rect("Pill", 78, 42, r=21),
+                shape_stroke(SAGE, 2.6),
+                shape_fill(SAGE_TINT),
+            ]),
+        ],
+    ))
+    ind += 1
+
+    # --- Layer 4: Traveling Immutable State Pill (s0 -> s1 -> s2) ---
+    pill_pos = anim_vec2([
+        (0, (s0_x, spine_y), EASE_SMOOTH),
+        (16, (s0_x, spine_y), EASE_SNAPPY),
+        (52, (f1_x, spine_y), EASE_SMOOTH),
+        (68, (f1_x, spine_y), EASE_SNAPPY),
+        (100, (s1_x, spine_y), EASE_SMOOTH),
+        (114, (s1_x, spine_y), EASE_SNAPPY),
+        (146, (f2_x, spine_y), EASE_SMOOTH),
+        (162, (f2_x, spine_y), EASE_SNAPPY),
+        (190, (s2_x, spine_y), "hold"),
+        (222, (s2_x, spine_y), EASE_SMOOTH),
+        (240, (s0_x, spine_y), None),
+    ])
+    pill_color = anim_color([
+        (0, PINE, "hold"),
+        (54, PINE, EASE_SMOOTH),
+        (70, TERRACOTTA, "hold"),
+        (148, TERRACOTTA, EASE_SMOOTH),
+        (164, SAGE, "hold"),
+        (222, SAGE, EASE_SMOOTH),
+        (238, PINE, None),
+    ])
+    pill_scale = anim_vec2([
+        (0, (100, 100), "hold"),
+        (48, (100, 100), EASE_OVERSHOOT),
+        (60, (114, 108), EASE_SMOOTH),
+        (74, (100, 100), "hold"),
+        (142, (100, 100), EASE_OVERSHOOT),
+        (154, (114, 108), EASE_SMOOTH),
+        (168, (100, 100), None),
+    ])
+    layers.append(make_shape_layer(
+        ind=ind, name="Threaded State Pill", op=op,
+        ks=make_transform(p=pill_pos, s=pill_scale),
+        shapes=[
+            shape_group("StateCore", [
+                shape_ellipse("Core", 11),
+                shape_fill(FOLIO),
+            ]),
+            shape_group("StateCapsule", [
+                shape_rect("Capsule", 56, 36, r=18),
+                shape_stroke(FOLIO, 2.0),
+                shape_fill(pill_color),
+            ]),
+        ],
+    ))
+    ind += 1
+
+    # --- Layer 5: Emitted Output Token a (drops from f1 -> (a, s1) slot) ---
+    out_a_pos = anim_vec2([
+        (0, (f1_x, spine_y + 24), "hold"),
+        (58, (f1_x, spine_y + 24), EASE_SNAPPY),
+        (94, (f1_x, out_y), "hold"),
+        (220, (f1_x, out_y), EASE_SMOOTH),
+        (236, (f1_x, spine_y + 24), None),
+    ])
+    out_a_op = anim_scalar([
+        (0, 0, "hold"),
+        (56, 0, EASE_OUT),
+        (66, 100, "hold"),
+        (220, 100, EASE_SMOOTH),
+        (234, 0, None),
+    ])
+    layers.append(make_shape_layer(
+        ind=ind, name="Emitted Output a", op=op,
+        ks=make_transform(p=out_a_pos, o=out_a_op),
+        shapes=[
+            shape_group("OutputADot", [
+                shape_ellipse("DotA", 18),
+                shape_stroke(FOLIO, 2.2),
+                shape_fill(TERRACOTTA),
+            ]),
+        ],
+    ))
+    ind += 1
+
+    # --- Layer 6: Emitted Output Token b (drops from f2 -> (b, s2) slot) ---
+    out_b_pos = anim_vec2([
+        (0, (f2_x, spine_y + 24), "hold"),
+        (152, (f2_x, spine_y + 24), EASE_SNAPPY),
+        (184, (f2_x, out_y), "hold"),
+        (220, (f2_x, out_y), EASE_SMOOTH),
+        (236, (f2_x, spine_y + 24), None),
+    ])
+    out_b_op = anim_scalar([
+        (0, 0, "hold"),
+        (150, 0, EASE_OUT),
+        (160, 100, "hold"),
+        (220, 100, EASE_SMOOTH),
+        (234, 0, None),
+    ])
+    layers.append(make_shape_layer(
+        ind=ind, name="Emitted Output b", op=op,
+        ks=make_transform(p=out_b_pos, o=out_b_op),
+        shapes=[
+            shape_group("OutputBDot", [
+                shape_ellipse("DotB", 18),
+                shape_stroke(FOLIO, 2.2),
+                shape_fill(SAGE),
+            ]),
+        ],
+    ))
+    ind += 1
+
+    # --- Layer 7: Pure Function Node f1 (pulses & rotates diamond on state pass) ---
+    f1_scale = anim_vec2([
+        (0, (100, 100), "hold"),
+        (46, (100, 100), EASE_OVERSHOOT),
+        (60, (109, 109), EASE_SMOOTH),
+        (76, (100, 100), None),
+    ])
+    f1_rot = anim_scalar([
+        (0, 45, "hold"),
+        (48, 45, EASE_SMOOTH),
+        (72, 135, "hold"),
+        (224, 135, EASE_SMOOTH),
+        (240, 45, None),
+    ])
+    layers.append(make_shape_layer(
+        ind=ind, name="Pure Function Node f1", op=op,
+        ks=make_transform(p=(f1_x, spine_y), s=f1_scale),
+        shapes=[
+            shape_group("F1Diamond", [
+                shape_rect("Diamond", 18, 18, r=4),
+                shape_fill(PINE),
+            ], tr=shape_transform(r=f1_rot)),
+            shape_group("F1Card", [
+                shape_rect("Card", 72, 54, r=14),
+                shape_stroke(CHARCOAL, 2.2),
+                shape_fill(PINE_TINT, opacity=82),
+            ]),
+        ],
+    ))
+    ind += 1
+
+    # --- Layer 8: Pure Function Node f2 (pulses & rotates diamond on state pass) ---
+    f2_scale = anim_vec2([
+        (0, (100, 100), "hold"),
+        (140, (100, 100), EASE_OVERSHOOT),
+        (154, (109, 109), EASE_SMOOTH),
+        (170, (100, 100), None),
+    ])
+    f2_rot = anim_scalar([
+        (0, 45, "hold"),
+        (142, 45, EASE_SMOOTH),
+        (166, 135, "hold"),
+        (224, 135, EASE_SMOOTH),
+        (240, 45, None),
+    ])
+    layers.append(make_shape_layer(
+        ind=ind, name="Pure Function Node f2", op=op,
+        ks=make_transform(p=(f2_x, spine_y), s=f2_scale),
+        shapes=[
+            shape_group("F2Diamond", [
+                shape_rect("Diamond", 18, 18, r=4),
+                shape_fill(TERRACOTTA),
+            ], tr=shape_transform(r=f2_rot)),
+            shape_group("F2Card", [
+                shape_rect("Card", 72, 54, r=14),
+                shape_stroke(CHARCOAL, 2.2),
+                shape_fill(TERRACOTTA_TINT, opacity=82),
+            ]),
+        ],
+    ))
+    ind += 1
+
+    # --- Layer 9: Smooth Trim-Path Spine & Output Drop Connectors ---
+    spine_segments = [
+        (s0_x + 30, f1_x - 40, 16, 52, PINE),
+        (f1_x + 40, s1_x - 30, 68, 100, TERRACOTTA),
+        (s1_x + 30, f2_x - 40, 114, 146, TERRACOTTA),
+        (f2_x + 40, s2_x - 38, 162, 190, SAGE),
+    ]
+    spine_arrow_groups = []
+    for i, (ax1, ax2, t1, t2, col) in enumerate(spine_segments):
+        seg_trim = anim_scalar([
+            (0, 0, "hold"),
+            (t1, 0, EASE_SNAPPY),
+            (t2, 100, "hold"),
+            (220, 100, EASE_SMOOTH),
+            (236, 0, None),
+        ])
+        spine_arrow_groups.append(shape_group(f"SpineArrow{i+1}", [
+            shape_path(f"Line{i+1}", [(ax1, spine_y), (ax2, spine_y)]),
+            make_arrow_head_path(ax2, spine_y, 0.0, size=7.0),
+            shape_trim(start=0, end=seg_trim),
+            shape_stroke(col, 2.5, lc=2, lj=2),
+        ]))
+    layers.append(make_shape_layer(
+        ind=ind, name="State Spine Arrows", op=op,
+        shapes=spine_arrow_groups,
+    ))
+    ind += 1
+
+    # Output drop connectors from f1 -> out_a, f2 -> out_b, and s2 -> final tuple
+    drop_specs = [
+        ("EmitA", [(f1_x, spine_y + 28), (f1_x, out_y - 22)], (f1_x, out_y - 22), 90.0, 56, 94, TERRACOTTA),
+        ("EmitB", [(f2_x, spine_y + 28), (f2_x, out_y - 22)], (f2_x, out_y - 22), 90.0, 150, 184, SAGE),
+        ("JoinState", [(s2_x, spine_y + 22), (s2_x, out_y - 24)], (s2_x, out_y - 24), 90.0, 174, 196, SAGE),
+        ("JoinOutput", [(f2_x + 38, out_y), (s2_x - 42, out_y)], (s2_x - 42, out_y), 0.0, 176, 196, SAGE),
+    ]
+    drop_groups = []
+    for label, pts, tip, ang, t1, t2, col in drop_specs:
+        d_trim = anim_scalar([
+            (0, 0, "hold"),
+            (t1, 0, EASE_SMOOTH),
+            (t2, 100, "hold"),
+            (220, 100, EASE_SMOOTH),
+            (236, 0, None),
+        ])
+        drop_groups.append(shape_group(f"Drop_{label}", [
+            shape_path(f"Path_{label}", pts),
+            make_arrow_head_path(tip[0], tip[1], ang, size=6.8),
+            shape_trim(start=0, end=d_trim),
+            shape_stroke(col, 2.3, dashes=(5, 4) if label.startswith("Emit") else None, lc=2, lj=2),
+        ]))
+    layers.append(make_shape_layer(
+        ind=ind, name="Output Drop Connectors", op=op,
+        shapes=drop_groups,
+    ))
+    ind += 1
+
+    # --- Layer: Waypoint & Output Receiver Slots ---
+    layers.append(make_shape_layer(
+        ind=ind, name="State & Output Slots", op=op,
+        shapes=[
+            shape_group("S0Slot", [
+                shape_rect("S0", 60, 38, r=19, cx=s0_x, cy=spine_y),
+                shape_stroke(PINE, 1.8, opacity=55, dashes=(4, 4)),
+                shape_fill(PINE_TINT, opacity=45),
+            ]),
+            shape_group("S1Slot", [
+                shape_rect("S1", 56, 36, r=18, cx=s1_x, cy=spine_y),
+                shape_stroke(TERRACOTTA, 1.8, opacity=55, dashes=(4, 4)),
+                shape_fill(TERRACOTTA_TINT, opacity=45),
+            ]),
+            shape_group("S2Slot", [
+                shape_rect("S2", 64, 40, r=20, cx=s2_x, cy=spine_y),
+                shape_stroke(SAGE, 1.8, opacity=65, dashes=(4, 4)),
+                shape_fill(SAGE_TINT, opacity=45),
+            ]),
+            shape_group("OutASlot", [
+                shape_rect("OutA", 72, 40, r=20, cx=f1_x, cy=out_y),
+                shape_stroke(HAIRLINE, 1.8),
+                shape_fill(LINEN, opacity=70),
+            ]),
+            shape_group("OutBSlot", [
+                shape_rect("OutB", 72, 40, r=20, cx=f2_x, cy=out_y),
+                shape_stroke(HAIRLINE, 1.8),
+                shape_fill(LINEN, opacity=70),
+            ]),
+            shape_group("FinalPairSlot", [
+                shape_rect("PairSlot", 78, 42, r=21, cx=s2_x, cy=out_y),
+                shape_stroke(HAIRLINE, 1.8, dashes=(4, 4)),
+                shape_fill(LINEN, opacity=55),
+            ]),
+        ],
+    ))
+    ind += 1
+
+    # --- Bottom Layer: Editorial Plate Backdrop & Rails ---
+    layers.append(make_shape_layer(
+        ind=ind, name="Editorial Plate Backdrop", op=op,
+        shapes=[
+            shape_group("SpineRail", [
+                shape_path("Rail", [(s0_x, spine_y), (s2_x, spine_y)]),
+                shape_stroke(HAIRLINE, 1.5),
+            ]),
+            shape_group("LaneDivider", [
+                shape_path("Divider", [(44, 194), (596, 194)]),
+                shape_stroke(HAIRLINE, 1.4, dashes=(6, 5)),
+            ]),
+            shape_group("ProgressRail", [
+                shape_path("PRail", [(s0_x, 318), (s2_x, 318)]),
+                shape_stroke(HAIRLINE, 2.0, lc=2),
+            ]),
+            shape_group("StateLaneTag", [
+                shape_rect("Tag1", 10, 34, r=5, cx=46, cy=spine_y),
+                shape_fill(PINE, opacity=88),
+            ]),
+            shape_group("OutputLaneTag", [
+                shape_rect("Tag2", 10, 34, r=5, cx=46, cy=out_y),
+                shape_fill(TERRACOTTA, opacity=82),
+            ]),
+            shape_group("CanvasPlate", [
+                shape_rect("Plate", 616, 336, r=18, cx=320, cy=180),
+                shape_stroke(HAIRLINE, 1.5),
+                shape_fill(FOLIO),
+            ]),
+        ],
+    ))
+
+    return make_animation("state_monad_threading", 640, 360, op, layers)
+
+
+# ============================================================================
+# 8. functor_fusion_pipeline.json (640x360, 240 frames / 4s loop)
+# Visual comparison of two-pass (fmap f . fmap g) allocating an intermediate
+# list box collapsing smoothly into a single fused pass fmap (f . g) with
+# zero intermediate allocation.
+# ============================================================================
+def build_functor_fusion_pipeline() -> Dict[str, Any]:
+    op = 240
+    layers: List[Dict[str, Any]] = []
+    ind = 1
+
+    top_y = 104.0
+    bot_y = 258.0
+    in_x = 114.0
+    g_top_x = 228.0
+    mid_x = 340.0
+    f_top_x = 452.0
+    out_x = 556.0
+
+    # --- TOP LANE (Two-Pass fmap f . fmap g) ---
+    # Allocation warning halo pulsing around the intermediate list box
+    alloc_halo_scale = anim_vec2([
+        (0, (84, 84), "hold"),
+        (54, (84, 84), EASE_OUT),
+        (92, (128, 128), None),
+    ])
+    alloc_halo_op = anim_scalar([
+        (0, 0, "hold"),
+        (54, 0, "hold"),
+        (58, 76, EASE_OUT),
+        (94, 0, None),
+    ])
+    layers.append(make_shape_layer(
+        ind=ind, name="Intermediate Allocation Warning Halo", op=op,
+        ks=make_transform(p=(mid_x, top_y), s=alloc_halo_scale, o=alloc_halo_op),
+        shapes=[
+            shape_group("AllocHalo", [
+                shape_rect("Halo", 92, 56, r=16),
+                shape_stroke(TERRACOTTA, 2.4, dashes=(5, 4)),
+            ]),
+        ],
+    ))
+    ind += 1
+
+    # Top Lane 3 Traveling Elements: Input -> g -> Intermediate Box -> f -> Output
+    offsets = [-20.0, 0.0, 20.0]
+    for i, dx in enumerate(offsets):
+        stagger = i * 6
+        tok_pos = anim_vec2([
+            (0, (in_x + dx, top_y), "hold"),
+            (10 + stagger, (in_x + dx, top_y), EASE_SMOOTH),
+            (32 + stagger, (g_top_x, top_y), EASE_SMOOTH),
+            (54 + stagger, (mid_x + dx, top_y), "hold"),
+            (74 + stagger, (mid_x + dx, top_y), EASE_SMOOTH),
+            (96 + stagger, (f_top_x, top_y), EASE_SMOOTH),
+            (118 + stagger, (out_x + dx, top_y), "hold"),
+            (220, (out_x + dx, top_y), EASE_SMOOTH),
+            (238, (in_x + dx, top_y), None),
+        ])
+        tok_col = anim_color([
+            (0, CHARCOAL, "hold"),
+            (28 + stagger, CHARCOAL, EASE_SMOOTH),
+            (38 + stagger, PINE, "hold"),
+            (92 + stagger, PINE, EASE_SMOOTH),
+            (102 + stagger, TERRACOTTA, "hold"),
+            (220, TERRACOTTA, EASE_SMOOTH),
+            (238, CHARCOAL, None),
+        ])
+        layers.append(make_shape_layer(
+            ind=ind, name=f"TwoPass Token {i+1}", op=op,
+            ks=make_transform(p=tok_pos),
+            shapes=[
+                shape_group(f"TopTok{i+1}", [
+                    shape_ellipse("Dot", 13),
+                    shape_stroke(FOLIO, 1.8),
+                    shape_fill(tok_col),
+                ]),
+            ],
+        ))
+        ind += 1
+
+    # Top Lane Intermediate Allocated List Box (fills in on pass 1)
+    mid_box_scale = anim_vec2([
+        (0, (94, 94), "hold"),
+        (50, (94, 94), EASE_OVERSHOOT),
+        (66, (108, 108), EASE_SMOOTH),
+        (82, (100, 100), "hold"),
+        (220, (100, 100), EASE_SMOOTH),
+        (236, (94, 94), None),
+    ])
+    layers.append(make_shape_layer(
+        ind=ind, name="TwoPass Intermediate List Box", op=op,
+        ks=make_transform(p=(mid_x, top_y), s=mid_box_scale),
+        shapes=[
+            shape_group("MidListBox", [
+                shape_rect("MidBox", 84, 48, r=14),
+                shape_stroke(TERRACOTTA, 2.5, dashes=(5, 4)),
+                shape_fill(TERRACOTTA_TINT, opacity=85),
+            ]),
+        ],
+    ))
+    ind += 1
+
+    # Top Lane g & f Transform Nodes + Input/Output Boxes
+    layers.append(make_shape_layer(
+        ind=ind, name="TwoPass Static Boxes", op=op,
+        shapes=[
+            shape_group("TopGDiamond", [
+                shape_rect("GDia", 14, 14, r=3),
+                shape_fill(PINE),
+            ], tr=shape_transform(p=(g_top_x, top_y), r=45)),
+            shape_group("TopGCard", [
+                shape_rect("GCard", 48, 44, r=12, cx=g_top_x, cy=top_y),
+                shape_stroke(PINE, 2.2),
+                shape_fill(PINE_TINT, opacity=80),
+            ]),
+            shape_group("TopFDiamond", [
+                shape_rect("FDia", 14, 14, r=3),
+                shape_fill(TERRACOTTA),
+            ], tr=shape_transform(p=(f_top_x, top_y), r=45)),
+            shape_group("TopFCard", [
+                shape_rect("FCard", 48, 44, r=12, cx=f_top_x, cy=top_y),
+                shape_stroke(TERRACOTTA, 2.2),
+                shape_fill(TERRACOTTA_TINT, opacity=80),
+            ]),
+            shape_group("TopInputBox", [
+                shape_rect("InBox", 76, 46, r=14, cx=in_x, cy=top_y),
+                shape_stroke(CHARCOAL, 2.0),
+                shape_fill(FOLIO),
+            ]),
+            shape_group("TopOutputBox", [
+                shape_rect("OutBox", 76, 46, r=14, cx=out_x, cy=top_y),
+                shape_stroke(GRAPHITE, 2.0),
+                shape_fill(LINEN, opacity=70),
+            ]),
+        ],
+    ))
+    ind += 1
+
+    # Top Lane Two-Pass Trim Arrows
+    top_arrows = [
+        (in_x + 40, g_top_x - 27, 10, 34, PINE),
+        (g_top_x + 27, mid_x - 45, 34, 58, PINE),
+        (mid_x + 45, f_top_x - 27, 74, 98, TERRACOTTA),
+        (f_top_x + 27, out_x - 40, 98, 122, TERRACOTTA),
+    ]
+    top_arrow_groups = []
+    for i, (ax1, ax2, t1, t2, col) in enumerate(top_arrows):
+        a_trim = anim_scalar([
+            (0, 0, "hold"),
+            (t1, 0, EASE_SNAPPY),
+            (t2, 100, "hold"),
+            (220, 100, EASE_SMOOTH),
+            (236, 0, None),
+        ])
+        top_arrow_groups.append(shape_group(f"TopArrow{i+1}", [
+            shape_path(f"Line{i+1}", [(ax1, top_y), (ax2, top_y)]),
+            make_arrow_head_path(ax2, top_y, 0.0, size=6.5),
+            shape_trim(start=0, end=a_trim),
+            shape_stroke(col, 2.3, lc=2, lj=2),
+        ]))
+    layers.append(make_shape_layer(
+        ind=ind, name="TwoPass Arrows", op=op,
+        shapes=top_arrow_groups,
+    ))
+    ind += 1
+
+    # --- BOTTOM LANE (Fused Single-Pass fmap (f . g)) ---
+    # Celebratory Sage Verified Halo at Fused Output Box
+    fused_out_halo_scale = anim_vec2([
+        (0, (80, 80), "hold"),
+        (184, (80, 80), EASE_OUT),
+        (220, (130, 130), None),
+    ])
+    fused_out_halo_op = anim_scalar([
+        (0, 0, "hold"),
+        (184, 0, "hold"),
+        (188, 72, EASE_OUT),
+        (222, 0, None),
+    ])
+    layers.append(make_shape_layer(
+        ind=ind, name="Fused Output Verified Halo", op=op,
+        ks=make_transform(p=(out_x, bot_y), s=fused_out_halo_scale, o=fused_out_halo_op),
+        shapes=[
+            shape_group("FusedOutHalo", [
+                shape_rect("Halo", 84, 52, r=16),
+                shape_stroke(SAGE, 2.5),
+            ]),
+        ],
+    ))
+    ind += 1
+
+    # Bottom Lane 3 Traveling Elements: ONE swift direct pass Input -> (f . g) -> Output!
+    for i, dx in enumerate(offsets):
+        stagger = i * 6
+        ftok_pos = anim_vec2([
+            (0, (in_x + dx, bot_y), "hold"),
+            (136 + stagger, (in_x + dx, bot_y), EASE_SNAPPY),
+            (162 + stagger, (mid_x, bot_y), EASE_SNAPPY),
+            (186 + stagger, (out_x + dx, bot_y), "hold"),
+            (220, (out_x + dx, bot_y), EASE_SMOOTH),
+            (238, (in_x + dx, bot_y), None),
+        ])
+        ftok_col = anim_color([
+            (0, CHARCOAL, "hold"),
+            (154 + stagger, CHARCOAL, EASE_SMOOTH),
+            (168 + stagger, SAGE, "hold"),
+            (220, SAGE, EASE_SMOOTH),
+            (238, CHARCOAL, None),
+        ])
+        layers.append(make_shape_layer(
+            ind=ind, name=f"Fused Token {i+1}", op=op,
+            ks=make_transform(p=ftok_pos),
+            shapes=[
+                shape_group(f"BotTok{i+1}", [
+                    shape_ellipse("Dot", 13),
+                    shape_stroke(FOLIO, 1.8),
+                    shape_fill(ftok_col),
+                ]),
+            ],
+        ))
+        ind += 1
+
+    # Fusion Ripple Halo when g and f lock into (f . g) at center (mid_x, bot_y)
+    fuse_halo_scale = anim_vec2([
+        (0, (76, 76), "hold"),
+        (114, (76, 76), EASE_OUT),
+        (150, (132, 132), None),
+    ])
+    fuse_halo_op = anim_scalar([
+        (0, 0, "hold"),
+        (114, 0, "hold"),
+        (118, 70, EASE_OUT),
+        (152, 0, None),
+    ])
+    layers.append(make_shape_layer(
+        ind=ind, name="Fusion Lock Halo", op=op,
+        ks=make_transform(p=(mid_x, bot_y), s=fuse_halo_scale, o=fuse_halo_op),
+        shapes=[
+            shape_group("FuseHalo", [
+                shape_rect("Halo", 116, 58, r=29),
+                shape_stroke(SAGE, 2.4),
+            ]),
+        ],
+    ))
+    ind += 1
+
+    # Unified Fused Capsule (f . g) morphing in as g & f merge (frames 112..130)
+    fused_cap_op = anim_scalar([
+        (0, 0, "hold"),
+        (110, 0, EASE_SMOOTH),
+        (124, 100, "hold"),
+        (220, 100, EASE_SMOOTH),
+        (236, 0, None),
+    ])
+    fused_cap_scale = anim_vec2([
+        (0, (84, 84), "hold"),
+        (110, (84, 84), EASE_OVERSHOOT),
+        (128, (105, 105), EASE_SMOOTH),
+        (140, (100, 100), None),
+    ])
+    layers.append(make_shape_layer(
+        ind=ind, name="Fused Capsule (f . g)", op=op,
+        ks=make_transform(p=(mid_x, bot_y), s=fused_cap_scale, o=fused_cap_op),
+        shapes=[
+            shape_group("FusedGDiamond", [
+                shape_rect("GDia", 14, 14, r=3),
+                shape_fill(PINE),
+            ], tr=shape_transform(p=(-24, 0), r=45)),
+            shape_group("CompositionDot", [
+                shape_ellipse("Dot", 7),
+                shape_fill(SAGE),
+            ]),
+            shape_group("FusedFDiamond", [
+                shape_rect("FDia", 14, 14, r=3),
+                shape_fill(TERRACOTTA),
+            ], tr=shape_transform(p=(24, 0), r=45)),
+            shape_group("FusedPill", [
+                shape_rect("Pill", 106, 50, r=25),
+                shape_stroke(SAGE, 2.8),
+                shape_fill(SAGE_TINT, opacity=90),
+            ]),
+        ],
+    ))
+    ind += 1
+
+    # Sliding pre-fusion g and f halves gliding inward to collapse the ghost box!
+    pre_g_pos = anim_vec2([
+        (0, (246, bot_y), "hold"),
+        (84, (246, bot_y), EASE_SMOOTH),
+        (118, (mid_x - 24, bot_y), "hold"),
+        (224, (mid_x - 24, bot_y), EASE_SMOOTH),
+        (238, (246, bot_y), None),
+    ])
+    pre_f_pos = anim_vec2([
+        (0, (434, bot_y), "hold"),
+        (84, (434, bot_y), EASE_SMOOTH),
+        (118, (mid_x + 24, bot_y), "hold"),
+        (224, (mid_x + 24, bot_y), EASE_SMOOTH),
+        (238, (434, bot_y), None),
+    ])
+    pre_gf_op = anim_scalar([
+        (0, 100, "hold"),
+        (110, 100, EASE_SMOOTH),
+        (122, 0, "hold"),
+        (224, 0, EASE_SMOOTH),
+        (238, 100, None),
+    ])
+    layers.append(make_shape_layer(
+        ind=ind, name="Pre-Fusion g Node", op=op,
+        ks=make_transform(p=pre_g_pos, o=pre_gf_op),
+        shapes=[
+            shape_group("PreGDia", [
+                shape_rect("Dia", 14, 14, r=3),
+                shape_fill(PINE),
+            ], tr=shape_transform(r=45)),
+            shape_group("PreGBox", [
+                shape_rect("Box", 48, 44, r=12),
+                shape_stroke(PINE, 2.2),
+                shape_fill(PINE_TINT, opacity=82),
+            ]),
+        ],
+    ))
+    ind += 1
+
+    layers.append(make_shape_layer(
+        ind=ind, name="Pre-Fusion f Node", op=op,
+        ks=make_transform(p=pre_f_pos, o=pre_gf_op),
+        shapes=[
+            shape_group("PreFDia", [
+                shape_rect("Dia", 14, 14, r=3),
+                shape_fill(TERRACOTTA),
+            ], tr=shape_transform(r=45)),
+            shape_group("PreFBox", [
+                shape_rect("Box", 48, 44, r=12),
+                shape_stroke(TERRACOTTA, 2.2),
+                shape_fill(TERRACOTTA_TINT, opacity=82),
+            ]),
+        ],
+    ))
+    ind += 1
+
+    # Ghost Intermediate Box that collapses & disappears (zero allocation!)
+    ghost_scale = anim_vec2([
+        (0, (100, 100), "hold"),
+        (84, (100, 100), EASE_SNAPPY),
+        (114, (10, 10), "hold"),
+        (224, (10, 10), EASE_SMOOTH),
+        (238, (100, 100), None),
+    ])
+    ghost_op = anim_scalar([
+        (0, 58, "hold"),
+        (84, 58, EASE_SMOOTH),
+        (110, 0, "hold"),
+        (224, 0, EASE_SMOOTH),
+        (238, 58, None),
+    ])
+    layers.append(make_shape_layer(
+        ind=ind, name="Eliminated Ghost Intermediate Box", op=op,
+        ks=make_transform(p=(mid_x, bot_y), s=ghost_scale, o=ghost_op),
+        shapes=[
+            shape_group("GhostBox", [
+                shape_rect("Box", 76, 44, r=13),
+                shape_stroke(GRAPHITE, 1.8, dashes=(4, 4)),
+                shape_fill(LINEN, opacity=50),
+            ]),
+        ],
+    ))
+    ind += 1
+
+    # Single-Pass Pipeline Trim Arrows (Input -> Fused Capsule -> Sage Output)
+    bot_arrows = [
+        (in_x + 40, mid_x - 58, 134, 160, PINE),
+        (mid_x + 58, out_x - 40, 160, 188, SAGE),
+    ]
+    bot_arrow_groups = []
+    for i, (ax1, ax2, t1, t2, col) in enumerate(bot_arrows):
+        ba_trim = anim_scalar([
+            (0, 0, "hold"),
+            (t1, 0, EASE_SNAPPY),
+            (t2, 100, "hold"),
+            (220, 100, EASE_SMOOTH),
+            (236, 0, None),
+        ])
+        bot_arrow_groups.append(shape_group(f"BotArrow{i+1}", [
+            shape_path(f"Line{i+1}", [(ax1, bot_y), (ax2, bot_y)]),
+            make_arrow_head_path(ax2, bot_y, 0.0, size=7.2),
+            shape_trim(start=0, end=ba_trim),
+            shape_stroke(col, 2.6, lc=2, lj=2),
+        ]))
+    layers.append(make_shape_layer(
+        ind=ind, name="Fused Pass Arrows", op=op,
+        shapes=bot_arrow_groups,
+    ))
+    ind += 1
+
+    # Bottom Lane Input & Sage Verified Output Boxes
+    bot_out_stroke = anim_color([
+        (0, HAIRLINE, "hold"),
+        (178, HAIRLINE, EASE_SMOOTH),
+        (192, SAGE, "hold"),
+        (220, SAGE, EASE_SMOOTH),
+        (236, HAIRLINE, None),
+    ])
+    bot_out_fill = anim_color([
+        (0, LINEN, "hold"),
+        (178, LINEN, EASE_SMOOTH),
+        (192, SAGE_TINT, "hold"),
+        (220, SAGE_TINT, EASE_SMOOTH),
+        (236, LINEN, None),
+    ])
+    layers.append(make_shape_layer(
+        ind=ind, name="Fused Lane Endpoints", op=op,
+        shapes=[
+            shape_group("BotInputBox", [
+                shape_rect("InBox", 76, 46, r=14, cx=in_x, cy=bot_y),
+                shape_stroke(PINE, 2.0),
+                shape_fill(PINE_TINT, opacity=65),
+            ]),
+            shape_group("BotOutputBox", [
+                shape_rect("OutBox", 76, 46, r=14, cx=out_x, cy=bot_y),
+                shape_stroke(bot_out_stroke, 2.4),
+                shape_fill(bot_out_fill, opacity=85),
+            ]),
+        ],
+    ))
+    ind += 1
+
+    # --- Bottom Layer: Editorial Plate Backdrop & Comparison Rails ---
+    layers.append(make_shape_layer(
+        ind=ind, name="Editorial Plate Backdrop", op=op,
+        shapes=[
+            shape_group("TopRail", [
+                shape_path("Rail1", [(in_x, top_y), (out_x, top_y)]),
+                shape_stroke(HAIRLINE, 1.5),
+            ]),
+            shape_group("BotRail", [
+                shape_path("Rail2", [(in_x, bot_y), (out_x, bot_y)]),
+                shape_stroke(HAIRLINE, 1.5),
+            ]),
+            shape_group("CenterDivider", [
+                shape_path("Divider", [(44, 180), (596, 180)]),
+                shape_stroke(HAIRLINE, 1.4, dashes=(6, 5)),
+            ]),
+            shape_group("TopLaneTag", [
+                shape_rect("TagTop", 10, 34, r=5, cx=48, cy=top_y),
+                shape_fill(TERRACOTTA, opacity=82),
+            ]),
+            shape_group("BotLaneTag", [
+                shape_rect("TagBot", 10, 34, r=5, cx=48, cy=bot_y),
+                shape_fill(SAGE, opacity=88),
+            ]),
+            shape_group("CanvasPlate", [
+                shape_rect("Plate", 616, 336, r=18, cx=320, cy=180),
+                shape_stroke(HAIRLINE, 1.5),
+                shape_fill(FOLIO),
+            ]),
+        ],
+    ))
+
+    return make_animation("functor_fusion_pipeline", 640, 360, op, layers)
+
+
+# ============================================================================
 # Main Generator
 # ============================================================================
 def main() -> None:
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+
+    # Ensure removed spinning entry icon JSON is cleaned up
+    stale_masthead = OUTPUT_DIR / "lambda_masthead_pulse.json"
+    if stale_masthead.exists():
+        stale_masthead.unlink()
+
     builders = [
-        ("lambda_masthead_pulse.json", build_lambda_masthead_pulse),
         ("fold_reduction_flow.json", build_fold_reduction_flow),
         ("functor_applicative_monad.json", build_functor_applicative_monad),
         ("lazy_thunk_sharing.json", build_lazy_thunk_sharing),
         ("zipper_tree_focus.json", build_zipper_tree_focus),
         ("typeclass_constellation.json", build_typeclass_constellation),
         ("chapter_complete_seal.json", build_chapter_complete_seal),
+        ("state_monad_threading.json", build_state_monad_threading),
+        ("functor_fusion_pipeline.json", build_functor_fusion_pipeline),
     ]
 
     for filename, builder in builders:
@@ -2001,3 +2736,4 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+

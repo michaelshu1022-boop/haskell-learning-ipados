@@ -12,7 +12,6 @@ public final class CurriculumRepository {
     public private(set) var reductionScenarios: [ReductionScenario] = []
     public private(set) var typeclassGraph: TypeclassGraphDataset = .empty
     public private(set) var hackageSignatures: [HackageSignature] = []
-    public private(set) var h99Dataset: H99Dataset = .empty
     public private(set) var fpPatterns: [FPPatternItem] = []
     public private(set) var flashcards: [FlashcardItem] = []
     public private(set) var animationsManifest: [AnimationManifestItem] = []
@@ -27,13 +26,15 @@ public final class CurriculumRepository {
     public private(set) var isLoadingHackageIndex: Bool = false
     public private(set) var loadWarnings: [String] = []
 
-    // Fast O(1) lookup caches rebuilt once after core load
+    // Pre-computed O(1) lookup dictionaries (exposed where views need direct keyed access)
+    public private(set) var typeclassNodesById: [String: TypeclassNode] = [:]
+    public private(set) var typeclassClustersById: [String: TypeclassCluster] = [:]
+
     private var chaptersById: [Int: Chapter] = [:]
     private var knowledgeByChapterId: [Int: ChapterKnowledge] = [:]
     private var reductionsById: [String: ReductionScenario] = [:]
-    private var typeclassNodesById: [String: TypeclassNode] = [:]
+    private var fpPatternsById: [String: FPPatternItem] = [:]
     private var hackageSignaturesById: [String: HackageSignature] = [:]
-    private var h99ProblemsById: [String: H99Problem] = [:]
     private var animationsById: [String: AnimationManifestItem] = [:]
 
     private let bundle: Bundle
@@ -48,6 +49,10 @@ public final class CurriculumRepository {
     }
 
     // MARK: - Async Loading
+
+    public func loadCoreDatasets() async {
+        await loadCoreDatasetsIfNeeded()
+    }
 
     public func loadCoreDatasetsIfNeeded() async {
         guard !isCoreLoaded, !isLoadingCore else { return }
@@ -94,13 +99,6 @@ public final class CurriculumRepository {
                 warnings: &warnings
             ) ?? []
 
-            let h99Dataset: H99Dataset = Self.decodeResource(
-                "h99_problems",
-                as: H99Dataset.self,
-                in: targetBundle,
-                warnings: &warnings
-            ) ?? .empty
-
             let fpPatterns: [FPPatternItem] = Self.decodeResource(
                 "fp_patterns",
                 as: [FPPatternItem].self,
@@ -128,7 +126,6 @@ public final class CurriculumRepository {
                 reductionScenarios: reductions,
                 typeclassGraph: typeclassGraph,
                 hackageSignatures: hackageSignatures,
-                h99Dataset: h99Dataset,
                 fpPatterns: fpPatterns,
                 flashcards: flashcards,
                 animationsManifest: animationsManifest,
@@ -141,7 +138,6 @@ public final class CurriculumRepository {
         self.reductionScenarios = loaded.reductionScenarios
         self.typeclassGraph = loaded.typeclassGraph
         self.hackageSignatures = loaded.hackageSignatures
-        self.h99Dataset = loaded.h99Dataset
         self.fpPatterns = loaded.fpPatterns
         self.flashcards = loaded.flashcards
         self.animationsManifest = loaded.animationsManifest
@@ -182,6 +178,10 @@ public final class CurriculumRepository {
         chaptersById[id]
     }
 
+    public func knowledge(forChapterId id: Int) -> ChapterKnowledge? {
+        knowledgeByChapterId[id]
+    }
+
     public func knowledge(forChapter id: Int) -> ChapterKnowledge? {
         knowledgeByChapterId[id]
     }
@@ -194,16 +194,20 @@ public final class CurriculumRepository {
         typeclassNodesById[id]
     }
 
+    public func typeclassCluster(id: String) -> TypeclassCluster? {
+        typeclassClustersById[id]
+    }
+
+    public func fpPattern(id: String) -> FPPatternItem? {
+        fpPatternsById[id]
+    }
+
     public func hackageSignature(id: String) -> HackageSignature? {
         hackageSignaturesById[id]
     }
 
     public func hackageSignatures(for ids: [String]) -> [HackageSignature] {
         ids.compactMap { hackageSignaturesById[$0] }
-    }
-
-    public func h99Problem(id: String) -> H99Problem? {
-        h99ProblemsById[id]
     }
 
     public func animation(id: String) -> AnimationManifestItem? {
@@ -235,8 +239,9 @@ public final class CurriculumRepository {
         knowledgeByChapterId = Dictionary(uniqueKeysWithValues: chapterKnowledge.map { ($0.chapterId, $0) })
         reductionsById = Dictionary(uniqueKeysWithValues: reductionScenarios.map { ($0.id, $0) })
         typeclassNodesById = Dictionary(uniqueKeysWithValues: typeclassGraph.nodes.map { ($0.id, $0) })
+        typeclassClustersById = Dictionary(uniqueKeysWithValues: typeclassGraph.clusters.map { ($0.id, $0) })
+        fpPatternsById = Dictionary(uniqueKeysWithValues: fpPatterns.map { ($0.id, $0) })
         hackageSignaturesById = Dictionary(uniqueKeysWithValues: hackageSignatures.map { ($0.id, $0) })
-        h99ProblemsById = Dictionary(uniqueKeysWithValues: h99Dataset.problems.map { ($0.id, $0) })
         animationsById = Dictionary(uniqueKeysWithValues: animationsManifest.map { ($0.id, $0) })
     }
 
@@ -273,7 +278,6 @@ private struct CoreLoadPayload: Sendable {
     let reductionScenarios: [ReductionScenario]
     let typeclassGraph: TypeclassGraphDataset
     let hackageSignatures: [HackageSignature]
-    let h99Dataset: H99Dataset
     let fpPatterns: [FPPatternItem]
     let flashcards: [FlashcardItem]
     let animationsManifest: [AnimationManifestItem]
