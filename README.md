@@ -1,12 +1,21 @@
-# λ Haskell — iPadOS 原生交互式学习专著（V2 Editorial Studio）
+# λ Haskell — iPadOS 原生交互式学习专著（V3 λ Atelier）
 
-> **Learn You a Haskell for Great Good!** 出版级中文交互精读专著与纯函数式可视化实验平台 — 专为 **iPadOS 17.7.8+** 与 **Xcode 26.6** 打造的原生 SwiftUI 应用（零外部第三方包依赖，100% 离线编译与运行，ProMotion 120Hz 锁帧渲染）。
+> **Learn You a Haskell for Great Good!** 出版级中文交互精读专著与纯函数式可视化实验平台 — 专为 **iPadOS 17.7.8+** 与 **Xcode 26.6** 打造的原生 SwiftUI 应用（零外部第三方包依赖，100% 离线编译与运行，ProMotion 120Hz 锁帧渲染）。V3 将专著学习做成可触摸的平板感官工作室。
 
 ---
 
-## V2 Editorial Studio 架构与核心亮点
+## V3 λ Atelier 架构与核心亮点
 
-V2 采用统一沉静的 **Editorial Studio** 空间体系：左侧恒定 `220–252pt` 6 模式主导航栏（静态 `λ` 出版印记，零旋转干扰动画）+ 全部 6 个学习模块共用统一的 `EditorialDirectoryLayout` 左侧目录列与右侧专著画布，搭配自研缓存词法高亮（`HaskellSyntaxHighlighter`）与预编译 120fps Lottie V2 引擎。
+V3 在保留全部课程、进度与快捷键的前提下，把界面从静默出版栏升级为 **感官工作室**：
+- **流体玻璃导航**：Regular 宽度改为左侧退让的玻璃模式坞；iPadOS 26+ 使用 Liquid Glass，更早系统回退为材质玻璃。
+- **昼夜天色画布**：暖纸 / 深墨 / 昼夜三态。昼夜模式按真实时刻插值晨昏、正午与夜空。
+- **杂志级阅读开篇**：章节号作为大号衬线水印，正文仍保持约 72ch 行宽。
+- **概念卡片感官台**：3D 倾斜翻转、掌握进度环、阻尼滚轮自评（快捷键 1 / 2 / 3 仍可用）。
+- **归约阻尼滑轨**：步进可用大颗粒滑块拖动，并保留编号跳步。
+- **演算板双手分工**：界面退让，左手径向工具盘负责钢笔 / 橡皮 / 纸纹 / 撤销，右手或 Apple Pencil 负责书写。
+- **克制动效与反馈**：弹簧按压、步进触感与轻声系统点击；`减弱动态效果` 时关闭弹性位移。
+
+全部 6 个学习模块仍共用 `EditorialDirectoryLayout` 目录列与专著画布，搭配自研缓存词法高亮（`HaskellSyntaxHighlighter`）与预编译 120fps Lottie V2 引擎。
 
 | 模块 | 内容深度与交互体验 |
 | :--- | :--- |
@@ -29,8 +38,11 @@ HaskellLearning/
 │   ├── HaskellLearningApp.swift      # @main 主窗口 + 多窗口章节精读场景与快捷键命令
 │   └── RootShellView.swift           # 恒定 6 模式 NavigationSplitView / Compact TabView 主壳
 ├── Theme/
-│   ├── EditorialTheme.swift          # Warm Paper / Deep Ink 调色板、语法高亮色阶与 Dynamic Type 字体
-│   └── EditorialComponents.swift     # EditorialDirectoryLayout、HaskellSyntaxHighlighter、CodePlateView、EditorialLambdaMonogram
+│   ├── EditorialTheme.swift          # Warm Paper / Deep Ink / Circadian 调色板、语法高亮与 Dynamic Type
+│   ├── EditorialComponents.swift     # EditorialDirectoryLayout、HaskellSyntaxHighlighter、CodePlateView、EditorialLambdaMonogram
+│   ├── AtelierMotion.swift           # 弹簧动效、触感与轻声反馈
+│   ├── AtelierGlass.swift            # Liquid Glass / 材质回退与昼夜画布
+│   └── AtelierControls.swift         # 阻尼滚轮、步进滑轨、径向工具盘与模式坞
 ├── Models/
 │   ├── CurriculumModels.swift        # 全部 9 份离线课程与索引 JSON 的 Codable 模型
 │   └── AppStateStore.swift           # @Observable 全局状态与 UserDefaults 持久化
@@ -85,7 +97,7 @@ open HaskellLearning.xcodeproj
 ## iPadOS HIG 适配与硬件键盘快捷键
 
 本应用严格遵循 Apple iPadOS Human Interface Guidelines：
-- **自适应多任务**：Regular 宽度（全屏、2/3 & 1/2 Split View、Stage Manager）使用恒定 6 模式 `NavigationSplitView` + 统一 `EditorialDirectoryLayout` 左侧目录列；Compact 宽度（Slide Over & 1/3 Split View）无缝切换为底部 `TabView`（精读 / 归约 / 图谱 / 更多）与统一目录浮层，全部 6 大模块 100% 可达。
+- **自适应多任务**：Regular 宽度（全屏、2/3 & 1/2 Split View、Stage Manager）使用左侧玻璃模式坞 + 统一 `EditorialDirectoryLayout` 目录列；Compact 宽度（Slide Over & 1/3 Split View）无缝切换为底部 `TabView`（精读 / 归约 / 图谱 / 更多）与统一目录浮层，全部 6 大模块 100% 可达。
 - **多窗口与外接显示器**：支持 Stage Manager 自由缩放与独立「章节精读窗口」（`chapter-window`），便于并排对照不同章节与类型类图谱。
 - **指针与触控板**：所有按钮、目录行与代码板均配备 `.hoverEffect(.highlight)`、右键 `.contextMenu` 与跨应用 `.draggable` 代码拖放。
 - **辅助功能**：完整支持 Dynamic Type 动态字体、VoiceOver 标签、Increase Contrast（高对比度实时重算调色板与语法高亮色阶）、Bold Text 以及 Reduce Motion（减弱动态效果）。
@@ -96,7 +108,7 @@ open HaskellLearning.xcodeproj
 | :--- | :--- |
 | `⌘ + 1` ~ `⌘ + 6` | 在 6 个学习模式间快速切换（精读 / 归约步进 / 类型类图谱 / 实战模式 / 概念卡片 / Hackage 速查） |
 | `⌘ + [` / `⌘ + ]` | 切换至上一章 / 下一章精读 |
-| `⌘ + T` | 在 **暖纸 Paper** 与 **深墨 Ink** 主题间切换 |
+| `⌘ + T` | 在 **暖纸 Paper**、**深墨 Ink** 与 **昼夜 Circadian** 氛围间循环切换 |
 | `⌘ + ⇧ + P` | 打开 / 关闭当前章节的 Apple Pencil 推导演算板 |
 | `⌘ + ⇧ + O` | 在独立窗口中并排打开当前精读章节 |
 | `Space` / `1` `2` `3` / `←` `→` | 在「概念卡片」模式下翻转卡片、自评掌握程度与切换上一张 / 下一张 |

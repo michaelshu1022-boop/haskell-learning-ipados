@@ -25,7 +25,7 @@ from typing import Dict, List, Optional, Tuple
 PROJECT_NAME = "HaskellLearning"
 APP_SOURCE_DIR = "HaskellLearning"
 BUNDLE_IDENTIFIER = "com.michaelshu.haskelllearning.ipad"
-MARKETING_VERSION = "2.0.0"
+MARKETING_VERSION = "3.0.0"
 CURRENT_PROJECT_VERSION = "1"
 DEPLOYMENT_TARGET = "17.0"
 SWIFT_VERSION = "5.0"

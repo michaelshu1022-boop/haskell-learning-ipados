@@ -30,7 +30,7 @@ struct HaskellLearningApp: App {
 // MARK: - Live Theme & Environment Wrapper
 
 /// Computes `EditorialPalette` dynamically per scene so `@Environment(\.colorSchemeContrast)`
-/// (iPadOS Increase Contrast) and `store.readerTheme` (Warm Paper / Deep Ink) update live.
+/// (iPadOS Increase Contrast), `store.readerTheme`, and circadian sky updates apply live.
 private struct EditorialSceneContainer<Content: View>: View {
     let store: AppStateStore
     let repository: CurriculumRepository
@@ -48,25 +48,24 @@ private struct EditorialSceneContainer<Content: View>: View {
         self.content = content()
     }
 
-    private var resolvedPalette: EditorialPalette {
-        EditorialPalette.forTheme(
-            store.readerTheme,
-            highContrast: colorSchemeContrast == .increased
-        )
-    }
-
     var body: some View {
-        let palette = resolvedPalette
+        TimelineView(.periodic(from: .now, by: 60)) { context in
+            let palette = EditorialPalette.forTheme(
+                store.readerTheme,
+                highContrast: colorSchemeContrast == .increased,
+                date: context.date
+            )
 
-        content
-            .environment(store)
-            .environment(repository)
-            .environment(\.editorialPalette, palette)
-            .preferredColorScheme(store.readerTheme == .ink ? .dark : .light)
-            .tint(palette.accent)
-            .task {
-                await repository.loadCoreDatasetsIfNeeded()
-            }
+            content
+                .environment(store)
+                .environment(repository)
+                .environment(\.editorialPalette, palette)
+                .preferredColorScheme(store.readerTheme.preferredColorScheme(at: context.date))
+                .tint(palette.accent)
+                .task {
+                    await repository.loadCoreDatasetsIfNeeded()
+                }
+        }
     }
 }
 
@@ -105,8 +104,8 @@ private struct HaskellLearningCommands: Commands {
 
             Divider()
 
-            Button(store.readerTheme == .paper ? "切换至深墨 Ink 主题" : "切换至暖纸 Paper 主题") {
-                store.readerTheme.toggle()
+            Button("切换阅读氛围（暖纸 / 深墨 / 昼夜）") {
+                store.readerTheme.cycle()
             }
             .keyboardShortcut("t", modifiers: .command)
 
@@ -160,7 +159,7 @@ struct StandaloneChapterWindowView: View {
                     EditorialLoadingSplashView()
                 }
             }
-            .background(palette.canvas.ignoresSafeArea())
+            .atelierCanvas()
             .navigationTitle(windowTitle)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -195,12 +194,12 @@ struct StandaloneChapterWindowView: View {
                     .accessibilityLabel("打开本章 Apple Pencil 演算板")
 
                     Button {
-                        store.readerTheme.toggle()
+                        store.readerTheme.cycle()
                     } label: {
-                        Image(systemName: store.readerTheme == .paper ? "moon.stars" : "sun.max")
+                        Image(systemName: store.readerTheme.iconName)
                     }
                     .hoverEffect(.highlight)
-                    .accessibilityLabel(store.readerTheme == .paper ? "切换至深墨 Ink 主题" : "切换至暖纸 Paper 主题")
+                    .accessibilityLabel("当前\(store.readerTheme.displayName)，点击切换阅读氛围")
                 }
             }
         }

@@ -5,6 +5,7 @@ import SwiftUI
 public enum ReaderTheme: String, CaseIterable, Codable, Sendable, Identifiable {
     case paper
     case ink
+    case circadian
 
     public var id: String { rawValue }
 
@@ -12,6 +13,7 @@ public enum ReaderTheme: String, CaseIterable, Codable, Sendable, Identifiable {
         switch self {
         case .paper: return "暖纸 Paper"
         case .ink: return "深墨 Ink"
+        case .circadian: return "昼夜 Circadian"
         }
     }
 
@@ -19,6 +21,7 @@ public enum ReaderTheme: String, CaseIterable, Codable, Sendable, Identifiable {
         switch self {
         case .paper: return "暖纸"
         case .ink: return "深墨"
+        case .circadian: return "昼夜"
         }
     }
 
@@ -26,22 +29,133 @@ public enum ReaderTheme: String, CaseIterable, Codable, Sendable, Identifiable {
         switch self {
         case .paper: return "sun.max"
         case .ink: return "moon.stars"
+        case .circadian: return "circle.lefthalf.filled"
         }
+    }
+
+    public func resolved(at date: Date = Date()) -> ReaderTheme {
+        guard self == .circadian else { return self }
+        return CircadianSky.isNight(at: date) ? .ink : .paper
+    }
+
+    public func preferredColorScheme(at date: Date = Date()) -> ColorScheme {
+        resolved(at: date) == .ink ? .dark : .light
     }
 
     public var preferredColorScheme: ColorScheme {
-        switch self {
-        case .paper: return .light
-        case .ink: return .dark
-        }
+        preferredColorScheme()
     }
 
     public var isDark: Bool {
-        self == .ink
+        resolved() == .ink
     }
 
     public mutating func toggle() {
-        self = (self == .paper) ? .ink : .paper
+        cycle()
+    }
+
+    public mutating func cycle() {
+        switch self {
+        case .paper: self = .ink
+        case .ink: self = .circadian
+        case .circadian: self = .paper
+        }
+    }
+}
+
+// MARK: - Circadian Sky (Moonlitt-style day/night palette evolution)
+
+public enum CircadianSky {
+    public struct Keyframe: Sendable {
+        public let hour: Double
+        public let canvas: String
+        public let folio: String
+        public let linen: String
+        public let ink: String
+        public let accent: String
+        public let skyWash: String
+        public let skyGlow: String
+        public let isDark: Bool
+    }
+
+    public static let keyframes: [Keyframe] = [
+        Keyframe(hour: 0.0, canvas: "#10141C", folio: "#171C27", linen: "#222938", ink: "#ECEAE4", accent: "#7ED0C2", skyWash: "#1B2740", skyGlow: "#31486E", isDark: true),
+        Keyframe(hour: 5.5, canvas: "#F4E6D8", folio: "#FBF4EC", linen: "#EBD8C6", ink: "#2A221C", accent: "#C56A3A", skyWash: "#F3C7A4", skyGlow: "#E89A72", isDark: false),
+        Keyframe(hour: 8.0, canvas: "#F4F0E6", folio: "#FCFBF7", linen: "#E8E1D2", ink: "#1A1B1E", accent: "#1E5A50", skyWash: "#D7E7F2", skyGlow: "#F2D7A4", isDark: false),
+        Keyframe(hour: 12.5, canvas: "#F6F3EC", folio: "#FCFBF8", linen: "#EDE8DD", ink: "#1A1B1E", accent: "#1E5A50", skyWash: "#D4E6F4", skyGlow: "#F6E7C2", isDark: false),
+        Keyframe(hour: 17.2, canvas: "#F3E4D4", folio: "#FBF1E6", linen: "#E8D3BE", ink: "#241C18", accent: "#B85A32", skyWash: "#F0B48A", skyGlow: "#C9788A", isDark: false),
+        Keyframe(hour: 19.6, canvas: "#1A1730", folio: "#221E3A", linen: "#2C2748", ink: "#F0EAF4", accent: "#C9A0E0", skyWash: "#3A2A58", skyGlow: "#C46B7A", isDark: true),
+        Keyframe(hour: 22.0, canvas: "#12151E", folio: "#191D28", linen: "#242A38", ink: "#ECEAE4", accent: "#7ED0C2", skyWash: "#1C2740", skyGlow: "#3A4E78", isDark: true)
+    ]
+
+    public static func hourValue(at date: Date, calendar: Calendar = .current) -> Double {
+        let hour = Double(calendar.component(.hour, from: date))
+        let minute = Double(calendar.component(.minute, from: date))
+        return hour + minute / 60.0
+    }
+
+    public static func isNight(at date: Date) -> Bool {
+        let hour = hourValue(at: date)
+        return hour < 6.2 || hour >= 19.15
+    }
+
+    public static func interpolated(at date: Date) -> Keyframe {
+        let hour = hourValue(at: date)
+        let frames = keyframes
+        var previous = frames[frames.count - 1]
+        var next = frames[0]
+        var spanStart = previous.hour
+        var spanEnd = next.hour + 24
+
+        for index in 0..<frames.count {
+            let current = frames[index]
+            let upcoming = frames[(index + 1) % frames.count]
+            let start = current.hour
+            let end = upcoming.hour > current.hour ? upcoming.hour : upcoming.hour + 24
+            let probe = hour >= start ? hour : hour + 24
+            if probe >= start && probe < end {
+                previous = current
+                next = upcoming
+                spanStart = start
+                spanEnd = end
+                break
+            }
+        }
+
+        let probe = hour >= spanStart ? hour : hour + 24
+        let t = spanEnd == spanStart ? 0 : (probe - spanStart) / (spanEnd - spanStart)
+        return Keyframe(
+            hour: hour,
+            canvas: mixHex(previous.canvas, next.canvas, t: t),
+            folio: mixHex(previous.folio, next.folio, t: t),
+            linen: mixHex(previous.linen, next.linen, t: t),
+            ink: mixHex(previous.ink, next.ink, t: t),
+            accent: mixHex(previous.accent, next.accent, t: t),
+            skyWash: mixHex(previous.skyWash, next.skyWash, t: t),
+            skyGlow: mixHex(previous.skyGlow, next.skyGlow, t: t),
+            isDark: t < 0.5 ? previous.isDark : next.isDark
+        )
+    }
+
+    public static func mixHex(_ lhs: String, _ rhs: String, t: Double) -> String {
+        let a = rgb(lhs)
+        let b = rgb(rhs)
+        let clamped = min(1, max(0, t))
+        let r = Int((a.0 + (b.0 - a.0) * clamped).rounded())
+        let g = Int((a.1 + (b.1 - a.1) * clamped).rounded())
+        let bl = Int((a.2 + (b.2 - a.2) * clamped).rounded())
+        return String(format: "#%02X%02X%02X", r, g, bl)
+    }
+
+    private static func rgb(_ hex: String) -> (Double, Double, Double) {
+        let cleaned = hex.trimmingCharacters(in: CharacterSet.alphanumerics.inverted)
+        var value: UInt64 = 0
+        Scanner(string: cleaned).scanHexInt64(&value)
+        return (
+            Double((value >> 16) & 0xFF),
+            Double((value >> 8) & 0xFF),
+            Double(value & 0xFF)
+        )
     }
 }
 
@@ -110,8 +224,12 @@ public struct EditorialPalette: Sendable, Equatable {
     public let hairline: Color
     public let structuralRule: Color
 
+    // Atmosphere wash used by the living canvas background
+    public let skyWash: Color
+    public let skyGlow: Color
+
     public var isDark: Bool {
-        theme == .ink
+        theme.resolved() == .ink || (theme == .circadian && CircadianSky.isNight(at: Date()))
     }
 
     public var syntaxColors: EditorialSyntaxColors {
@@ -121,62 +239,111 @@ public struct EditorialPalette: Sendable, Equatable {
     public static let paper = EditorialPalette.forTheme(.paper, highContrast: false)
     public static let ink = EditorialPalette.forTheme(.ink, highContrast: false)
 
-    public static func forTheme(_ theme: ReaderTheme, highContrast: Bool = false) -> EditorialPalette {
+    public static func forTheme(
+        _ theme: ReaderTheme,
+        highContrast: Bool = false,
+        date: Date = Date()
+    ) -> EditorialPalette {
         switch theme {
         case .paper:
-            return EditorialPalette(
-                theme: .paper,
-                isHighContrast: highContrast,
-                canvas: Color(hex: "#F6F3EC"),
-                folio: Color(hex: "#FCFBF8"),
-                linen: Color(hex: "#EDE8DD"),
-                ink: Color(hex: "#1A1B1E"),
-                secondaryInk: highContrast ? Color(hex: "#31353E") : Color(hex: "#4E535E"),
-                mutedInk: highContrast ? Color(hex: "#4E535E") : Color(hex: "#767B86"),
-                accent: highContrast ? Color(hex: "#15433B") : Color(hex: "#1E5A50"),
-                accentDeep: Color(hex: "#15433B"),
-                accentTint: Color(hex: "#1E5A50").opacity(highContrast ? 0.16 : 0.09),
-                codeWell: Color(hex: "#181B20"),
-                codeInk: Color(hex: "#E8ECF2"),
-                codeMuted: highContrast ? Color(hex: "#B5BCC8") : Color(hex: "#939BA8"),
-                codeAccent: Color(hex: "#74BFB2"),
-                warn: highContrast ? Color(hex: "#8A3E18") : Color(hex: "#A85328"),
-                warnTint: Color(hex: "#A85328").opacity(highContrast ? 0.14 : 0.08),
-                fault: highContrast ? Color(hex: "#8A2222") : Color(hex: "#A63434"),
-                faultTint: Color(hex: "#A63434").opacity(highContrast ? 0.14 : 0.08),
-                verified: highContrast ? Color(hex: "#1B5237") : Color(hex: "#266A4A"),
-                verifiedTint: Color(hex: "#266A4A").opacity(highContrast ? 0.14 : 0.09),
-                hairline: Color(hex: "#1A1B1E").opacity(highContrast ? 0.28 : 0.10),
-                structuralRule: Color(hex: "#1A1B1E").opacity(highContrast ? 0.48 : 0.22)
-            )
-
+            return paperPalette(highContrast: highContrast)
         case .ink:
-            return EditorialPalette(
-                theme: .ink,
-                isHighContrast: highContrast,
-                canvas: Color(hex: "#141518"),
-                folio: Color(hex: "#1C1E23"),
-                linen: Color(hex: "#24272E"),
-                ink: Color(hex: "#ECEAE4"),
-                secondaryInk: highContrast ? Color(hex: "#C7CCD6") : Color(hex: "#A9AEB8"),
-                mutedInk: highContrast ? Color(hex: "#A2A8B4") : Color(hex: "#7C828E"),
-                accent: highContrast ? Color(hex: "#74BFB2") : Color(hex: "#5CA99C"),
-                accentDeep: Color(hex: "#74BFB2"),
-                accentTint: Color(hex: "#5CA99C").opacity(highContrast ? 0.22 : 0.14),
-                codeWell: Color(hex: "#0F1115"),
-                codeInk: Color(hex: "#E8ECF2"),
-                codeMuted: highContrast ? Color(hex: "#B5BCC8") : Color(hex: "#8D95A3"),
-                codeAccent: Color(hex: "#74BFB2"),
-                warn: highContrast ? Color(hex: "#F0A277") : Color(hex: "#DF8A5D"),
-                warnTint: Color(hex: "#DF8A5D").opacity(highContrast ? 0.18 : 0.12),
-                fault: highContrast ? Color(hex: "#F19595") : Color(hex: "#E27C7C"),
-                faultTint: Color(hex: "#E27C7C").opacity(highContrast ? 0.18 : 0.12),
-                verified: highContrast ? Color(hex: "#81D1A7") : Color(hex: "#65B98E"),
-                verifiedTint: Color(hex: "#65B98E").opacity(highContrast ? 0.18 : 0.12),
-                hairline: Color(hex: "#ECEAE4").opacity(highContrast ? 0.30 : 0.11),
-                structuralRule: Color(hex: "#ECEAE4").opacity(highContrast ? 0.50 : 0.24)
-            )
+            return inkPalette(highContrast: highContrast)
+        case .circadian:
+            return circadianPalette(highContrast: highContrast, date: date)
         }
+    }
+
+    private static func paperPalette(highContrast: Bool) -> EditorialPalette {
+        EditorialPalette(
+            theme: .paper,
+            isHighContrast: highContrast,
+            canvas: Color(hex: "#F4F0E6"),
+            folio: Color(hex: "#FCFBF7"),
+            linen: Color(hex: "#E8E1D2"),
+            ink: Color(hex: "#1A1B1E"),
+            secondaryInk: highContrast ? Color(hex: "#31353E") : Color(hex: "#4E535E"),
+            mutedInk: highContrast ? Color(hex: "#4E535E") : Color(hex: "#767B86"),
+            accent: highContrast ? Color(hex: "#15433B") : Color(hex: "#1E5A50"),
+            accentDeep: Color(hex: "#15433B"),
+            accentTint: Color(hex: "#1E5A50").opacity(highContrast ? 0.16 : 0.10),
+            codeWell: Color(hex: "#181B20"),
+            codeInk: Color(hex: "#E8ECF2"),
+            codeMuted: highContrast ? Color(hex: "#B5BCC8") : Color(hex: "#939BA8"),
+            codeAccent: Color(hex: "#74BFB2"),
+            warn: highContrast ? Color(hex: "#8A3E18") : Color(hex: "#A85328"),
+            warnTint: Color(hex: "#A85328").opacity(highContrast ? 0.14 : 0.08),
+            fault: highContrast ? Color(hex: "#8A2222") : Color(hex: "#A63434"),
+            faultTint: Color(hex: "#A63434").opacity(highContrast ? 0.14 : 0.08),
+            verified: highContrast ? Color(hex: "#1B5237") : Color(hex: "#266A4A"),
+            verifiedTint: Color(hex: "#266A4A").opacity(highContrast ? 0.14 : 0.09),
+            hairline: Color(hex: "#1A1B1E").opacity(highContrast ? 0.28 : 0.10),
+            structuralRule: Color(hex: "#1A1B1E").opacity(highContrast ? 0.48 : 0.22),
+            skyWash: Color(hex: "#D7E7F2"),
+            skyGlow: Color(hex: "#F2D7A4")
+        )
+    }
+
+    private static func inkPalette(highContrast: Bool) -> EditorialPalette {
+        EditorialPalette(
+            theme: .ink,
+            isHighContrast: highContrast,
+            canvas: Color(hex: "#10141C"),
+            folio: Color(hex: "#181C26"),
+            linen: Color(hex: "#232938"),
+            ink: Color(hex: "#ECEAE4"),
+            secondaryInk: highContrast ? Color(hex: "#C7CCD6") : Color(hex: "#A9AEB8"),
+            mutedInk: highContrast ? Color(hex: "#A2A8B4") : Color(hex: "#7C828E"),
+            accent: highContrast ? Color(hex: "#74BFB2") : Color(hex: "#5CA99C"),
+            accentDeep: Color(hex: "#74BFB2"),
+            accentTint: Color(hex: "#5CA99C").opacity(highContrast ? 0.22 : 0.14),
+            codeWell: Color(hex: "#0C0F14"),
+            codeInk: Color(hex: "#E8ECF2"),
+            codeMuted: highContrast ? Color(hex: "#B5BCC8") : Color(hex: "#8D95A3"),
+            codeAccent: Color(hex: "#74BFB2"),
+            warn: highContrast ? Color(hex: "#F0A277") : Color(hex: "#DF8A5D"),
+            warnTint: Color(hex: "#DF8A5D").opacity(highContrast ? 0.18 : 0.12),
+            fault: highContrast ? Color(hex: "#F19595") : Color(hex: "#E27C7C"),
+            faultTint: Color(hex: "#E27C7C").opacity(highContrast ? 0.18 : 0.12),
+            verified: highContrast ? Color(hex: "#81D1A7") : Color(hex: "#65B98E"),
+            verifiedTint: Color(hex: "#65B98E").opacity(highContrast ? 0.18 : 0.12),
+            hairline: Color(hex: "#ECEAE4").opacity(highContrast ? 0.30 : 0.11),
+            structuralRule: Color(hex: "#ECEAE4").opacity(highContrast ? 0.50 : 0.24),
+            skyWash: Color(hex: "#1C2740"),
+            skyGlow: Color(hex: "#3A4E78")
+        )
+    }
+
+    private static func circadianPalette(highContrast: Bool, date: Date) -> EditorialPalette {
+        let frame = CircadianSky.interpolated(at: date)
+        let base = frame.isDark ? inkPalette(highContrast: highContrast) : paperPalette(highContrast: highContrast)
+        return EditorialPalette(
+            theme: .circadian,
+            isHighContrast: highContrast,
+            canvas: Color(hex: frame.canvas),
+            folio: Color(hex: frame.folio),
+            linen: Color(hex: frame.linen),
+            ink: Color(hex: frame.ink),
+            secondaryInk: base.secondaryInk,
+            mutedInk: base.mutedInk,
+            accent: highContrast ? base.accent : Color(hex: frame.accent),
+            accentDeep: Color(hex: frame.accent),
+            accentTint: Color(hex: frame.accent).opacity(frame.isDark ? 0.18 : 0.11),
+            codeWell: base.codeWell,
+            codeInk: base.codeInk,
+            codeMuted: base.codeMuted,
+            codeAccent: base.codeAccent,
+            warn: base.warn,
+            warnTint: base.warnTint,
+            fault: base.fault,
+            faultTint: base.faultTint,
+            verified: base.verified,
+            verifiedTint: base.verifiedTint,
+            hairline: Color(hex: frame.ink).opacity(highContrast ? 0.30 : 0.12),
+            structuralRule: Color(hex: frame.ink).opacity(highContrast ? 0.50 : 0.24),
+            skyWash: Color(hex: frame.skyWash),
+            skyGlow: Color(hex: frame.skyGlow)
+        )
     }
 }
 
@@ -342,10 +509,10 @@ public enum EditorialMetrics {
     public static let breakoutMaxWidth: CGFloat = 940
 
     /// Corner radius for folio plates and code wells.
-    public static let plateCornerRadius: CGFloat = 10
+    public static let plateCornerRadius: CGFloat = 16
 
     /// Corner radius for badges and tactile chips.
-    public static let chipCornerRadius: CGFloat = 6
+    public static let chipCornerRadius: CGFloat = 10
 
     /// Minimum HIG touch target size.
     public static let minTapTarget: CGFloat = 44
@@ -376,10 +543,10 @@ public struct EditorialPrimaryButtonStyle: ButtonStyle {
                 RoundedRectangle(cornerRadius: EditorialMetrics.chipCornerRadius, style: .continuous)
                     .fill(configuration.isPressed ? palette.accentDeep : palette.accent)
             )
-            .offset(y: (configuration.isPressed && !reduceMotion) ? 1 : 0)
+            .scaleEffect((configuration.isPressed && !reduceMotion) ? 0.96 : 1)
             .contentShape(RoundedRectangle(cornerRadius: EditorialMetrics.chipCornerRadius, style: .continuous))
             .hoverEffect(.highlight)
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: configuration.isPressed)
+            .animation(reduceMotion ? nil : AtelierMotion.press, value: configuration.isPressed)
     }
 }
 
@@ -415,10 +582,10 @@ public struct EditorialOutlineButtonStyle: ButtonStyle {
                 RoundedRectangle(cornerRadius: EditorialMetrics.chipCornerRadius, style: .continuous)
                     .strokeBorder(borderColor, lineWidth: palette.isHighContrast ? 1.5 : 1)
             )
-            .offset(y: (configuration.isPressed && !reduceMotion) ? 1 : 0)
+            .scaleEffect((configuration.isPressed && !reduceMotion) ? 0.97 : 1)
             .contentShape(RoundedRectangle(cornerRadius: EditorialMetrics.chipCornerRadius, style: .continuous))
             .hoverEffect(.highlight)
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: configuration.isPressed)
+            .animation(reduceMotion ? nil : AtelierMotion.press, value: configuration.isPressed)
     }
 }
 

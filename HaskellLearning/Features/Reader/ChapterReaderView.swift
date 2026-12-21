@@ -115,7 +115,7 @@ public struct ChapterReaderView: View {
                         .foregroundStyle(palette.secondaryInk)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(palette.canvas)
+                .atelierCanvas()
             } else {
                 VStack(spacing: 12) {
                     Image(systemName: "book.closed")
@@ -130,10 +130,10 @@ public struct ChapterReaderView: View {
                     .buttonStyle(EditorialPrimaryButtonStyle(compact: true))
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(palette.canvas)
+                .atelierCanvas()
             }
         }
-        .background(palette.canvas)
+        .atelierCanvas()
     }
 
     // MARK: - Main ScrollViewReader Canvas
@@ -226,7 +226,7 @@ public struct ChapterReaderView: View {
                 .padding(.bottom, isRegularWidth ? 64 : 88)
                 .frame(maxWidth: .infinity)
             }
-            .background(palette.canvas)
+            .atelierCanvas()
             .onChange(of: internalSectionTarget) { _, targetId in
                 guard let targetId, !targetId.isEmpty else { return }
                 scrollToTarget(targetId, using: proxy)
@@ -294,8 +294,13 @@ public struct ChapterReaderView: View {
                 }
             }
 
-            // Asymmetric Chinese serif display title & subtitle
-            VStack(alignment: .leading, spacing: 10) {
+            // Magazine chapter opener
+            VStack(alignment: .leading, spacing: 12) {
+                Text(chapter.formattedNumber)
+                    .font(.system(size: isRegularWidth ? 64 : 42, weight: .semibold, design: .serif))
+                    .foregroundStyle(palette.accent.opacity(0.28))
+                    .accessibilityHidden(true)
+
                 Text(chapter.title)
                     .font(EditorialFonts.displayTitle)
                     .foregroundStyle(palette.ink)
@@ -308,7 +313,10 @@ public struct ChapterReaderView: View {
                     .lineSpacing(5)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            .padding(.trailing, isRegularWidth ? 44 : 0)
+            .padding(isRegularWidth ? 24 : 16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .atelierFolioPlate(cornerRadius: 24, emphasized: true)
+            .padding(.trailing, isRegularWidth ? 12 : 0)
 
             // Optional Epigraph with left hairline rule
             if let epigraph = chapter.epigraph {

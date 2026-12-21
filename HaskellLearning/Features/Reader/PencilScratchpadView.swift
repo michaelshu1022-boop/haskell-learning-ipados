@@ -113,9 +113,70 @@ public struct PencilScratchpadView: View {
     @State private var toastMessage: String? = nil
     @State private var toastDismissTask: Task<Void, Never>? = nil
     @State private var shareImageItem: ShareImagePayload? = nil
+    @State private var showSystemToolPicker: Bool = false
 
     public init(chapterId: Int) {
         self.chapterId = chapterId
+    }
+
+    private var scratchpadRadialItems: [AtelierRadialToolItem] {
+        [
+            AtelierRadialToolItem(
+                id: "pen",
+                title: "钢笔",
+                systemImage: "pencil.tip",
+                isActive: !isEraserActive
+            ) {
+                if isEraserActive {
+                    canvasController.togglePenEraser(isDarkTheme: palette.isDark)
+                }
+            },
+            AtelierRadialToolItem(
+                id: "eraser",
+                title: "橡皮",
+                systemImage: "eraser.fill",
+                isActive: isEraserActive
+            ) {
+                if !isEraserActive {
+                    canvasController.togglePenEraser(isDarkTheme: palette.isDark)
+                }
+            },
+            AtelierRadialToolItem(
+                id: "paper",
+                title: paperStyle.label,
+                systemImage: paperStyle.systemImage
+            ) {
+                cyclePaperStyle()
+            },
+            AtelierRadialToolItem(
+                id: "undo",
+                title: "撤销",
+                systemImage: "arrow.uturn.backward"
+            ) {
+                canvasController.undo()
+            },
+            AtelierRadialToolItem(
+                id: "redo",
+                title: "重做",
+                systemImage: "arrow.uturn.forward"
+            ) {
+                canvasController.redo()
+            },
+            AtelierRadialToolItem(
+                id: "picker",
+                title: showSystemToolPicker ? "收起" : "笔盒",
+                systemImage: "paintpalette",
+                isActive: showSystemToolPicker
+            ) {
+                showSystemToolPicker.toggle()
+            }
+        ]
+    }
+
+    private func cyclePaperStyle() {
+        let styles = ScratchpadPaperStyle.allCases
+        guard let index = styles.firstIndex(of: paperStyle) else { return }
+        paperStyle = styles[(index + 1) % styles.count]
     }
 
     public var body: some View {
@@ -130,6 +191,7 @@ public struct PencilScratchpadView: View {
                     chapterId: chapterId,
                     controller: canvasController,
                     isDarkTheme: palette.isDark,
+                    showSystemToolPicker: showSystemToolPicker,
                     isEraserActive: $isEraserActive,
                     canUndo: $canUndo,
                     canRedo: $canRedo,
@@ -186,10 +248,14 @@ public struct PencilScratchpadView: View {
                     .accessibilityLabel(toastMessage)
                 }
             }
+            .overlay(alignment: .bottomLeading) {
+                AtelierRadialToolDisk(items: scratchpadRadialItems)
+                    .padding(.leading, 8)
+                    .padding(.bottom, 18)
+            }
             .navigationTitle("第 \(String(format: "%02d", chapterId)) 章 · 草稿纸")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbarBackground(palette.folio, for: .navigationBar)
-            .toolbarBackground(.visible, for: .navigationBar)
+            .toolbarBackground(.hidden, for: .navigationBar)
             .toolbar {
                 ToolbarItemGroup(placement: .topBarLeading) {
                     Button {
@@ -201,6 +267,8 @@ public struct PencilScratchpadView: View {
                     .keyboardShortcut("z", modifiers: .command)
                     .hoverEffect(.highlight)
                     .accessibilityLabel("撤销笔迹")
+                    .opacity(0.01)
+                    .frame(width: 1, height: 1)
 
                     Button {
                         canvasController.redo()
@@ -209,38 +277,9 @@ public struct PencilScratchpadView: View {
                     }
                     .disabled(!canRedo)
                     .keyboardShortcut("z", modifiers: [.command, .shift])
-                    .hoverEffect(.highlight)
                     .accessibilityLabel("重做笔迹")
-
-                    Button {
-                        canvasController.togglePenEraser(isDarkTheme: palette.isDark)
-                    } label: {
-                        Label(
-                            isEraserActive ? "橡皮擦" : "钢笔",
-                            systemImage: isEraserActive ? "eraser.fill" : "pencil.tip"
-                        )
-                        .labelStyle(.iconOnly)
-                        .foregroundStyle(isEraserActive ? palette.warn : palette.accent)
-                    }
-                    .hoverEffect(.highlight)
-                    .accessibilityLabel(isEraserActive ? "当前为橡皮擦，轻点切换回钢笔" : "当前为钢笔，轻点切换至橡皮擦")
-
-                    Menu {
-                        ForEach(ScratchpadPaperStyle.allCases) { style in
-                            Button {
-                                paperStyle = style
-                            } label: {
-                                Label(
-                                    style.label,
-                                    systemImage: paperStyle == style ? "checkmark" : style.systemImage
-                                )
-                            }
-                        }
-                    } label: {
-                        Image(systemName: paperStyle.systemImage)
-                    }
-                    .hoverEffect(.highlight)
-                    .accessibilityLabel("切换纸张底纹，当前为\(paperStyle.label)")
+                    .opacity(0.01)
+                    .frame(width: 1, height: 1)
                 }
 
                 ToolbarItemGroup(placement: .topBarTrailing) {
@@ -597,6 +636,7 @@ private struct PencilKitCanvasRepresentable: UIViewRepresentable {
     let chapterId: Int
     let controller: PencilCanvasController
     let isDarkTheme: Bool
+    let showSystemToolPicker: Bool
     @Binding var isEraserActive: Bool
     @Binding var canUndo: Bool
     @Binding var canRedo: Bool
@@ -637,7 +677,7 @@ private struct PencilKitCanvasRepresentable: UIViewRepresentable {
         let toolPicker = context.coordinator.toolPicker
         toolPicker.addObserver(canvas)
         toolPicker.addObserver(context.coordinator)
-        toolPicker.setVisible(true, forFirstResponder: canvas)
+        toolPicker.setVisible(showSystemToolPicker, forFirstResponder: canvas)
 
         controller.canvasView = canvas
         controller.onStateSync = { [weak coordinator = context.coordinator, weak canvas] in
@@ -662,6 +702,8 @@ private struct PencilKitCanvasRepresentable: UIViewRepresentable {
         if uiView.overrideUserInterfaceStyle != desiredStyle {
             uiView.overrideUserInterfaceStyle = desiredStyle
         }
+
+        context.coordinator.toolPicker.setVisible(showSystemToolPicker, forFirstResponder: uiView)
 
         if context.coordinator.loadedChapterId != chapterId {
             let previousChapter = context.coordinator.loadedChapterId
