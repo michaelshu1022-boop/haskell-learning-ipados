@@ -152,7 +152,7 @@ public struct TypeclassGraphView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(palette.canvas)
+            .background(Color.clear)
         }
         .onAppear {
             initializeIfNeeded()
@@ -870,7 +870,7 @@ public struct TypeclassGraphView: View {
                 }
             }
             .padding(horizontalSizeClass == .regular ? 22 : 16)
-            .background(palette.folio, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(palette.folio))
             .overlay(
                 RoundedRectangle(cornerRadius: 14, style: .continuous)
                     .strokeBorder(palette.hairline, lineWidth: palette.isHighContrast ? 1.5 : 1)
@@ -1016,7 +1016,7 @@ public struct TypeclassGraphView: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(palette.canvas.opacity(palette.isDark ? 0.55 : 0.72), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(palette.canvas.opacity(palette.isDark ? 0.55 : 0.72)))
         .overlay(
             RoundedRectangle(cornerRadius: 10, style: .continuous)
                 .strokeBorder(palette.hairline, lineWidth: 0.75)
@@ -1066,7 +1066,7 @@ public struct TypeclassGraphView: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(palette.linen.opacity(palette.isDark ? 0.45 : 0.55), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(palette.linen.opacity(palette.isDark ? 0.45 : 0.55)))
         .overlay(
             RoundedRectangle(cornerRadius: 10, style: .continuous)
                 .strokeBorder(palette.hairline, lineWidth: 0.75)
@@ -1109,7 +1109,7 @@ public struct TypeclassGraphView: View {
                     .foregroundStyle(palette.accent)
                     .padding(.horizontal, 6)
                     .padding(.vertical, 2)
-                    .background(palette.accentTint, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+                    .background(RoundedRectangle(cornerRadius: 4, style: .continuous).fill(palette.accentTint))
 
                 Text(law.name)
                     .font(EditorialFonts.cardTitle)
@@ -1127,7 +1127,7 @@ public struct TypeclassGraphView: View {
                     .padding(.vertical, 9)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(palette.codeWell, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(palette.codeWell))
 
             Text(law.explanation)
                 .font(EditorialFonts.captionProse)
@@ -1137,7 +1137,7 @@ public struct TypeclassGraphView: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(palette.folio, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(palette.folio))
         .overlay(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .strokeBorder(palette.hairline, lineWidth: 0.75)
@@ -1167,13 +1167,13 @@ public struct TypeclassGraphView: View {
                         .padding(.vertical, 7)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(palette.codeWell, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(palette.codeWell))
                 .padding(.top, 2)
             }
         }
         .padding(14)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(palette.folio, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(palette.folio))
         .overlay(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .strokeBorder(palette.hairline, lineWidth: 0.75)
@@ -1301,6 +1301,8 @@ public struct TypeclassGraphView: View {
             guard let candidate = selectedCandidate else { return palette.warn }
             return candidate.isValid ? palette.verified : palette.fault
         }()
+        let holeAccentSoft: Color = holeAccent.opacity(0.30)
+        let holeAccentBorder: Color = holeAccent.opacity(0.55)
         let filledExpression = "\(hole.exprBefore)\(holeText)\(hole.exprAfter)"
 
         return VStack(alignment: .leading, spacing: 0) {
@@ -1325,10 +1327,10 @@ public struct TypeclassGraphView: View {
                 if selectedCandidate != nil {
                     Button {
                         if reduceMotion {
-                            selectedCandidateByHole.removeValue(forKey: hole.id)
+                            _ = selectedCandidateByHole.removeValue(forKey: hole.id)
                         } else {
                             withAnimation(.easeOut(duration: 0.16)) {
-                                selectedCandidateByHole.removeValue(forKey: hole.id)
+                                _ = selectedCandidateByHole.removeValue(forKey: hole.id)
                             }
                         }
                     } label: {
@@ -1337,7 +1339,7 @@ public struct TypeclassGraphView: View {
                             .foregroundStyle(palette.codeMuted)
                             .padding(.horizontal, 8)
                             .padding(.vertical, 4)
-                            .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+                            .background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(Color(.sRGB, white: 1, opacity: 0.08)))
                     }
                     .buttonStyle(.plain)
                     .hoverEffect(.highlight)
@@ -1357,7 +1359,7 @@ public struct TypeclassGraphView: View {
                         .foregroundStyle(didCopyHoleExpression ? palette.codeAccent : palette.codeMuted)
                         .padding(.horizontal, 8)
                         .padding(.vertical, 4)
-                        .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+                        .background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(Color(.sRGB, white: 1, opacity: 0.06)))
                 }
                 .buttonStyle(.plain)
                 .hoverEffect(.highlight)
@@ -1365,10 +1367,10 @@ public struct TypeclassGraphView: View {
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
-            .background(Color.white.opacity(0.035))
+            .background(Color(.sRGB, white: 1, opacity: 0.035))
 
             Rectangle()
-                .fill(Color.white.opacity(0.10))
+                .fill(Color(.sRGB, white: 1, opacity: 0.10))
                 .frame(height: 1)
 
             ScrollView(.horizontal, showsIndicators: true) {
@@ -1386,7 +1388,7 @@ public struct TypeclassGraphView: View {
                         .padding(.vertical, 4)
                         .background(
                             RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                .fill(holeAccent.opacity(0.30))
+                                .fill(holeAccentSoft)
                         )
                         .overlay(
                             RoundedRectangle(cornerRadius: 7, style: .continuous)
@@ -1406,11 +1408,11 @@ public struct TypeclassGraphView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .background(palette.codeWell, in: RoundedRectangle(cornerRadius: EditorialMetrics.plateCornerRadius, style: .continuous))
+        .background(RoundedRectangle(cornerRadius: EditorialMetrics.plateCornerRadius, style: .continuous).fill(palette.codeWell))
         .clipShape(RoundedRectangle(cornerRadius: EditorialMetrics.plateCornerRadius, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: EditorialMetrics.plateCornerRadius, style: .continuous)
-                .strokeBorder(holeAccent.opacity(0.55), lineWidth: 1.25)
+                .strokeBorder(holeAccentBorder, lineWidth: 1.25)
         )
         .draggable(filledExpression)
         .accessibilityElement(children: .combine)
@@ -1476,11 +1478,11 @@ public struct TypeclassGraphView: View {
                                     .foregroundStyle(palette.accent)
                                     .padding(.horizontal, 9)
                                     .padding(.vertical, 4)
-                                    .background(palette.accentTint, in: Capsule())
+                                    .background(Capsule().fill(palette.accentTint))
                             }
                         }
                         .padding(14)
-                        .background(cardFill, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(cardFill))
                         .overlay(
                             RoundedRectangle(cornerRadius: 10, style: .continuous)
                                 .strokeBorder(borderColor, lineWidth: isChosen ? 1.5 : 1)
@@ -1495,7 +1497,7 @@ public struct TypeclassGraphView: View {
             }
         }
         .padding(16)
-        .background(palette.folio, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(palette.folio))
         .overlay(
             RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .strokeBorder(palette.hairline, lineWidth: 1)
@@ -1526,7 +1528,7 @@ public struct TypeclassGraphView: View {
                         .foregroundStyle(palette.verified)
                         .padding(.horizontal, 7)
                         .padding(.vertical, 3)
-                        .background(palette.verifiedTint, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+                        .background(RoundedRectangle(cornerRadius: 4, style: .continuous).fill(palette.verifiedTint))
 
                     ScrollView(.horizontal, showsIndicators: false) {
                         Text(evalResult)
@@ -1540,7 +1542,7 @@ public struct TypeclassGraphView: View {
                 .padding(.horizontal, 12)
                 .padding(.vertical, 9)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(palette.folio, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(palette.folio))
                 .overlay(
                     RoundedRectangle(cornerRadius: 8, style: .continuous)
                         .strokeBorder(palette.verified.opacity(0.45), lineWidth: 1)
@@ -1558,7 +1560,7 @@ public struct TypeclassGraphView: View {
                         .padding(12)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(palette.codeWell, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(palette.codeWell))
                 .overlay(
                     RoundedRectangle(cornerRadius: 8, style: .continuous)
                         .strokeBorder(palette.fault.opacity(0.6), lineWidth: 1)
@@ -1573,7 +1575,7 @@ public struct TypeclassGraphView: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(tint, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(tint))
         .overlay(
             RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .strokeBorder(accent.opacity(0.55), lineWidth: 1.25)
@@ -1607,7 +1609,7 @@ public struct TypeclassGraphView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(16)
-        .background(palette.codeWell, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(palette.codeWell))
         .overlay(
             RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .strokeBorder(palette.structuralRule, lineWidth: 1)
@@ -1655,7 +1657,7 @@ public struct TypeclassGraphView: View {
                                 .fontWeight(.bold)
                                 .foregroundStyle(palette.isDark ? Color(hex: "#0F1115") : Color(hex: "#FCFBF8"))
                                 .frame(width: 24, height: 24)
-                                .background(palette.accent, in: Circle())
+                                .background(Circle().fill(palette.accent))
 
                             if idx < revealedCount - 1 {
                                 Rectangle()
@@ -1686,7 +1688,7 @@ public struct TypeclassGraphView: View {
                         }
                         .padding(12)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(palette.canvas.opacity(palette.isDark ? 0.50 : 0.72), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(palette.canvas.opacity(palette.isDark ? 0.50 : 0.72)))
                         .overlay(
                             RoundedRectangle(cornerRadius: 8, style: .continuous)
                                 .strokeBorder(palette.hairline, lineWidth: 0.75)
@@ -1696,7 +1698,7 @@ public struct TypeclassGraphView: View {
             }
         }
         .padding(16)
-        .background(palette.folio, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(palette.folio))
         .overlay(
             RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .strokeBorder(palette.hairline, lineWidth: 1)
@@ -1964,7 +1966,7 @@ private struct LatticeEdgesCanvasLayer: View {
 
             // Crisp Chinese + English editorial cluster captions
             let zhTitle = Text(cluster.labelZh)
-                .font(.system(size: 12.5, weight: .semibold, design: .serif))
+                .font(.system(size: 12.5, weight: .semibold, design: .rounded))
                 .foregroundStyle(palette.secondaryInk)
             context.draw(
                 zhTitle,

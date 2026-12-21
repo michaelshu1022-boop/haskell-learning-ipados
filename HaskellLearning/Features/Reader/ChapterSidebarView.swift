@@ -150,7 +150,7 @@ public struct ChapterSidebarView: View {
                 title: "精读目录",
                 countText: "\(completedCount)/\(totalChapters)",
                 searchText: $searchText,
-                searchPlaceholder: "搜索章节、小节或主题…"
+                searchPlaceholder: "搜索章节或主题…"
             )
 
             // Hairline reading completion progress strip

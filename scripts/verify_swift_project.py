@@ -50,6 +50,7 @@ from typing import Dict, List, Set, Tuple
 
 
 ALLOWED_IMPORTS: Set[str] = {
+    "AudioToolbox",
     "AVFoundation",
     "AVKit",
     "Combine",

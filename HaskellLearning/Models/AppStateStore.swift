@@ -114,9 +114,10 @@ public final class AppStateStore {
     public var hackageSearchQuery: String = ""
     public var showScratchpad: Bool = false
     public var showDirectoryInCompact: Bool = false
+    public var showDirectoryDrawer: Bool = false
 
     // MARK: Reading Theme
-    public var readerTheme: ReaderTheme = .paper {
+    public var readerTheme: ReaderTheme = .circadian {
         didSet {
             defaults.set(readerTheme.rawValue, forKey: StorageKey.readerTheme)
         }

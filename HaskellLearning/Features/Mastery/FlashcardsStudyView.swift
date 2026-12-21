@@ -75,6 +75,7 @@ public struct FlashcardsStudyView: View {
 
     @State private var currentIndex: Int = 0
     @State private var isFlipped: Bool = false
+    @State private var cardTilt: CGSize = .zero
     @State private var reviewedIdsInSession: Set<String> = []
     @State private var isSessionCompleted: Bool = false
 
@@ -366,13 +367,14 @@ public struct FlashcardsStudyView: View {
             .frame(maxWidth: EditorialMetrics.breakoutMaxWidth, alignment: .leading)
             .frame(maxWidth: .infinity, alignment: .center)
         }
+        .atelierCanvas()
     }
 
     private var stageProgressHeader: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
+            HStack(alignment: .center, spacing: 16) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("ACTIVE STUDY DECK · \(selectedDeck.title)")
+                    Text("SENSORY DECK · \(selectedDeck.title)")
                         .font(EditorialFonts.monoNumeral)
                         .foregroundStyle(palette.accent)
 
@@ -382,6 +384,11 @@ public struct FlashcardsStudyView: View {
                 }
 
                 Spacer(minLength: 8)
+
+                AtelierMasteryRing(
+                    progress: allCards.isEmpty ? 0 : Double(masteredTotalCount) / Double(allCards.count),
+                    label: "掌握"
+                )
 
                 HStack(spacing: 8) {
                     EditorialBadge(
@@ -460,6 +467,26 @@ public struct FlashcardsStudyView: View {
             }
             .frame(maxWidth: 760)
             .frame(maxWidth: .infinity, alignment: .center)
+            .rotation3DEffect(.degrees(reduceMotion ? 0 : Double(cardTilt.width) / 18), axis: (x: 0, y: 1, z: 0))
+            .rotation3DEffect(.degrees(reduceMotion ? 0 : Double(-cardTilt.height) / 22), axis: (x: 1, y: 0, z: 0))
+            .gesture(
+                DragGesture(minimumDistance: 8)
+                    .onChanged { value in
+                        cardTilt = value.translation
+                    }
+                    .onEnded { value in
+                        if abs(value.translation.width) > 90 {
+                            moveCard(delta: value.translation.width < 0 ? 1 : -1)
+                        }
+                        if reduceMotion {
+                            cardTilt = .zero
+                        } else {
+                            withAnimation(AtelierMotion.toy) {
+                                cardTilt = .zero
+                            }
+                        }
+                    }
+            )
 
             if isFlipped {
                 ratingBar(for: card)
@@ -561,6 +588,7 @@ public struct FlashcardsStudyView: View {
         .shadow(color: Color.black.opacity(palette.isDark ? 0.28 : 0.07), radius: 14, y: 6)
         .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .onTapGesture {
+            AtelierFeedback.tick()
             flipCard()
         }
         .accessibilityElement(children: .combine)
@@ -675,76 +703,38 @@ public struct FlashcardsStudyView: View {
     // MARK: - Spaced-Repetition Rating Bar (1 / 2 / 3)
 
     private func ratingBar(for card: FlashcardItem) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("自评掌握程度（快捷键 1 / 2 / 3）")
-                .font(EditorialFonts.footnote)
-                .foregroundStyle(palette.secondaryInk)
-
-            HStack(spacing: 10) {
-                ratingButton(
-                    title: "再看一次",
-                    shortcutLabel: "1",
-                    key: "1",
-                    tint: palette.warn,
-                    tintBg: palette.warnTint
-                ) {
-                    rateCurrentCard(card, level: 1)
+        VStack(alignment: .leading, spacing: 10) {
+            AtelierDetentWheel(
+                detents: [
+                    .init(id: 1, title: "再看一次", shortcut: "1"),
+                    .init(id: 2, title: "已熟悉", shortcut: "2"),
+                    .init(id: 3, title: "完全掌握", shortcut: "3")
+                ],
+                tintForIndex: { index in
+                    switch index {
+                    case 0: return palette.warn
+                    case 1: return palette.accent
+                    default: return palette.verified
+                    }
+                },
+                onCommit: { level in
+                    rateCurrentCard(card, level: level)
                 }
+            )
 
-                ratingButton(
-                    title: "已熟悉",
-                    shortcutLabel: "2",
-                    key: "2",
-                    tint: palette.accent,
-                    tintBg: palette.accentTint
-                ) {
-                    rateCurrentCard(card, level: 2)
-                }
-
-                ratingButton(
-                    title: "完全掌握",
-                    shortcutLabel: "3",
-                    key: "3",
-                    tint: palette.verified,
-                    tintBg: palette.verifiedTint
-                ) {
-                    rateCurrentCard(card, level: 3)
-                }
+            HStack(spacing: 0) {
+                ratingShortcut(title: "再看一次", key: "1") { rateCurrentCard(card, level: 1) }
+                ratingShortcut(title: "已熟悉", key: "2") { rateCurrentCard(card, level: 2) }
+                ratingShortcut(title: "完全掌握", key: "3") { rateCurrentCard(card, level: 3) }
             }
+            .frame(width: 0, height: 0)
+            .accessibilityHidden(true)
         }
-        .padding(14)
-        .background(palette.folio, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(palette.hairline, lineWidth: 1)
-        )
     }
 
-    private func ratingButton(
-        title: String,
-        shortcutLabel: String,
-        key: KeyEquivalent,
-        tint: Color,
-        tintBg: Color,
-        action: @escaping () -> Void
-    ) -> some View {
-        Button(action: action) {
-            Text("\(title) (\(shortcutLabel))")
-                .font(EditorialFonts.captionProse)
-                .fontWeight(EditorialFonts.weight(for: legibilityWeight, regular: .semibold, bold: .bold))
-                .foregroundStyle(tint)
-                .frame(maxWidth: .infinity)
-                .frame(minHeight: EditorialMetrics.minTapTarget)
-                .background(tintBg, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .strokeBorder(tint.opacity(palette.isHighContrast ? 0.72 : 0.36), lineWidth: 1)
-                )
-        }
-        .buttonStyle(.plain)
-        .hoverEffect(.highlight)
-        .keyboardShortcut(key, modifiers: [])
-        .accessibilityLabel("\(title)，快捷键 \(shortcutLabel)")
+    private func ratingShortcut(title: String, key: KeyEquivalent, action: @escaping () -> Void) -> some View {
+        Button(title, action: action)
+            .keyboardShortcut(key, modifiers: [])
     }
 
     // MARK: - Navigation & Shortcut Bar

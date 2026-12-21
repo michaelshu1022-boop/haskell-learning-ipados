@@ -115,7 +115,7 @@ public struct ChapterReaderView: View {
                         .foregroundStyle(palette.secondaryInk)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(palette.canvas)
+                .atelierCanvas()
             } else {
                 VStack(spacing: 12) {
                     Image(systemName: "book.closed")
@@ -130,10 +130,10 @@ public struct ChapterReaderView: View {
                     .buttonStyle(EditorialPrimaryButtonStyle(compact: true))
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(palette.canvas)
+                .atelierCanvas()
             }
         }
-        .background(palette.canvas)
+        .atelierCanvas()
     }
 
     // MARK: - Main ScrollViewReader Canvas
@@ -147,8 +147,8 @@ public struct ChapterReaderView: View {
                         .frame(height: 1)
                         .id(topAnchorId(for: chapter.id))
 
-                    // 1. Asymmetric Editorial Opener
-                    proseContainer {
+                    // 1. Instrument chapter opener
+                    breakoutContainer {
                         chapterOpener(chapter)
                     }
 
@@ -226,7 +226,7 @@ public struct ChapterReaderView: View {
                 .padding(.bottom, isRegularWidth ? 64 : 88)
                 .frame(maxWidth: .infinity)
             }
-            .background(palette.canvas)
+            .atelierCanvas()
             .onChange(of: internalSectionTarget) { _, targetId in
                 guard let targetId, !targetId.isEmpty else { return }
                 scrollToTarget(targetId, using: proxy)
@@ -294,8 +294,12 @@ public struct ChapterReaderView: View {
                 }
             }
 
-            // Asymmetric Chinese serif display title & subtitle
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(chapter.formattedNumber)
+                    .font(.system(size: isRegularWidth ? 108 : 64, weight: .bold, design: .rounded))
+                    .foregroundStyle(palette.accent)
+                    .accessibilityHidden(true)
+
                 Text(chapter.title)
                     .font(EditorialFonts.displayTitle)
                     .foregroundStyle(palette.ink)
@@ -308,7 +312,9 @@ public struct ChapterReaderView: View {
                     .lineSpacing(5)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            .padding(.trailing, isRegularWidth ? 44 : 0)
+            .padding(isRegularWidth ? 28 : 18)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .atelierFolioPlate(cornerRadius: 32, emphasized: true)
 
             // Optional Epigraph with left hairline rule
             if let epigraph = chapter.epigraph {
@@ -320,7 +326,7 @@ public struct ChapterReaderView: View {
 
                     VStack(alignment: .leading, spacing: 6) {
                         Text("「\(epigraph.quote)」")
-                            .font(.system(.callout, design: .serif).italic())
+                            .font(.system(.callout, design: .default).italic())
                             .foregroundStyle(palette.ink.opacity(0.92))
                             .lineSpacing(5)
 

@@ -71,11 +71,6 @@ public struct ReductionStepperView: View {
         steps.isEmpty || safeStepIndex >= steps.count - 1
     }
 
-    private var progressFraction: Double {
-        guard steps.count > 1 else { return steps.isEmpty ? 0.0 : 1.0 }
-        return Double(safeStepIndex) / Double(steps.count - 1)
-    }
-
     private var stepTransitionAnimation: Animation? {
         reduceMotion ? nil : .easeOut(duration: 0.16)
     }
@@ -341,25 +336,15 @@ public struct ReductionStepperView: View {
                 .padding(.vertical, 1)
             }
 
-            // Continuous progress track
-            GeometryReader { geo in
-                let totalWidth = max(geo.size.width, 1.0)
-                let fillWidth = max(totalWidth * CGFloat(progressFraction), steps.isEmpty ? 0 : 8)
-
-                ZStack(alignment: .leading) {
-                    Capsule(style: .continuous)
-                        .fill(palette.hairline.opacity(palette.isDark ? 0.85 : 0.9))
-                        .frame(height: 4)
-
-                    Capsule(style: .continuous)
-                        .fill(isAtLastStep ? palette.verified : palette.accent)
-                        .frame(width: fillWidth, height: 4)
-                        .animation(stepTransitionAnimation, value: safeStepIndex)
-                }
-                .frame(maxHeight: .infinity, alignment: .center)
-            }
-            .frame(height: 8)
-            .accessibilityHidden(true)
+            AtelierDampedScrubber(
+                stepCount: steps.count,
+                index: Binding(
+                    get: { safeStepIndex },
+                    set: { jumpToStep($0) }
+                ),
+                accent: isAtLastStep ? palette.verified : palette.accent
+            )
+            .accessibilityHint("左右拖动阻尼滑块，逐步推演当前归约")
 
             HStack {
                 Text("起始表达式")

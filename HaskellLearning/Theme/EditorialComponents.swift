@@ -13,35 +13,26 @@ public struct EditorialLambdaMonogram: View {
     }
 
     public var body: some View {
-        let cornerRadius = max(7, size * 0.28)
-
         ZStack {
-            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+            Circle()
                 .fill(
                     LinearGradient(
-                        colors: [palette.folio, palette.linen],
+                        colors: [palette.accent, palette.accentDeep],
                         startPoint: .topLeading,
                         endPoint: .bottomTrailing
                     )
                 )
 
-            RoundedRectangle(cornerRadius: max(5, cornerRadius - 2.5), style: .continuous)
-                .strokeBorder(palette.hairline, lineWidth: 0.75)
-                .padding(2.5)
+            Circle()
+                .strokeBorder(palette.folio.opacity(0.35), lineWidth: max(1.5, size * 0.06))
+                .padding(size * 0.12)
 
             Text("λ")
-                .font(.system(size: size * 0.58, weight: .semibold, design: .serif))
-                .foregroundStyle(palette.accent)
-                .baselineOffset(size * 0.02)
+                .font(.system(size: size * 0.52, weight: .bold, design: .rounded))
+                .foregroundStyle(palette.isDark ? palette.canvas : palette.folio)
         }
         .frame(width: size, height: size)
-        .overlay(
-            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                .strokeBorder(
-                    palette.accent.opacity(palette.isHighContrast ? 0.65 : 0.28),
-                    lineWidth: palette.isHighContrast ? 1.5 : 1.0
-                )
-        )
+        .shadow(color: palette.accent.opacity(0.35), radius: size * 0.18, y: size * 0.06)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("λ Haskell")
     }
@@ -53,6 +44,7 @@ public struct EditorialDirectoryLayout<Directory: View, Detail: View>: View {
     @Environment(\.editorialPalette) private var palette
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(AppStateStore.self) private var store: AppStateStore?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     public let directoryTitle: String
     public let directoryWidth: CGFloat
@@ -88,29 +80,70 @@ public struct EditorialDirectoryLayout<Directory: View, Detail: View>: View {
         return $localShowCompactDrawer
     }
 
+    private var directoryDrawerOpen: Bool {
+        if let store {
+            return isOnScreen && store.showDirectoryDrawer
+        }
+        return localShowCompactDrawer
+    }
+
+    private func setDirectoryDrawer(_ open: Bool) {
+        if let store {
+            store.showDirectoryDrawer = open
+        } else {
+            localShowCompactDrawer = open
+        }
+    }
+
     public var body: some View {
         if horizontalSizeClass == .regular {
-            HStack(spacing: 0) {
-                directory
-                    .frame(width: directoryWidth)
-                    .frame(maxHeight: .infinity)
-                    .background(palette.folio)
-
-                Rectangle()
-                    .fill(palette.hairline)
-                    .frame(width: palette.isHighContrast ? 1.5 : 1.0)
-                    .accessibilityHidden(true)
-
+            ZStack(alignment: .trailing) {
                 detail
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(palette.canvas)
+                    .background(Color.clear)
+
+                if directoryDrawerOpen {
+                    Color.black.opacity(palette.isDark ? 0.46 : 0.22)
+                        .onTapGesture { setDirectoryDrawer(false) }
+                        .accessibilityLabel("关闭\(directoryTitle)")
+                        .transition(.opacity)
+
+                    VStack(spacing: 0) {
+                        HStack {
+                            Spacer()
+                            Button("收起目录") {
+                                setDirectoryDrawer(false)
+                            }
+                            .font(EditorialFonts.captionProse.weight(.semibold))
+                            .foregroundStyle(palette.accent)
+                            .frame(minHeight: EditorialMetrics.minTapTarget)
+                            .accessibilityLabel("收起目录")
+                        }
+                        .padding(.horizontal, 16)
+                        .padding(.top, 4)
+
+                        directory
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    }
+                    .frame(width: max(directoryWidth, 340))
+                    .frame(maxHeight: .infinity)
+                    .background(palette.folio.opacity(palette.isDark ? 0.92 : 0.94))
+                    .atelierGlass(cornerRadius: 32, interactive: false)
+                    .padding(.vertical, 8)
+                    .padding(.trailing, 8)
+                    .transition(.move(edge: .trailing).combined(with: .opacity))
+                    .accessibilityAddTraits(.isModal)
+                }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .animation(reduceMotion ? nil : AtelierMotion.toy, value: directoryDrawerOpen)
+            .onAppear { isOnScreen = true }
+            .onDisappear { isOnScreen = false }
         } else {
             ZStack(alignment: .bottomLeading) {
                 detail
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(palette.canvas)
+                    .background(Color.clear)
 
                 Button {
                     compactSheetBinding.wrappedValue = true
@@ -126,18 +159,7 @@ public struct EditorialDirectoryLayout<Directory: View, Detail: View>: View {
                     .padding(.horizontal, 14)
                     .padding(.vertical, 10)
                     .frame(minHeight: EditorialMetrics.minTapTarget)
-                    .background(
-                        Capsule(style: .continuous)
-                            .fill(palette.folio)
-                            .shadow(color: Color.black.opacity(palette.isDark ? 0.36 : 0.12), radius: 10, y: 4)
-                    )
-                    .overlay(
-                        Capsule(style: .continuous)
-                            .strokeBorder(
-                                palette.accent.opacity(palette.isHighContrast ? 0.70 : 0.30),
-                                lineWidth: palette.isHighContrast ? 1.5 : 1.0
-                            )
-                    )
+                    .atelierGlassCapsule()
                 }
                 .buttonStyle(.plain)
                 .hoverEffect(.highlight)
@@ -253,6 +275,8 @@ public struct EditorialDirectoryHeader: View {
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled(true)
                         .submitLabel(.search)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
 
                     if !searchBinding.wrappedValue.isEmpty {
                         Button {
@@ -268,10 +292,10 @@ public struct EditorialDirectoryHeader: View {
                 }
                 .padding(.horizontal, 10)
                 .padding(.vertical, 7)
-                .background(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .fill(palette.linen)
-                )
+                        .background(
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .fill(palette.linen.opacity(0.86))
+                        )
                 .overlay(
                     RoundedRectangle(cornerRadius: 8, style: .continuous)
                         .strokeBorder(palette.hairline, lineWidth: palette.isHighContrast ? 1.25 : 0.75)
@@ -363,7 +387,7 @@ public struct EditorialDirectoryRow<Trailing: View>: View {
             .padding(.vertical, 8)
             .frame(maxWidth: .infinity, minHeight: EditorialMetrics.directoryRowMinHeight, alignment: .leading)
             .background(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
                     .fill(isSelected ? palette.accentTint : Color.clear)
             )
             .overlay(
@@ -1484,15 +1508,7 @@ public struct CelebrationToastBanner: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
-        .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(palette.folio)
-                .shadow(color: Color.black.opacity(palette.isDark ? 0.35 : 0.12), radius: 14, y: 6)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(palette.verified.opacity(palette.isHighContrast ? 0.75 : 0.35), lineWidth: palette.isHighContrast ? 1.5 : 1)
-        )
+        .atelierGlass(cornerRadius: 18)
         .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
         .accessibilityElement(children: .combine)
         .accessibilityLabel("验证达成：\(message)")
