@@ -147,8 +147,8 @@ public struct ChapterReaderView: View {
                         .frame(height: 1)
                         .id(topAnchorId(for: chapter.id))
 
-                    // 1. Asymmetric Editorial Opener
-                    proseContainer {
+                    // 1. Instrument chapter opener
+                    breakoutContainer {
                         chapterOpener(chapter)
                     }
 
@@ -294,11 +294,10 @@ public struct ChapterReaderView: View {
                 }
             }
 
-            // Magazine chapter opener
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 8) {
                 Text(chapter.formattedNumber)
-                    .font(.system(size: isRegularWidth ? 64 : 42, weight: .semibold, design: .serif))
-                    .foregroundStyle(palette.accent.opacity(0.28))
+                    .font(.system(size: isRegularWidth ? 108 : 64, weight: .bold, design: .rounded))
+                    .foregroundStyle(palette.accent)
                     .accessibilityHidden(true)
 
                 Text(chapter.title)
@@ -313,10 +312,9 @@ public struct ChapterReaderView: View {
                     .lineSpacing(5)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            .padding(isRegularWidth ? 24 : 16)
+            .padding(isRegularWidth ? 28 : 18)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .atelierFolioPlate(cornerRadius: 24, emphasized: true)
-            .padding(.trailing, isRegularWidth ? 12 : 0)
+            .atelierFolioPlate(cornerRadius: 32, emphasized: true)
 
             // Optional Epigraph with left hairline rule
             if let epigraph = chapter.epigraph {
@@ -328,7 +326,7 @@ public struct ChapterReaderView: View {
 
                     VStack(alignment: .leading, spacing: 6) {
                         Text("「\(epigraph.quote)」")
-                            .font(.system(.callout, design: .serif).italic())
+                            .font(.system(.callout, design: .default).italic())
                             .foregroundStyle(palette.ink.opacity(0.92))
                             .lineSpacing(5)
 

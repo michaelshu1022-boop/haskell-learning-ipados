@@ -116,7 +116,7 @@ public struct AtelierDetentWheel: View {
                                     )
                             }
                             .foregroundStyle(isActive ? Color.white : palette.secondaryInk)
-                            .frame(width: slot, height: 72)
+                            .frame(width: slot, height: 96)
                             .background(
                                 Capsule(style: .continuous)
                                     .fill(isActive ? tintForIndex(index) : Color.clear)
@@ -166,7 +166,7 @@ public struct AtelierDetentWheel: View {
                     onCommit(detents[highlightedIndex].id)
                 }
             }
-            .frame(height: 76)
+            .frame(height: 100)
         }
         .padding(14)
         .atelierFolioPlate(cornerRadius: 20)
@@ -213,12 +213,12 @@ public struct AtelierDampedScrubber: View {
     public var body: some View {
         GeometryReader { geo in
             let width = max(geo.size.width, 1)
-            let thumbX = progress * (width - 36)
+            let thumbX = progress * (width - 52)
 
             ZStack(alignment: .leading) {
                 Capsule(style: .continuous)
                     .fill(palette.linen)
-                    .frame(height: 18)
+                    .frame(height: 28)
                     .overlay(
                         Capsule(style: .continuous)
                             .strokeBorder(palette.hairline, lineWidth: 1)
@@ -226,16 +226,16 @@ public struct AtelierDampedScrubber: View {
 
                 Capsule(style: .continuous)
                     .fill(accent)
-                    .frame(width: max(18, thumbX + 18), height: 18)
+                    .frame(width: max(28, thumbX + 26), height: 28)
 
                 Circle()
                     .fill(palette.folio)
-                    .frame(width: 36, height: 36)
+                    .frame(width: 52, height: 52)
                     .overlay(
                         Circle()
-                            .strokeBorder(accent, lineWidth: 3)
+                            .strokeBorder(accent, lineWidth: 4)
                     )
-                    .shadow(color: Color.black.opacity(palette.isDark ? 0.4 : 0.16), radius: 8, y: 3)
+                    .shadow(color: Color.black.opacity(palette.isDark ? 0.45 : 0.18), radius: 10, y: 4)
                     .offset(x: thumbX)
             }
             .frame(maxHeight: .infinity)
@@ -257,7 +257,7 @@ public struct AtelierDampedScrubber: View {
                     }
             )
         }
-        .frame(height: 44)
+        .frame(height: 64)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("归约步进滑块")
         .accessibilityValue("第 \(index + 1) 步，共 \(max(stepCount, 1)) 步")
@@ -368,6 +368,71 @@ public struct AtelierRadialToolDisk: View {
     private func offset(for degrees: Double, radius: CGFloat) -> CGSize {
         let radians = degrees * .pi / 180
         return CGSize(width: cos(radians) * radius, height: sin(radians) * radius)
+    }
+}
+
+// MARK: - Bottom Instrument Key
+
+public struct AtelierKeybedItem: View {
+    @Environment(\.editorialPalette) private var palette
+    @Environment(\.legibilityWeight) private var legibilityWeight
+
+    public let mode: AppMode
+    public let isSelected: Bool
+    public let badge: String?
+    public let action: () -> Void
+
+    public init(mode: AppMode, isSelected: Bool, badge: String?, action: @escaping () -> Void) {
+        self.mode = mode
+        self.isSelected = isSelected
+        self.badge = badge
+        self.action = action
+    }
+
+    public var body: some View {
+        Button(action: action) {
+            VStack(spacing: 6) {
+                Image(systemName: mode.systemImage)
+                    .font(.title2.weight(.semibold))
+                Text(mode.shortTitle)
+                    .font(EditorialFonts.captionProse)
+                    .fontWeight(
+                        EditorialFonts.weight(
+                            for: legibilityWeight,
+                            regular: isSelected ? .bold : .semibold,
+                            bold: .bold
+                        )
+                    )
+                if let badge, !badge.isEmpty {
+                    Text(badge)
+                        .font(EditorialFonts.monoBadge)
+                        .opacity(0.86)
+                }
+            }
+            .foregroundStyle(isSelected ? (palette.isDark ? palette.canvas : palette.folio) : palette.ink)
+            .frame(maxWidth: .infinity)
+            .frame(height: 84)
+            .background(
+                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                    .fill(isSelected ? palette.accent : palette.linen.opacity(0.72))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                    .strokeBorder(
+                        isSelected ? palette.accentDeep.opacity(0.5) : palette.hairline,
+                        lineWidth: 1
+                    )
+            )
+            .shadow(
+                color: isSelected ? palette.accent.opacity(0.35) : Color.clear,
+                radius: 12,
+                y: 6
+            )
+        }
+        .buttonStyle(AtelierPressStyle(scale: 0.94))
+        .hoverEffect(.highlight)
+        .accessibilityLabel("\(mode.title)，\(mode.subtitle)")
+        .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : [.isButton])
     }
 }
 

@@ -590,7 +590,7 @@ public struct LottieInteractivePlateView: View {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(title)
-                        .font(.system(.headline, design: .serif))
+                        .font(.system(.headline, design: .rounded))
                         .foregroundStyle(primaryInk)
 
                     Text(subtitle)

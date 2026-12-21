@@ -81,124 +81,144 @@ struct RootShellView: View {
         }
     }
 
-    // MARK: - Regular Width Layout (Floating glass dock + receding chrome)
+    // MARK: - Regular Width Layout (Full-bleed stage + bottom instrument keybed)
 
     private var regularWorkspace: some View {
-        HStack(alignment: .top, spacing: 12) {
-            regularModeDock
-                .padding(.leading, 12)
-                .padding(.vertical, 12)
+        VStack(spacing: 0) {
+            regularInstrumentBar
+                .padding(.horizontal, 16)
+                .padding(.top, 10)
+                .padding(.bottom, 8)
 
-            VStack(spacing: 0) {
-                regularChromeBar
-                activeWorkspaceView
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
-            .padding(.trailing, 10)
-            .padding(.vertical, 10)
+            activeWorkspaceView
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+            regularKeybed
+                .padding(.horizontal, 16)
+                .padding(.top, 8)
+                .padding(.bottom, 12)
         }
     }
 
-    private var regularModeDock: some View {
-        VStack(spacing: 14) {
-            VStack(spacing: 8) {
-                EditorialLambdaMonogram(size: 40)
-                Text("λ")
-                    .font(EditorialFonts.monoBadge)
-                    .foregroundStyle(palette.mutedInk)
-            }
-            .padding(.top, 8)
+    private var regularInstrumentBar: some View {
+        HStack(spacing: 14) {
+            EditorialLambdaMonogram(size: 42)
 
-            ScrollView(showsIndicators: false) {
-                VStack(spacing: 10) {
-                    ForEach(Self.monographModes + Self.referenceModes) { mode in
-                        AtelierDockItem(
-                            mode: mode,
-                            isSelected: store.activeMode == mode,
-                            badge: progressBadgeText(for: mode)
-                        ) {
-                            selectMode(mode)
-                        }
-                        .contextMenu {
-                            modeContextMenu(for: mode)
-                        }
-                    }
-                }
-            }
-
-            VStack(spacing: 8) {
-                Button {
-                    AtelierFeedback.select()
-                    store.readerTheme.cycle()
-                } label: {
-                    Image(systemName: store.readerTheme.iconName)
-                        .font(.body.weight(.semibold))
-                        .foregroundStyle(palette.ink)
-                        .frame(width: 44, height: 44)
-                }
-                .buttonStyle(AtelierPressStyle())
-                .accessibilityLabel("当前\(store.readerTheme.displayName)，点击切换阅读氛围")
-
-                Button {
-                    AtelierFeedback.tick()
-                    store.showScratchpad.toggle()
-                } label: {
-                    Image(systemName: "pencil.tip.crop.circle")
-                        .font(.body.weight(.semibold))
-                        .foregroundStyle(palette.accent)
-                        .frame(width: 44, height: 44)
-                }
-                .buttonStyle(AtelierPressStyle())
-                .accessibilityLabel("打开 Apple Pencil 推导演算板")
-            }
-            .padding(.bottom, 10)
-        }
-        .frame(width: 96)
-        .frame(maxHeight: .infinity)
-        .atelierGlass(cornerRadius: 28)
-    }
-
-    private var regularChromeBar: some View {
-        HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(detailNavigationTitle)
-                    .font(EditorialFonts.cardTitle)
-                    .fontWeight(EditorialFonts.weight(for: legibilityWeight, regular: .semibold, bold: .bold))
+                Text(store.activeMode.title)
+                    .font(EditorialFonts.chapterTitle)
                     .foregroundStyle(palette.ink)
                     .lineLimit(1)
 
-                Text("已精读 \(store.completedChapterIds.count)/14 · 掌握 \(masteredFlashcardsCount)/\(totalFlashcardsCount) 卡")
-                    .font(EditorialFonts.monoBadge)
-                    .foregroundStyle(palette.mutedInk)
+                Text(detailNavigationTitle)
+                    .font(EditorialFonts.footnote)
+                    .foregroundStyle(palette.secondaryInk)
                     .lineLimit(1)
             }
 
             Spacer(minLength: 8)
 
-            if store.activeMode == .reader {
-                Button {
-                    openWindow(id: "chapter-window", value: store.activeChapterId)
-                } label: {
-                    Label("并排精读", systemImage: "rectangle.badge.plus")
-                        .font(EditorialFonts.captionProse)
-                }
-                .buttonStyle(EditorialOutlineButtonStyle(compact: true))
-                .accessibilityLabel("在独立窗口打开当前精读章节")
+            Text("精读 \(store.completedChapterIds.count)/14")
+                .font(EditorialFonts.monoBadge)
+                .foregroundStyle(palette.mutedInk)
+
+            instrumentIconButton(
+                systemImage: "sidebar.right",
+                label: store.showDirectoryDrawer ? "收起\(directoryTitleForActiveMode)" : "打开\(directoryTitleForActiveMode)",
+                tint: store.showDirectoryDrawer ? palette.accent : palette.ink
+            ) {
+                toggleDirectoryDrawer()
             }
 
-            Button {
-                store.showScratchpad.toggle()
-            } label: {
-                Label("演算板", systemImage: "pencil.tip.crop.circle")
-                    .font(EditorialFonts.captionProse)
+            if store.activeMode == .reader {
+                instrumentIconButton(
+                    systemImage: "rectangle.badge.plus",
+                    label: "在独立窗口打开当前精读章节",
+                    tint: palette.ink
+                ) {
+                    openWindow(id: "chapter-window", value: store.activeChapterId)
+                }
             }
-            .buttonStyle(EditorialOutlineButtonStyle(compact: true, tint: palette.accent))
-            .accessibilityLabel("打开 Apple Pencil 推导演算板")
+
+            instrumentIconButton(
+                systemImage: "pencil.tip.crop.circle",
+                label: "打开 Apple Pencil 推导演算板",
+                tint: palette.accent
+            ) {
+                AtelierFeedback.tick()
+                store.showScratchpad.toggle()
+            }
+
+            instrumentIconButton(
+                systemImage: store.readerTheme.iconName,
+                label: "当前\(store.readerTheme.displayName)，点击切换阅读氛围",
+                tint: palette.ink
+            ) {
+                AtelierFeedback.select()
+                store.readerTheme.cycle()
+            }
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
-        .atelierGlass(cornerRadius: 20)
-        .padding(.bottom, 8)
+        .atelierGlass(cornerRadius: 28)
+    }
+
+    private var regularKeybed: some View {
+        HStack(spacing: 10) {
+            ForEach(Self.monographModes + Self.referenceModes) { mode in
+                AtelierKeybedItem(
+                    mode: mode,
+                    isSelected: store.activeMode == mode,
+                    badge: progressBadgeText(for: mode)
+                ) {
+                    selectMode(mode)
+                }
+                .contextMenu {
+                    modeContextMenu(for: mode)
+                }
+            }
+        }
+        .padding(10)
+        .atelierGlass(cornerRadius: 32)
+    }
+
+    private func instrumentIconButton(
+        systemImage: String,
+        label: String,
+        tint: Color,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .font(.body.weight(.semibold))
+                .foregroundStyle(tint)
+                .frame(width: 44, height: 44)
+                .background(palette.linen.opacity(0.7), in: Circle())
+        }
+        .buttonStyle(AtelierPressStyle())
+        .accessibilityLabel(label)
+    }
+
+    private var directoryTitleForActiveMode: String {
+        switch store.activeMode {
+        case .reader: return "精读目录"
+        case .reduction: return "归约目录"
+        case .typeclass: return "类型类目录"
+        case .patterns: return "实战模式目录"
+        case .flashcards: return "复习卡组"
+        case .hackage: return "Hackage 目录"
+        }
+    }
+
+    private func toggleDirectoryDrawer() {
+        AtelierFeedback.select()
+        if reduceMotion {
+            store.showDirectoryDrawer.toggle()
+        } else {
+            withAnimation(AtelierMotion.toy) {
+                store.showDirectoryDrawer.toggle()
+            }
+        }
     }
 
     @ViewBuilder
@@ -435,6 +455,7 @@ struct RootShellView: View {
 
     private func selectMode(_ mode: AppMode) {
         AtelierFeedback.select()
+        store.showDirectoryDrawer = false
         if reduceMotion {
             store.activeMode = mode
         } else {
@@ -510,9 +531,9 @@ struct EditorialLoadingSplashView: View {
                     .font(EditorialFonts.displayTitle)
                     .foregroundStyle(palette.ink)
 
-                Text("Learn You a Haskell · iPad 感官工作室")
-                    .font(EditorialFonts.captionProse)
-                    .foregroundStyle(palette.secondaryInk)
+            Text("Learn You a Haskell · 夜仪工作室")
+                .font(EditorialFonts.captionProse)
+                .foregroundStyle(palette.secondaryInk)
             }
 
             HStack(spacing: 10) {

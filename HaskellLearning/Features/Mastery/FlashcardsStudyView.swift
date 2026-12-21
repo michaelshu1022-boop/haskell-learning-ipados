@@ -722,65 +722,19 @@ public struct FlashcardsStudyView: View {
                 }
             )
 
-            HStack(spacing: 10) {
-                ratingButton(
-                    title: "再看一次",
-                    shortcutLabel: "1",
-                    key: "1",
-                    tint: palette.warn,
-                    tintBg: palette.warnTint
-                ) {
-                    rateCurrentCard(card, level: 1)
-                }
-
-                ratingButton(
-                    title: "已熟悉",
-                    shortcutLabel: "2",
-                    key: "2",
-                    tint: palette.accent,
-                    tintBg: palette.accentTint
-                ) {
-                    rateCurrentCard(card, level: 2)
-                }
-
-                ratingButton(
-                    title: "完全掌握",
-                    shortcutLabel: "3",
-                    key: "3",
-                    tint: palette.verified,
-                    tintBg: palette.verifiedTint
-                ) {
-                    rateCurrentCard(card, level: 3)
-                }
+            HStack(spacing: 0) {
+                ratingShortcut(title: "再看一次", key: "1") { rateCurrentCard(card, level: 1) }
+                ratingShortcut(title: "已熟悉", key: "2") { rateCurrentCard(card, level: 2) }
+                ratingShortcut(title: "完全掌握", key: "3") { rateCurrentCard(card, level: 3) }
             }
+            .frame(width: 0, height: 0)
+            .accessibilityHidden(true)
         }
     }
 
-    private func ratingButton(
-        title: String,
-        shortcutLabel: String,
-        key: KeyEquivalent,
-        tint: Color,
-        tintBg: Color,
-        action: @escaping () -> Void
-    ) -> some View {
-        Button(action: action) {
-            Text("\(title) (\(shortcutLabel))")
-                .font(EditorialFonts.captionProse)
-                .fontWeight(EditorialFonts.weight(for: legibilityWeight, regular: .semibold, bold: .bold))
-                .foregroundStyle(tint)
-                .frame(maxWidth: .infinity)
-                .frame(minHeight: EditorialMetrics.minTapTarget)
-                .background(tintBg, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .strokeBorder(tint.opacity(palette.isHighContrast ? 0.72 : 0.36), lineWidth: 1)
-                )
-        }
-        .buttonStyle(.plain)
-        .hoverEffect(.highlight)
-        .keyboardShortcut(key, modifiers: [])
-        .accessibilityLabel("\(title)，快捷键 \(shortcutLabel)")
+    private func ratingShortcut(title: String, key: KeyEquivalent, action: @escaping () -> Void) -> some View {
+        Button(title, action: action)
+            .keyboardShortcut(key, modifiers: [])
     }
 
     // MARK: - Navigation & Shortcut Bar

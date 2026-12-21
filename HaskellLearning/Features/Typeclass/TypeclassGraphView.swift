@@ -1966,7 +1966,7 @@ private struct LatticeEdgesCanvasLayer: View {
 
             // Crisp Chinese + English editorial cluster captions
             let zhTitle = Text(cluster.labelZh)
-                .font(.system(size: 12.5, weight: .semibold, design: .serif))
+                .font(.system(size: 12.5, weight: .semibold, design: .rounded))
                 .foregroundStyle(palette.secondaryInk)
             context.draw(
                 zhTitle,

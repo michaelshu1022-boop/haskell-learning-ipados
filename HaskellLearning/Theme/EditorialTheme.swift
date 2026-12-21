@@ -11,17 +11,17 @@ public enum ReaderTheme: String, CaseIterable, Codable, Sendable, Identifiable {
 
     public var displayName: String {
         switch self {
-        case .paper: return "暖纸 Paper"
-        case .ink: return "深墨 Ink"
-        case .circadian: return "昼夜 Circadian"
+        case .paper: return "瓷光 Porcelain"
+        case .ink: return "夜仪 Night"
+        case .circadian: return "天色 Circadian"
         }
     }
 
     public var shortName: String {
         switch self {
-        case .paper: return "暖纸"
-        case .ink: return "深墨"
-        case .circadian: return "昼夜"
+        case .paper: return "瓷光"
+        case .ink: return "夜仪"
+        case .circadian: return "天色"
         }
     }
 
@@ -79,13 +79,15 @@ public enum CircadianSky {
     }
 
     public static let keyframes: [Keyframe] = [
-        Keyframe(hour: 0.0, canvas: "#10141C", folio: "#171C27", linen: "#222938", ink: "#ECEAE4", accent: "#7ED0C2", skyWash: "#1B2740", skyGlow: "#31486E", isDark: true),
-        Keyframe(hour: 5.5, canvas: "#F4E6D8", folio: "#FBF4EC", linen: "#EBD8C6", ink: "#2A221C", accent: "#C56A3A", skyWash: "#F3C7A4", skyGlow: "#E89A72", isDark: false),
-        Keyframe(hour: 8.0, canvas: "#F4F0E6", folio: "#FCFBF7", linen: "#E8E1D2", ink: "#1A1B1E", accent: "#1E5A50", skyWash: "#D7E7F2", skyGlow: "#F2D7A4", isDark: false),
-        Keyframe(hour: 12.5, canvas: "#F6F3EC", folio: "#FCFBF8", linen: "#EDE8DD", ink: "#1A1B1E", accent: "#1E5A50", skyWash: "#D4E6F4", skyGlow: "#F6E7C2", isDark: false),
-        Keyframe(hour: 17.2, canvas: "#F3E4D4", folio: "#FBF1E6", linen: "#E8D3BE", ink: "#241C18", accent: "#B85A32", skyWash: "#F0B48A", skyGlow: "#C9788A", isDark: false),
-        Keyframe(hour: 19.6, canvas: "#1A1730", folio: "#221E3A", linen: "#2C2748", ink: "#F0EAF4", accent: "#C9A0E0", skyWash: "#3A2A58", skyGlow: "#C46B7A", isDark: true),
-        Keyframe(hour: 22.0, canvas: "#12151E", folio: "#191D28", linen: "#242A38", ink: "#ECEAE4", accent: "#7ED0C2", skyWash: "#1C2740", skyGlow: "#3A4E78", isDark: true)
+        Keyframe(hour: 0.0, canvas: "#07080C", folio: "#12151C", linen: "#1C212C", ink: "#F4EFE6", accent: "#F0A15A", skyWash: "#1A1430", skyGlow: "#C46A3A", isDark: true),
+        Keyframe(hour: 5.1, canvas: "#0C0D12", folio: "#161922", linen: "#222836", ink: "#F4EFE6", accent: "#F0A15A", skyWash: "#241C38", skyGlow: "#C46A3A", isDark: true),
+        Keyframe(hour: 6.3, canvas: "#F6E4D4", folio: "#FFF6EE", linen: "#EBD3C0", ink: "#241812", accent: "#C2410C", skyWash: "#F2B48A", skyGlow: "#E07A62", isDark: false),
+        Keyframe(hour: 8.0, canvas: "#EFE6D8", folio: "#FBF6EE", linen: "#E2D5C4", ink: "#1A1410", accent: "#C2410C", skyWash: "#F0D2B0", skyGlow: "#F2C27A", isDark: false),
+        Keyframe(hour: 12.5, canvas: "#E7E4DC", folio: "#F8F6F1", linen: "#DDD8CC", ink: "#161310", accent: "#B45309", skyWash: "#D5E4F2", skyGlow: "#F3D7A2", isDark: false),
+        Keyframe(hour: 17.2, canvas: "#F0D8C4", folio: "#FBEFE4", linen: "#E6CDB8", ink: "#241610", accent: "#C2410C", skyWash: "#F0A06A", skyGlow: "#D4657A", isDark: false),
+        Keyframe(hour: 18.7, canvas: "#E8CDB8", folio: "#F6E6D8", linen: "#E0C4AE", ink: "#241610", accent: "#C2410C", skyWash: "#E89878", skyGlow: "#C46B7A", isDark: false),
+        Keyframe(hour: 19.8, canvas: "#140E1C", folio: "#1C1428", linen: "#2A1E38", ink: "#F6EEE8", accent: "#F0A15A", skyWash: "#3A2258", skyGlow: "#E07A62", isDark: true),
+        Keyframe(hour: 22.0, canvas: "#08090E", folio: "#12151C", linen: "#1C212C", ink: "#F4EFE6", accent: "#F0A15A", skyWash: "#1C1830", skyGlow: "#C46A3A", isDark: true)
     ]
 
     public static func hourValue(at date: Date, calendar: Calendar = .current) -> Double {
@@ -96,7 +98,7 @@ public enum CircadianSky {
 
     public static func isNight(at date: Date) -> Bool {
         let hour = hourValue(at: date)
-        return hour < 6.2 || hour >= 19.15
+        return hour < 5.7 || hour >= 19.3
     }
 
     public static func interpolated(at date: Date) -> Keyframe {
@@ -258,29 +260,29 @@ public struct EditorialPalette: Sendable, Equatable {
         EditorialPalette(
             theme: .paper,
             isHighContrast: highContrast,
-            canvas: Color(hex: "#F4F0E6"),
-            folio: Color(hex: "#FCFBF7"),
-            linen: Color(hex: "#E8E1D2"),
-            ink: Color(hex: "#1A1B1E"),
-            secondaryInk: highContrast ? Color(hex: "#31353E") : Color(hex: "#4E535E"),
-            mutedInk: highContrast ? Color(hex: "#4E535E") : Color(hex: "#767B86"),
-            accent: highContrast ? Color(hex: "#15433B") : Color(hex: "#1E5A50"),
-            accentDeep: Color(hex: "#15433B"),
-            accentTint: Color(hex: "#1E5A50").opacity(highContrast ? 0.16 : 0.10),
-            codeWell: Color(hex: "#181B20"),
-            codeInk: Color(hex: "#E8ECF2"),
-            codeMuted: highContrast ? Color(hex: "#B5BCC8") : Color(hex: "#939BA8"),
-            codeAccent: Color(hex: "#74BFB2"),
-            warn: highContrast ? Color(hex: "#8A3E18") : Color(hex: "#A85328"),
-            warnTint: Color(hex: "#A85328").opacity(highContrast ? 0.14 : 0.08),
+            canvas: Color(hex: "#E8E0D4"),
+            folio: Color(hex: "#FBF6EE"),
+            linen: Color(hex: "#DDD2C2"),
+            ink: Color(hex: "#1A1410"),
+            secondaryInk: highContrast ? Color(hex: "#3A2E26") : Color(hex: "#5C4E44"),
+            mutedInk: highContrast ? Color(hex: "#5C4E44") : Color(hex: "#8A7768"),
+            accent: highContrast ? Color(hex: "#9A3412") : Color(hex: "#C2410C"),
+            accentDeep: Color(hex: "#9A3412"),
+            accentTint: Color(hex: "#C2410C").opacity(highContrast ? 0.16 : 0.10),
+            codeWell: Color(hex: "#1C1612"),
+            codeInk: Color(hex: "#F4EFE6"),
+            codeMuted: highContrast ? Color(hex: "#C4B8AA") : Color(hex: "#A89888"),
+            codeAccent: Color(hex: "#F0A15A"),
+            warn: highContrast ? Color(hex: "#9A3412") : Color(hex: "#C2410C"),
+            warnTint: Color(hex: "#C2410C").opacity(highContrast ? 0.14 : 0.08),
             fault: highContrast ? Color(hex: "#8A2222") : Color(hex: "#A63434"),
             faultTint: Color(hex: "#A63434").opacity(highContrast ? 0.14 : 0.08),
-            verified: highContrast ? Color(hex: "#1B5237") : Color(hex: "#266A4A"),
-            verifiedTint: Color(hex: "#266A4A").opacity(highContrast ? 0.14 : 0.09),
-            hairline: Color(hex: "#1A1B1E").opacity(highContrast ? 0.28 : 0.10),
-            structuralRule: Color(hex: "#1A1B1E").opacity(highContrast ? 0.48 : 0.22),
-            skyWash: Color(hex: "#D7E7F2"),
-            skyGlow: Color(hex: "#F2D7A4")
+            verified: highContrast ? Color(hex: "#0F5C56") : Color(hex: "#0F766E"),
+            verifiedTint: Color(hex: "#0F766E").opacity(highContrast ? 0.14 : 0.09),
+            hairline: Color(hex: "#1A1410").opacity(highContrast ? 0.28 : 0.10),
+            structuralRule: Color(hex: "#1A1410").opacity(highContrast ? 0.48 : 0.22),
+            skyWash: Color(hex: "#F0D2B0"),
+            skyGlow: Color(hex: "#F2C27A")
         )
     }
 
@@ -288,29 +290,29 @@ public struct EditorialPalette: Sendable, Equatable {
         EditorialPalette(
             theme: .ink,
             isHighContrast: highContrast,
-            canvas: Color(hex: "#10141C"),
-            folio: Color(hex: "#181C26"),
-            linen: Color(hex: "#232938"),
-            ink: Color(hex: "#ECEAE4"),
-            secondaryInk: highContrast ? Color(hex: "#C7CCD6") : Color(hex: "#A9AEB8"),
-            mutedInk: highContrast ? Color(hex: "#A2A8B4") : Color(hex: "#7C828E"),
-            accent: highContrast ? Color(hex: "#74BFB2") : Color(hex: "#5CA99C"),
-            accentDeep: Color(hex: "#74BFB2"),
-            accentTint: Color(hex: "#5CA99C").opacity(highContrast ? 0.22 : 0.14),
-            codeWell: Color(hex: "#0C0F14"),
-            codeInk: Color(hex: "#E8ECF2"),
-            codeMuted: highContrast ? Color(hex: "#B5BCC8") : Color(hex: "#8D95A3"),
-            codeAccent: Color(hex: "#74BFB2"),
-            warn: highContrast ? Color(hex: "#F0A277") : Color(hex: "#DF8A5D"),
-            warnTint: Color(hex: "#DF8A5D").opacity(highContrast ? 0.18 : 0.12),
+            canvas: Color(hex: "#07080C"),
+            folio: Color(hex: "#12151C"),
+            linen: Color(hex: "#1C212C"),
+            ink: Color(hex: "#F4EFE6"),
+            secondaryInk: highContrast ? Color(hex: "#E4D8CC") : Color(hex: "#C4B6A8"),
+            mutedInk: highContrast ? Color(hex: "#C4B6A8") : Color(hex: "#8E8278"),
+            accent: highContrast ? Color(hex: "#FFD0A0") : Color(hex: "#F0A15A"),
+            accentDeep: Color(hex: "#FFD0A0"),
+            accentTint: Color(hex: "#F0A15A").opacity(highContrast ? 0.22 : 0.16),
+            codeWell: Color(hex: "#050608"),
+            codeInk: Color(hex: "#F4EFE6"),
+            codeMuted: highContrast ? Color(hex: "#C4B8AA") : Color(hex: "#9A8C80"),
+            codeAccent: Color(hex: "#F0A15A"),
+            warn: highContrast ? Color(hex: "#FFD0A0") : Color(hex: "#F0A15A"),
+            warnTint: Color(hex: "#F0A15A").opacity(highContrast ? 0.18 : 0.12),
             fault: highContrast ? Color(hex: "#F19595") : Color(hex: "#E27C7C"),
             faultTint: Color(hex: "#E27C7C").opacity(highContrast ? 0.18 : 0.12),
-            verified: highContrast ? Color(hex: "#81D1A7") : Color(hex: "#65B98E"),
-            verifiedTint: Color(hex: "#65B98E").opacity(highContrast ? 0.18 : 0.12),
-            hairline: Color(hex: "#ECEAE4").opacity(highContrast ? 0.30 : 0.11),
-            structuralRule: Color(hex: "#ECEAE4").opacity(highContrast ? 0.50 : 0.24),
-            skyWash: Color(hex: "#1C2740"),
-            skyGlow: Color(hex: "#3A4E78")
+            verified: highContrast ? Color(hex: "#8AF0D4") : Color(hex: "#5EE0C0"),
+            verifiedTint: Color(hex: "#5EE0C0").opacity(highContrast ? 0.18 : 0.12),
+            hairline: Color(hex: "#F4EFE6").opacity(highContrast ? 0.30 : 0.12),
+            structuralRule: Color(hex: "#F4EFE6").opacity(highContrast ? 0.50 : 0.24),
+            skyWash: Color(hex: "#1C1830"),
+            skyGlow: Color(hex: "#C46A3A")
         )
     }
 
@@ -415,27 +417,27 @@ public extension View {
 public enum EditorialFonts {
     /// Chapter opener display title — scales with Dynamic Type `.largeTitle`.
     public static var displayTitle: Font {
-        .system(.largeTitle, design: .serif).weight(.semibold)
+        .system(.largeTitle, design: .rounded).weight(.bold)
     }
 
     /// Primary page title — scales with Dynamic Type `.title`.
     public static var chapterTitle: Font {
-        .system(.title, design: .serif).weight(.semibold)
+        .system(.title, design: .rounded).weight(.bold)
     }
 
     /// Section heading — scales with Dynamic Type `.title2`.
     public static var sectionHeading: Font {
-        .system(.title2, design: .serif).weight(.semibold)
+        .system(.title2, design: .rounded).weight(.semibold)
     }
 
     /// Secondary heading / breakout plate title — scales with Dynamic Type `.title3`.
     public static var subheading: Font {
-        .system(.title3, design: .serif).weight(.medium)
+        .system(.title3, design: .rounded).weight(.semibold)
     }
 
     /// Editorial card or callout title — scales with Dynamic Type `.headline`.
     public static var cardTitle: Font {
-        .system(.headline, design: .serif)
+        .system(.headline, design: .rounded).weight(.semibold)
     }
 
     /// Lead paragraph / epigraph — scales with Dynamic Type `.title3`.
@@ -509,10 +511,10 @@ public enum EditorialMetrics {
     public static let breakoutMaxWidth: CGFloat = 940
 
     /// Corner radius for folio plates and code wells.
-    public static let plateCornerRadius: CGFloat = 16
+    public static let plateCornerRadius: CGFloat = 28
 
     /// Corner radius for badges and tactile chips.
-    public static let chipCornerRadius: CGFloat = 10
+    public static let chipCornerRadius: CGFloat = 14
 
     /// Minimum HIG touch target size.
     public static let minTapTarget: CGFloat = 44

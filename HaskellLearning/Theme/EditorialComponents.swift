@@ -13,35 +13,26 @@ public struct EditorialLambdaMonogram: View {
     }
 
     public var body: some View {
-        let cornerRadius = max(7, size * 0.28)
-
         ZStack {
-            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+            Circle()
                 .fill(
                     LinearGradient(
-                        colors: [palette.accent.opacity(0.92), palette.accentDeep],
+                        colors: [palette.accent, palette.accentDeep],
                         startPoint: .topLeading,
                         endPoint: .bottomTrailing
                     )
                 )
 
-            RoundedRectangle(cornerRadius: max(5, cornerRadius - 2.5), style: .continuous)
-                .strokeBorder(palette.hairline, lineWidth: 0.75)
-                .padding(2.5)
+            Circle()
+                .strokeBorder(palette.folio.opacity(0.35), lineWidth: max(1.5, size * 0.06))
+                .padding(size * 0.12)
 
             Text("λ")
-                .font(.system(size: size * 0.58, weight: .semibold, design: .serif))
-                .foregroundStyle(palette.folio)
-                .baselineOffset(size * 0.02)
+                .font(.system(size: size * 0.52, weight: .bold, design: .rounded))
+                .foregroundStyle(palette.isDark ? palette.canvas : palette.folio)
         }
         .frame(width: size, height: size)
-        .overlay(
-            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                .strokeBorder(
-                    palette.accent.opacity(palette.isHighContrast ? 0.65 : 0.28),
-                    lineWidth: palette.isHighContrast ? 1.5 : 1.0
-                )
-        )
+        .shadow(color: palette.accent.opacity(0.35), radius: size * 0.18, y: size * 0.06)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("λ Haskell")
     }
@@ -53,6 +44,7 @@ public struct EditorialDirectoryLayout<Directory: View, Detail: View>: View {
     @Environment(\.editorialPalette) private var palette
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(AppStateStore.self) private var store: AppStateStore?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     public let directoryTitle: String
     public let directoryWidth: CGFloat
@@ -88,22 +80,65 @@ public struct EditorialDirectoryLayout<Directory: View, Detail: View>: View {
         return $localShowCompactDrawer
     }
 
+    private var directoryDrawerOpen: Bool {
+        if let store {
+            return isOnScreen && store.showDirectoryDrawer
+        }
+        return localShowCompactDrawer
+    }
+
+    private func setDirectoryDrawer(_ open: Bool) {
+        if let store {
+            store.showDirectoryDrawer = open
+        } else {
+            localShowCompactDrawer = open
+        }
+    }
+
     public var body: some View {
         if horizontalSizeClass == .regular {
-            HStack(spacing: 0) {
-                directory
-                    .frame(width: directoryWidth)
-                    .frame(maxHeight: .infinity)
-                    .background(palette.folio.opacity(palette.isDark ? 0.72 : 0.78))
-                    .atelierGlass(cornerRadius: 24, interactive: false)
-                    .padding(.leading, 10)
-                    .padding(.vertical, 10)
-
+            ZStack(alignment: .trailing) {
                 detail
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(Color.clear)
+
+                if directoryDrawerOpen {
+                    Color.black.opacity(palette.isDark ? 0.46 : 0.22)
+                        .onTapGesture { setDirectoryDrawer(false) }
+                        .accessibilityLabel("关闭\(directoryTitle)")
+                        .transition(.opacity)
+
+                    VStack(spacing: 0) {
+                        HStack {
+                            Spacer()
+                            Button("收起目录") {
+                                setDirectoryDrawer(false)
+                            }
+                            .font(EditorialFonts.captionProse.weight(.semibold))
+                            .foregroundStyle(palette.accent)
+                            .frame(minHeight: EditorialMetrics.minTapTarget)
+                            .accessibilityLabel("收起目录")
+                        }
+                        .padding(.horizontal, 16)
+                        .padding(.top, 4)
+
+                        directory
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    }
+                    .frame(width: max(directoryWidth, 340))
+                    .frame(maxHeight: .infinity)
+                    .background(palette.folio.opacity(palette.isDark ? 0.92 : 0.94))
+                    .atelierGlass(cornerRadius: 32, interactive: false)
+                    .padding(.vertical, 8)
+                    .padding(.trailing, 8)
+                    .transition(.move(edge: .trailing).combined(with: .opacity))
+                    .accessibilityAddTraits(.isModal)
+                }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .animation(reduceMotion ? nil : AtelierMotion.toy, value: directoryDrawerOpen)
+            .onAppear { isOnScreen = true }
+            .onDisappear { isOnScreen = false }
         } else {
             ZStack(alignment: .bottomLeading) {
                 detail
