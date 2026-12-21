@@ -1,5 +1,7 @@
 # λ Haskell — iPadOS 原生交互式学习专著（V2 Editorial Studio）
 
+本仓库另外包含一个独立的 iPad 智能家居 3D 原型，见 [`SmartHome/README.md`](SmartHome/README.md)。打开 `SmartHome/SmartHome.xcodeproj` 即可运行「栖居」。
+
 > **Learn You a Haskell for Great Good!** 出版级中文交互精读专著与纯函数式可视化实验平台 — 专为 **iPadOS 17.7.8+** 与 **Xcode 26.6** 打造的原生 SwiftUI 应用（零外部第三方包依赖，100% 离线编译与运行，ProMotion 120Hz 锁帧渲染）。
 
 ---
