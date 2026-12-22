@@ -1,8 +1,17 @@
 import SceneKit
 import UIKit
 
+final class LayoutSCNView: SCNView {
+    var onLayout: (() -> Void)?
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        onLayout?()
+    }
+}
+
 final class HomeSceneController: NSObject, SCNSceneRendererDelegate, UIGestureRecognizerDelegate {
-    let view = SCNView()
+    let view = LayoutSCNView()
     var onSelect: ((String?) -> Void)?
     var onUserOrbit: (() -> Void)?
 
@@ -17,6 +26,9 @@ final class HomeSceneController: NSObject, SCNSceneRendererDelegate, UIGestureRe
     private var lastSelected: String?
     private var vacuumAngle: Float = 0
     private var displayLinkOn = false
+    private var lastLayoutSize = CGSize.zero
+    private var userZoomed = false
+    private var overviewFraming = true
 
     override init() {
         let built = ApartmentBuilder.build()
@@ -24,6 +36,13 @@ final class HomeSceneController: NSObject, SCNSceneRendererDelegate, UIGestureRe
         index = built.1
         super.init()
         configureView()
+        view.onLayout = { [weak self] in
+            guard let self else { return }
+            let size = self.view.bounds.size
+            guard size.width > 1, size != self.lastLayoutSize else { return }
+            self.lastLayoutSize = size
+            self.applyCamera(animated: false)
+        }
         applyCamera(animated: false)
     }
 
@@ -54,21 +73,29 @@ final class HomeSceneController: NSObject, SCNSceneRendererDelegate, UIGestureRe
             pitch = 1.22
             distance = 16.8
             target = SCNVector3(0, 0, 0)
+            overviewFraming = true
+            userZoomed = false
         case .isometric:
             yaw = 0.72
             pitch = 0.88
             distance = 16.2
             target = SCNVector3(0, 0.15, 0)
+            overviewFraming = true
+            userZoomed = false
         case .living:
             yaw = 0.42
             pitch = 0.72
             distance = 8.0
             target = SCNVector3(-3.0, 0.35, -2.4)
+            overviewFraming = false
+            userZoomed = false
         case .bedroom:
             yaw = 0.95
             pitch = 0.78
             distance = 8.2
             target = SCNVector3(-3.1, 0.3, 2.8)
+            overviewFraming = false
+            userZoomed = false
         case .custom:
             break
         }
@@ -78,7 +105,9 @@ final class HomeSceneController: NSObject, SCNSceneRendererDelegate, UIGestureRe
     private func configureView() {
         view.scene = scene
         view.backgroundColor = UIColor(red: 0.05, green: 0.07, blue: 0.09, alpha: 1)
-        view.antialiasingMode = .multisampling4X
+        let phone = UIDevice.current.userInterfaceIdiom == .phone
+        view.antialiasingMode = phone ? .multisampling2X : .multisampling4X
+        view.preferredFramesPerSecond = phone ? 60 : 120
         view.autoenablesDefaultLighting = false
         view.allowsCameraControl = false
         view.isPlaying = true
@@ -150,7 +179,7 @@ final class HomeSceneController: NSObject, SCNSceneRendererDelegate, UIGestureRe
         gesture.setTranslation(.zero, in: view)
         let right = cameraNode.worldRight
         let forward = SCNVector3(-sin(yaw), 0, -cos(yaw))
-        let scale = distance * 0.0018
+        let scale = displayedDistance() * 0.0018
         target.x -= right.x * Float(delta.x) * scale
         target.z -= right.z * Float(delta.x) * scale
         target.x += forward.x * Float(delta.y) * scale
@@ -162,28 +191,48 @@ final class HomeSceneController: NSObject, SCNSceneRendererDelegate, UIGestureRe
     }
 
     @objc private func handlePinch(_ gesture: UIPinchGestureRecognizer) {
-        distance = min(22, max(5.5, distance / Float(gesture.scale)))
+        let current = displayedDistance()
+        userZoomed = true
+        overviewFraming = false
+        distance = min(40, max(5.5, current / Float(gesture.scale)))
         gesture.scale = 1
         applyCamera(animated: false)
         if gesture.state == .began { onUserOrbit?() }
     }
 
-    private func fittedDistance() -> Float {
+    private func displayedDistance() -> Float {
+        guard overviewFraming, !userZoomed else { return distance }
+        return fittedOverviewDistance()
+    }
+
+    private func fittedOverviewDistance() -> Float {
         let width = Float(max(view.bounds.width, 1))
         let height = Float(max(view.bounds.height, 1))
-        let aspect = width / height
-        return distance
+        let aspect = max(width / height, 0.35)
+        let fov = Float(cameraNode.camera?.fieldOfView ?? 48) * .pi / 180
+        let tanHalf = max(tan(fov / 2), 0.2)
+        // Isometric apartment is wider than it is tall; fit the tighter screen axis.
+        let spanWidth: Float = 14.6
+        let spanHeight: Float = 15.4
+        let byWidth = spanWidth / max(2 * tanHalf * aspect, 0.2)
+        let byHeight = spanHeight / max(2 * tanHalf, 0.2)
+        return min(38, max(11.5, max(byWidth, byHeight) * 1.02))
     }
 
     private func applyCamera(animated: Bool) {
         let clampedPitch = min(1.38, max(0.22, pitch))
-        let fitted = fittedDistance()
+        let fitted = displayedDistance()
         let x = target.x + fitted * cos(clampedPitch) * sin(yaw)
         let y = target.y + fitted * sin(clampedPitch)
         let z = target.z + fitted * cos(clampedPitch) * cos(yaw)
+        // Short landscape viewports crop the near corner; lift the framed apartment.
+        var framedTarget = self.target
+        if overviewFraming, !userZoomed, view.bounds.height > 1, view.bounds.height < 560 {
+            framedTarget.y -= 1.35
+        }
         let update = {
             self.cameraNode.position = SCNVector3(x, y, z)
-            self.cameraNode.look(at: self.target)
+            self.cameraNode.look(at: framedTarget)
         }
         if animated {
             SCNTransaction.begin()

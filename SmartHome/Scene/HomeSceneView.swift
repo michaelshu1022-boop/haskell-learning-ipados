@@ -1,5 +1,6 @@
 import SwiftUI
 import SceneKit
+import UIKit
 
 struct HomeSceneView: UIViewRepresentable {
     @Bindable var store: HomeStore
@@ -9,12 +10,12 @@ struct HomeSceneView: UIViewRepresentable {
     }
 
     func makeUIView(context: Context) -> SCNView {
-        let container = SCNView()
-        container.backgroundColor = UIColor(red: 0.05, green: 0.07, blue: 0.09, alpha: 1)
-        context.coordinator.controller.attach(to: container)
+        let sceneView = context.coordinator.controller.view
+        sceneView.backgroundColor = UIColor(red: 0.05, green: 0.07, blue: 0.09, alpha: 1)
         context.coordinator.controller.onSelect = { [weak store] id in
             DispatchQueue.main.async {
-                store?.select(id)
+                let phone = UIDevice.current.userInterfaceIdiom == .phone
+                store?.select(id, presentInspector: !phone)
             }
         }
         context.coordinator.controller.onUserOrbit = { [weak store] in
@@ -23,13 +24,12 @@ struct HomeSceneView: UIViewRepresentable {
             }
         }
         context.coordinator.sync(from: store, forceCamera: true)
-        return container
+        return sceneView
     }
 
     func updateUIView(_ uiView: SCNView, context: Context) {
         context.coordinator.store = store
         context.coordinator.sync(from: store, forceCamera: false)
-        context.coordinator.controller.view.frame = uiView.bounds
         context.coordinator.controller.relayout()
     }
 

@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 struct DeviceInspectorView: View {
     @Environment(HomeStore.self) private var store
@@ -46,7 +47,11 @@ struct DeviceInspectorView: View {
             }
             Spacer()
             Button {
-                store.select(nil)
+                if UIDevice.current.userInterfaceIdiom == .phone {
+                    store.inspectorPresented = false
+                } else {
+                    store.select(nil)
+                }
             } label: {
                 Image(systemName: "xmark")
                     .font(.body.weight(.semibold))
@@ -71,7 +76,7 @@ struct DeviceInspectorView: View {
                 Text(device.statusText)
                     .font(.headline)
                     .foregroundStyle(HomeTheme.text)
-                Text("点选 3D 模型或左侧列表即可切换设备")
+                Text("点选 3D 模型或设备列表即可切换")
                     .font(.caption)
                     .foregroundStyle(HomeTheme.muted)
             }
@@ -130,7 +135,8 @@ struct DeviceInspectorView: View {
             Text("模式")
                 .font(.caption)
                 .foregroundStyle(HomeTheme.muted)
-            HStack {
+            ScrollView(.horizontal, showsIndicators: false) {
+              HStack {
                 ForEach(["制冷", "制热", "送风", "睡眠"], id: \.self) { mode in
                     Button(mode) {
                         store.update(device.id) {
@@ -146,6 +152,7 @@ struct DeviceInspectorView: View {
                     .clipShape(Capsule())
                     .buttonStyle(.plain)
                 }
+              }
             }
         }
     }
@@ -186,7 +193,7 @@ struct DeviceInspectorView: View {
             Text("住宅总览")
                 .font(.title3.weight(.semibold))
                 .foregroundStyle(HomeTheme.text)
-            Text("在 3D 户型里点选金色标记，或从左侧列表选择设备。旋转、平移和缩放都可以用手指完成。")
+            Text("在 3D 户型里点选设备，或从设备列表进入控制。旋转、平移和缩放都可以用手指完成。")
                 .font(.subheadline)
                 .foregroundStyle(HomeTheme.muted)
             stat("在线设备", "\(store.devices.count)")

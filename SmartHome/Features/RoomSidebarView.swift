@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 struct RoomSidebarView: View {
     @Environment(HomeStore.self) private var store
@@ -35,31 +36,17 @@ struct RoomSidebarView: View {
                 LazyVStack(spacing: 8) {
                     ForEach(store.visibleDevices) { device in
                         Button {
-                            store.select(device.id)
+                            store.select(device.id, presentInspector: UIDevice.current.userInterfaceIdiom != .phone)
                         } label: {
-                            HStack(spacing: 12) {
-                                Image(systemName: device.kind.symbol)
-                                    .frame(width: 28)
-                                    .foregroundStyle(device.accent)
-                                VStack(alignment: .leading, spacing: 3) {
-                                    Text(device.name)
-                                        .font(.subheadline.weight(.semibold))
-                                        .foregroundStyle(HomeTheme.text)
-                                    Text("\(device.room.title) · \(device.statusText)")
-                                        .font(.caption)
-                                        .foregroundStyle(HomeTheme.muted)
-                                }
-                                Spacer()
-                                Circle()
-                                    .fill(device.isActive ? HomeTheme.mint : Color.white.opacity(0.18))
-                                    .frame(width: 8, height: 8)
-                            }
-                            .padding(12)
-                            .background(store.selectedDeviceID == device.id ? HomeTheme.gold.opacity(0.14) : HomeTheme.panelRaised)
-                            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            deviceRow(device)
                         }
                         .buttonStyle(.plain)
                         .hoverEffect(.highlight)
+                        .contextMenu {
+                            Button(device.kind == .curtain || device.kind == .doorLock || device.kind == .refrigerator ? "切换" : (device.isActive ? "关闭" : "打开")) {
+                                store.togglePower(device.id)
+                            }
+                        }
                     }
                 }
                 .padding(.horizontal, 12)
@@ -68,6 +55,29 @@ struct RoomSidebarView: View {
         }
         .background(HomeTheme.panel)
         .overlay(alignment: .trailing) { HomeTheme.line.frame(width: 1) }
+    }
+
+    private func deviceRow(_ device: SmartDevice) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: device.kind.symbol)
+                .frame(width: 28)
+                .foregroundStyle(device.accent)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(device.name)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(HomeTheme.text)
+                Text("\(device.room.title) · \(device.statusText)")
+                    .font(.caption)
+                    .foregroundStyle(HomeTheme.muted)
+            }
+            Spacer()
+            Circle()
+                .fill(device.isActive ? HomeTheme.mint : Color.white.opacity(0.18))
+                .frame(width: 8, height: 8)
+        }
+        .padding(12)
+        .background(store.selectedDeviceID == device.id ? HomeTheme.gold.opacity(0.14) : HomeTheme.panelRaised)
+        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 
     private func roomChip(_ room: RoomID?, title: String) -> some View {
