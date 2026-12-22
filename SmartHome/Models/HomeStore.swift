@@ -27,11 +27,13 @@ final class HomeStore {
         devices.first { $0.id == id }
     }
 
-    func select(_ id: String?) {
+    func select(_ id: String?, presentInspector: Bool = true) {
         selectedDeviceID = id
         if id != nil {
-            inspectorPresented = true
+            inspectorPresented = presentInspector
             UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        } else {
+            inspectorPresented = false
         }
     }
 
