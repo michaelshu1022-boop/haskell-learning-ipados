@@ -2582,7 +2582,7 @@
     "stageLabel": "第三阶段 · 类型抽象与代数结构",
     "difficulty": "进阶",
     "readingMinutes": 25,
-    "summary": "纯函数要求相同输入永远产生相同输出且不修改外部世界，这让初学者常常困惑 Haskell 如何读取输入、操作文件或生成随机数。学完本章后，你能将 IO a 理解为可组合的动作描述，划清纯函数核心与薄 IO 外壳的边界，正确使用 do 块、return、withFile/interact、显式随机状态与 ByteString。",
+    "summary": "纯函数要求相同输入永远产生相同输出且不修改外部世界，这让初学者常常困惑 Haskell 如何读取输入、操作文件或生成随机数。学完本章后，你能将 IO a 理解为可组合的动作描述，划清纯函数核心与薄 IO 外壳的边界，正确使用 do 块、return、withFile/interact、显式随机状态与 ByteString。（学习导航：本章先将 IO 与 do 块当作“顺序动作配方”掌握实战写法，暂不展开抽象 Monad 定律，待第 12 章再回头揭晓其统一本质。）",
     "epigraph": {
       "quote": "Haskell 并不消灭副作用；它用 IO 类型筑起一道类型安全的玻璃墙，把纯净逻辑与真实世界清晰隔开。",
       "source": "Learn You a Haskell for Great Good! · Ch.9"

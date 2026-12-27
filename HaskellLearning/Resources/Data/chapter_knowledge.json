@@ -36,13 +36,9 @@
       }
     ],
     "relatedReductionIds": [
-      "lazy-sharing",
-      "infinite-fibs"
+      "lazy-sharing"
     ],
-    "relatedTypeclassIds": [
-      "Eq",
-      "Ord"
-    ],
+    "relatedTypeclassIds": [],
     "mentalModel": {
       "title": "程序即数学等式，求值即按需化简",
       "analogy": "把 Haskell 程序想象成一张由纯公式构成的电子表格：单元格之间只有永恒依赖关系，没有“先改 A 再改 B”的时间线；只有当你真正查看某个格子时，它才按需算一次并永久缓存结果。",
@@ -82,7 +78,15 @@
         "concept": "纯组件与 useMemo 记忆化",
         "comparison": "React 要求渲染函数保持纯粹无副作用；Haskell 在编译器层面把这种纯度推广至整个程序。"
       }
-    ]
+    ],
+    "advancedReductionIds": [
+      "infinite-fibs"
+    ],
+    "advancedTypeclassIds": [
+      "Eq",
+      "Ord"
+    ],
+    "recommendedHoleIds": []
   },
   {
     "chapterId": 2,
@@ -120,13 +124,9 @@
       }
     ],
     "relatedReductionIds": [
-      "lazy-sharing",
-      "currying-compose"
+      "lazy-sharing"
     ],
-    "relatedTypeclassIds": [
-      "Eq",
-      "Ord"
-    ],
+    "relatedTypeclassIds": [],
     "mentalModel": {
       "title": "列表是可按需展开的不可变单向流",
       "analogy": "把 [a] 想象成一条装在惰性弹匣里的同型号车厢队列：头部 (:) 追加只需瞬间扣上一节新车厢并共享整条旧列车；而元组 (a, b) 则是栏位固定、每栏类型独立的精密仪表盘。",
@@ -161,7 +161,15 @@
         "concept": "Array vs Tuple 与 LazySequence",
         "comparison": "Swift 的元组同样是定长异构积类型；而数组 [T] 是连续内存，对应 Haskell 生产中的 Data.Vector 而非单链表 [a]。"
       }
-    ]
+    ],
+    "advancedReductionIds": [
+      "currying-compose"
+    ],
+    "advancedTypeclassIds": [
+      "Eq",
+      "Ord"
+    ],
+    "recommendedHoleIds": []
   },
   {
     "chapterId": 3,
@@ -198,19 +206,15 @@
         "code": "-- fromIntegral 将任意 Integral 提升为通用 Num\naverage :: [Int] -> Double\naverage xs = fromIntegral (sum xs) / fromIntegral (length xs)"
       }
     ],
-    "relatedReductionIds": [
-      "currying-compose"
-    ],
+    "relatedReductionIds": [],
     "relatedTypeclassIds": [
       "Eq",
-      "Ord",
-      "Semigroup",
-      "Monoid"
+      "Ord"
     ],
     "mentalModel": {
       "title": "类型是编译期的形式化契约，Typeclass 是代数协议",
       "analogy": "如果把函数比作精密齿轮，类型签名就是游标卡尺上的齿距规格，Hindley-Milner 类型推导自动检查所有啮合接口；而 Typeclass 就像“支持相等比较”或“可排序”的行业标准认证。",
-      "coreFormula": "值 (42)  ::  类型 (Int)  ::  种类 (*)",
+      "coreFormula": "值 (42)  ::  类型 (Int)   ·   Eq a => a -> a -> Bool",
       "whyItMatters": "读懂多态类型签名与约束箭头 (=>) 后，往往只需看一眼函数签名就能推断出它的核心实现，甚至在编码前就让编译器排除整类逻辑错误。"
     },
     "keyLaws": [
@@ -225,9 +229,9 @@
         "meaning": "自定义 Eq 实例必须构成数学等价关系，否则去重、查表与集合运算会全面失真。"
       },
       {
-        "name": "Kind 层级归约规则",
-        "formula": "Either :: * -> * -> *  ⇒  Either String :: * -> *",
-        "meaning": "类型构造子像函数一样支持部分应用，这是写 Functor (Either e) 等高阶实例的前提。"
+        "name": "约束传播与显式数值转换律",
+        "formula": "fromIntegral :: (Integral a, Num b) => a -> b   ·   (==) :: Eq a => a -> a -> Bool",
+        "meaning": "Haskell 绝不隐式强转整数与浮点，且内部调用的 Typeclass 约束（如 Eq/Ord）会自动沿函数签名向上传播。"
       }
     ],
     "engineeringBridge": [
@@ -246,7 +250,15 @@
         "concept": "泛型约束与结构化类型",
         "comparison": "TypeScript 缺少内建高阶类型类自动派发，往往需要显式传入比较器或策略对象；Haskell 编译器会自动帮你传递 Typeclass 词典。"
       }
-    ]
+    ],
+    "advancedReductionIds": [
+      "currying-compose"
+    ],
+    "advancedTypeclassIds": [
+      "Semigroup",
+      "Monoid"
+    ],
+    "recommendedHoleIds": []
   },
   {
     "chapterId": 4,
@@ -291,10 +303,7 @@
         "body": "如果模式匹配漏掉了某个构造子（例如只写了 f (x:xs) 没写 f []），程序编译时默认只给警告或静默通过，运行期却会抛出 Non-exhaustive patterns 异常。工程中务必打开 -Wincomplete-patterns 让 GHC 帮你静态证明穷尽性。"
       }
     ],
-    "relatedReductionIds": [
-      "adt-zipper",
-      "currying-compose"
-    ],
+    "relatedReductionIds": [],
     "relatedTypeclassIds": [
       "Eq",
       "Ord"
@@ -333,7 +342,13 @@
         "concept": "match 表达式与 @ 绑定",
         "comparison": "Rust 的 match 同样是返回值表达式，且其 xs @ [first, ..] 语法直接承袭自 Haskell 的 as-pattern。"
       }
-    ]
+    ],
+    "advancedReductionIds": [
+      "adt-zipper",
+      "currying-compose"
+    ],
+    "advancedTypeclassIds": [],
+    "recommendedHoleIds": []
   },
   {
     "chapterId": 5,
@@ -368,8 +383,7 @@
     ],
     "relatedTypeclassIds": [
       "Eq",
-      "Ord",
-      "Foldable"
+      "Ord"
     ],
     "mentalModel": {
       "title": "用数学归纳法替代可变循环，用共递归生成无限流",
@@ -405,7 +419,12 @@
         "concept": "@tailrec 与 LazyList / lazy-seq",
         "comparison": "JVM 函数式语言需要显式标记尾递归与惰性序列构造器；Haskell 原生提供无限惰性流与 GHC Core 尾调用优化。"
       }
-    ]
+    ],
+    "advancedReductionIds": [],
+    "advancedTypeclassIds": [
+      "Foldable"
+    ],
+    "recommendedHoleIds": []
   },
   {
     "chapterId": 6,
@@ -447,9 +466,7 @@
       "currying-compose"
     ],
     "relatedTypeclassIds": [
-      "Foldable",
-      "Category",
-      "Semigroup"
+      "Category"
     ],
     "mentalModel": {
       "title": "函数是一等积木：柯里化拆解参数，fold 统摄所有循环",
@@ -490,6 +507,17 @@
         "concept": "Iterator::fold / try_fold 与零成本融合",
         "comparison": "Rust 的迭代器链在编译期单态化消除中间分配，与 Haskell 借 Functor/foldr 融合定律达成异曲同工之妙。"
       }
+    ],
+    "advancedReductionIds": [],
+    "advancedTypeclassIds": [
+      "Foldable",
+      "Semigroup"
+    ],
+    "recommendedHoleIds": [
+      "hole-filter",
+      "hole-zipwith",
+      "hole-foldr",
+      "hole-foldr-cons"
     ]
   },
   {
@@ -532,9 +560,7 @@
       "currying-compose"
     ],
     "relatedTypeclassIds": [
-      "Ord",
-      "Foldable",
-      "Monoid"
+      "Ord"
     ],
     "mentalModel": {
       "title": "用限定命名空间隔离冲突，用精准容器替代通用列表",
@@ -565,7 +591,13 @@
         "concept": "持久化不可变集合（Persistent HashMap / Vector）",
         "comparison": "结构共享（Structural Sharing）使不可变 Map 插入新键只需复制 O(log n) 路径节点，无需深拷贝整棵树。"
       }
-    ]
+    ],
+    "advancedReductionIds": [],
+    "advancedTypeclassIds": [
+      "Foldable",
+      "Monoid"
+    ],
+    "recommendedHoleIds": []
   },
   {
     "chapterId": 8,
@@ -618,14 +650,10 @@
         "body": "只导出类型名（如 Email）而不导出原始数据构造子，同时提供一个返回 Maybe Email 或 Either Error Email 的校验构造入口。一旦拿到 Email 类型的值，整个程序其余所有函数都无需重复校验合法性。"
       }
     ],
-    "relatedReductionIds": [
-      "adt-zipper"
-    ],
+    "relatedReductionIds": [],
     "relatedTypeclassIds": [
       "Eq",
-      "Ord",
-      "Functor",
-      "Bifunctor"
+      "Ord"
     ],
     "mentalModel": {
       "title": "用“和与积”的代数算术，把业务规则直接刻进类型里",
@@ -648,6 +676,11 @@
         "name": "Functor / Typeclass 实例一致性",
         "formula": "deriving (Eq, Ord, Show, Functor)   （编译器自动生成合法实例）",
         "meaning": "优先利用 GHC deriving 机制生成标准类型类实例，减少手写样板并确保定律成立。"
+      },
+      {
+        "name": "Kind 层级归约规则",
+        "formula": "Either :: * -> * -> *   ⇒   Either String :: * -> *   ⇒   Either String Int :: *",
+        "meaning": "类型构造子同样支持柯里化部分应用：只有 Kind 为 * -> * 的类型构造子（如 Maybe、Either e）才能实例化 Functor。"
       }
     ],
     "engineeringBridge": [
@@ -666,6 +699,17 @@
         "concept": "可辨识联合类型（Discriminated Unions）",
         "comparison": "TS 需要手工加 kind: \"paid\" | \"shipped\" 标签字段模拟和类型；Haskell 原生内建零样板的构造子标签与穷尽模式匹配。"
       }
+    ],
+    "advancedReductionIds": [
+      "adt-zipper"
+    ],
+    "advancedTypeclassIds": [
+      "Functor",
+      "Bifunctor"
+    ],
+    "recommendedHoleIds": [
+      "hole-either",
+      "hole-fmap-maybe"
     ]
   },
   {
@@ -704,14 +748,9 @@
       }
     ],
     "relatedReductionIds": [
-      "monad-desugar",
       "lazy-sharing"
     ],
-    "relatedTypeclassIds": [
-      "Functor",
-      "Applicative",
-      "Monad"
-    ],
+    "relatedTypeclassIds": [],
     "mentalModel": {
       "title": "IO a 不是“执行副作用”，而是“一张纯函数拼装的行动蓝图”",
       "analogy": "把 IO String 想象成一份烹饪菜谱而不是已经下锅炒熟的菜：你可以在纯函数世界里随意复制、传递、用 (>>=) 拼接两份菜谱，直到 main 交给 GHC 运行时厨师，副作用才在程序边界真正发生。",
@@ -746,7 +785,16 @@
         "concept": "async/await 与结构化并发边界",
         "comparison": "Swift 通过 async 标记隔离异步效应；Haskell 的 IO 类型隔离更为彻底——不仅隔离异步，还隔离一切磁盘、网络、随机数与可变引用。"
       }
-    ]
+    ],
+    "advancedReductionIds": [
+      "monad-desugar"
+    ],
+    "advancedTypeclassIds": [
+      "Functor",
+      "Applicative",
+      "Monad"
+    ],
+    "recommendedHoleIds": []
   },
   {
     "chapterId": 10,
@@ -787,11 +835,7 @@
       "fold-comparison",
       "infinite-fibs"
     ],
-    "relatedTypeclassIds": [
-      "Foldable",
-      "Monoid",
-      "Semigroup"
-    ],
+    "relatedTypeclassIds": [],
     "mentalModel": {
       "title": "先定义干净的数据变换流水线，再用 fold 驱动状态演进",
       "analogy": "面对复杂算法题（如逆波兰求值或最短路径规划），不要急着声明全局可变数组，而是把“每读入一个输入项，如何把旧摘要变成新摘要”写成一个纯步进函数，剩下的全部交给 foldl'。",
@@ -821,7 +865,14 @@
         "concept": "Scan / Fold 流式聚合管道",
         "comparison": "把输入切分为 Token 流后用纯状态转换器折叠，使同一套业务算法无缝复用于批处理与实时流处理。"
       }
-    ]
+    ],
+    "advancedReductionIds": [],
+    "advancedTypeclassIds": [
+      "Foldable",
+      "Monoid",
+      "Semigroup"
+    ],
+    "recommendedHoleIds": []
   },
   {
     "chapterId": 11,
@@ -867,7 +918,6 @@
       }
     ],
     "relatedReductionIds": [
-      "monad-desugar",
       "fold-comparison",
       "applicative-validation",
       "functor-fusion"
@@ -919,6 +969,18 @@
         "concept": "可并行分治归约（Monoid Aggregation）",
         "comparison": "Spark / Flink 的分布式聚合要求合并算子满足结合律与单位元——这正是 Haskell 的 Monoid 公理！"
       }
+    ],
+    "advancedReductionIds": [
+      "monad-desugar"
+    ],
+    "advancedTypeclassIds": [],
+    "recommendedHoleIds": [
+      "hole-applicative",
+      "hole-lifta2-maybe",
+      "hole-foldmap",
+      "hole-contramap-or-comonad",
+      "hole-traverse-maybe",
+      "hole-bimap-either"
     ]
   },
   {
@@ -950,6 +1012,13 @@
       }
     ],
     "deepInsights": [
+      {
+        "title": "回看第 09 章：原来你早就写过 IO Monad！",
+        "tag": "章节贯通",
+        "source": "LYAH Ch 09 → Ch 12 衔接",
+        "body": "第 9 章初学 IO 时，我们将 do 块与 return 当作“顺序动作配方”来建立直觉。现在学完 Monad 后回头再看：IO 并没有任何特殊语法特权——do { name <- getLine; putStrLn (\"Hi, \" ++ name) } 完全按同一套 Monad 规则脱糖为 getLine >>= (\\name -> putStrLn (\"Hi, \" ++ name))，而第 9 章里用过的 return 也正是 Monad 的 pure。",
+        "code": "-- 第 9 章的 do 记法与第 12 章的 (>>=) 完全统一：\ndo { name <- getLine; putStrLn (\"Hi, \" ++ name) }\n-- 等价于：\ngetLine >>= (\\name -> putStrLn (\"Hi, \" ++ name))"
+      },
       {
         "title": "return 不是提前退出控制流，且 fail 已移入独立的 MonadFail",
         "tag": "常见误区",
@@ -1013,6 +1082,12 @@
         "concept": "Promise.then / async-await 与 Array.flatMap",
         "comparison": "async/await 如同特化版的 do 语法，而 Array.prototype.flatMap 则是 List Monad 的 (>>=) 映射与展平。"
       }
+    ],
+    "advancedReductionIds": [],
+    "advancedTypeclassIds": [],
+    "recommendedHoleIds": [
+      "hole-monad-bind",
+      "hole-kleisli-fish"
     ]
   },
   {
@@ -1114,6 +1189,11 @@
         "concept": "ReaderT Env IO 设计模式",
         "comparison": "现代 Haskell 生产服务（如 Servant/Yesod 后端）广泛以 ReaderT Env IO 为主干，配合 STM TVar 兼顾并发性能与类型清晰。"
       }
+    ],
+    "advancedReductionIds": [],
+    "advancedTypeclassIds": [],
+    "recommendedHoleIds": [
+      "hole-state-modify"
     ]
   },
   {
@@ -1197,6 +1277,9 @@
         "concept": "StackSet 聚焦工作区导航",
         "comparison": "著名 Haskell 平铺窗口管理器 XMonad 直接使用非空列表 Zipper 管理当前焦点窗口与左右窗口栈，并在 QuickCheck 下形式化验证不变量。"
       }
-    ]
+    ],
+    "advancedReductionIds": [],
+    "advancedTypeclassIds": [],
+    "recommendedHoleIds": []
   }
 ]

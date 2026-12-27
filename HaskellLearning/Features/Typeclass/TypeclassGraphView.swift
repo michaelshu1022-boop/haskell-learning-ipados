@@ -156,16 +156,32 @@ public struct TypeclassGraphView: View {
         }
         .onAppear {
             initializeIfNeeded()
+            if let requestedHole = store.selectedTypedHoleId {
+                selectedHoleId = requestedHole
+                activeTab = .typedHoles
+            }
         }
         .onChange(of: repository.isCoreLoaded) { _, loaded in
             if loaded {
                 initializeIfNeeded()
+                if let requestedHole = store.selectedTypedHoleId {
+                    selectedHoleId = requestedHole
+                    activeTab = .typedHoles
+                }
             }
         }
         .onChange(of: store.selectedTypeclassId) { _, newId in
             recomputeLineageCache(for: newId)
             if newId != nil && activeTab != .lattice {
                 activeTab = .lattice
+            }
+        }
+        .onChange(of: store.selectedTypedHoleId) { _, newHoleId in
+            if let newHoleId {
+                selectedHoleId = newHoleId
+                if activeTab != .typedHoles {
+                    activeTab = .typedHoles
+                }
             }
         }
     }

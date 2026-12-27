@@ -198,6 +198,10 @@ public final class CurriculumRepository {
         typeclassClustersById[id]
     }
 
+    public func typedHole(id: String) -> TypedHoleChallenge? {
+        typeclassGraph.typedHoles.first { $0.id == id }
+    }
+
     public func fpPattern(id: String) -> FPPatternItem? {
         fpPatternsById[id]
     }

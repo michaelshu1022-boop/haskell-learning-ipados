@@ -354,6 +354,9 @@ public struct ChapterKnowledge: Codable, Hashable, Sendable, Identifiable {
     public let deepInsights: [DeepInsightItem]
     public let relatedReductionIds: [String]
     public let relatedTypeclassIds: [String]
+    public let advancedReductionIds: [String]
+    public let advancedTypeclassIds: [String]
+    public let recommendedHoleIds: [String]
     public let mentalModel: ChapterMentalModel?
     public let keyLaws: [ChapterKeyLaw]
     public let engineeringBridge: [EngineeringBridgeItem]
@@ -366,6 +369,9 @@ public struct ChapterKnowledge: Codable, Hashable, Sendable, Identifiable {
         case deepInsights
         case relatedReductionIds
         case relatedTypeclassIds
+        case advancedReductionIds
+        case advancedTypeclassIds
+        case recommendedHoleIds
         case mentalModel
         case keyLaws
         case engineeringBridge
@@ -377,6 +383,9 @@ public struct ChapterKnowledge: Codable, Hashable, Sendable, Identifiable {
         deepInsights: [DeepInsightItem] = [],
         relatedReductionIds: [String] = [],
         relatedTypeclassIds: [String] = [],
+        advancedReductionIds: [String] = [],
+        advancedTypeclassIds: [String] = [],
+        recommendedHoleIds: [String] = [],
         mentalModel: ChapterMentalModel? = nil,
         keyLaws: [ChapterKeyLaw] = [],
         engineeringBridge: [EngineeringBridgeItem] = []
@@ -386,6 +395,9 @@ public struct ChapterKnowledge: Codable, Hashable, Sendable, Identifiable {
         self.deepInsights = deepInsights
         self.relatedReductionIds = relatedReductionIds
         self.relatedTypeclassIds = relatedTypeclassIds
+        self.advancedReductionIds = advancedReductionIds
+        self.advancedTypeclassIds = advancedTypeclassIds
+        self.recommendedHoleIds = recommendedHoleIds
         self.mentalModel = mentalModel
         self.keyLaws = keyLaws
         self.engineeringBridge = engineeringBridge
@@ -398,6 +410,9 @@ public struct ChapterKnowledge: Codable, Hashable, Sendable, Identifiable {
         self.deepInsights = try container.decodeIfPresent([DeepInsightItem].self, forKey: .deepInsights) ?? []
         self.relatedReductionIds = try container.decodeIfPresent([String].self, forKey: .relatedReductionIds) ?? []
         self.relatedTypeclassIds = try container.decodeIfPresent([String].self, forKey: .relatedTypeclassIds) ?? []
+        self.advancedReductionIds = try container.decodeIfPresent([String].self, forKey: .advancedReductionIds) ?? []
+        self.advancedTypeclassIds = try container.decodeIfPresent([String].self, forKey: .advancedTypeclassIds) ?? []
+        self.recommendedHoleIds = try container.decodeIfPresent([String].self, forKey: .recommendedHoleIds) ?? []
         self.mentalModel = try container.decodeIfPresent(ChapterMentalModel.self, forKey: .mentalModel)
         self.keyLaws = try container.decodeIfPresent([ChapterKeyLaw].self, forKey: .keyLaws) ?? []
         self.engineeringBridge = try container.decodeIfPresent([EngineeringBridgeItem].self, forKey: .engineeringBridge) ?? []

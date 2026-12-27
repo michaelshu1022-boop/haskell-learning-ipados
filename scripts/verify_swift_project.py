@@ -596,10 +596,62 @@ def audit_resources(repo_root: Path, referenced_lotties: Set[str], report: Audit
                         f"animations_manifest.json references missing/empty video '{video_path.relative_to(repo_root)}'"
                     )
 
-    if not any("Resources/" in e or "Lottie" in e or "typeclass_graph" in e or "hackage_index" in e for e in report.errors):
+    # Validate curriculum progression & cross-reference integrity (zero unisolated forward references)
+    ck_data = parsed_datasets.get("chapter_knowledge.json")
+    red_data = parsed_datasets.get("reduction_scenarios.json")
+    ch_data = parsed_datasets.get("chapters.json")
+    fc_data = parsed_datasets.get("flashcards.json")
+    if isinstance(ck_data, list) and isinstance(red_data, list) and isinstance(tc_graph, dict):
+        red_ch = {r["id"]: r.get("relatedChapterId", 999) for r in red_data if isinstance(r, dict) and "id" in r}
+        tc_ch = {n["id"]: n.get("chapterId", 999) for n in tc_graph.get("nodes", []) if isinstance(n, dict) and "id" in n}
+        hole_ids = {h["id"] for h in tc_graph.get("typedHoles", []) if isinstance(h, dict) and "id" in h}
+
+        for entry in ck_data:
+            cid = entry.get("chapterId", 0)
+            for rid in entry.get("relatedReductionIds", []):
+                if rid not in red_ch:
+                    report.error(f"chapter_knowledge.json Ch {cid}: dangling relatedReductionId '{rid}'")
+                elif red_ch[rid] > cid:
+                    report.error(
+                        f"chapter_knowledge.json Ch {cid}: forward ref relatedReductionId '{rid}' (belongs to Ch {red_ch[rid]})"
+                    )
+            for rid in entry.get("advancedReductionIds", []):
+                if rid not in red_ch:
+                    report.error(f"chapter_knowledge.json Ch {cid}: dangling advancedReductionId '{rid}'")
+            for tid in entry.get("relatedTypeclassIds", []):
+                if tid not in tc_ch:
+                    report.error(f"chapter_knowledge.json Ch {cid}: dangling relatedTypeclassId '{tid}'")
+                elif tc_ch[tid] > cid:
+                    report.error(
+                        f"chapter_knowledge.json Ch {cid}: forward ref relatedTypeclassId '{tid}' (belongs to Ch {tc_ch[tid]})"
+                    )
+            for tid in entry.get("advancedTypeclassIds", []):
+                if tid not in tc_ch:
+                    report.error(f"chapter_knowledge.json Ch {cid}: dangling advancedTypeclassId '{tid}'")
+            for hid in entry.get("recommendedHoleIds", []):
+                if hid not in hole_ids:
+                    report.error(f"chapter_knowledge.json Ch {cid}: dangling recommendedHoleId '{hid}'")
+
+    if isinstance(ch_data, list):
+        for ch in ch_data:
+            cid = ch.get("id")
+            for idx, ex in enumerate(ch.get("exercises", []), start=1):
+                if not ex.get("isConceptual") and not (ex.get("expectedOutput") or "").strip():
+                    report.error(f"chapters.json Ch {cid} Exercise {idx}: missing expectedOutput")
+
+    if isinstance(fc_data, list):
+        for card in fc_data:
+            if (card.get("expectedOutput") or "").strip() and not (card.get("backCode") or "").strip():
+                report.error(f"flashcards.json {card.get('id')}: expectedOutput present without backCode")
+
+    if not any(
+        k in e
+        for e in report.errors
+        for k in ("Resources/", "Lottie", "typeclass_graph", "hackage_index", "chapter_knowledge", "chapters.json", "flashcards.json")
+    ):
         report.ok(
-            f"Bundled V2 resources validated ({len(data_jsons)} Data JSONs, {len(lottie_jsons)} Lottie JSONs, "
-            f"{len(referenced_lotties)} Swift Lottie refs matched, 0 legacy JS/H-99 files)"
+            f"Bundled V2 resources & progression rules validated ({len(data_jsons)} Data JSONs, {len(lottie_jsons)} Lottie JSONs, "
+            f"{len(referenced_lotties)} Swift Lottie refs matched, 0 forward-ref leaks, 0 legacy JS/H-99 files)"
         )
 
 
