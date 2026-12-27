@@ -7,7 +7,7 @@ private enum FlashcardDeckSelection: Hashable {
     case all
     case due
     case mastered
-    case stage(Int) // 1...4
+    case stage(Int) // 1...5
 
     var title: String {
         switch self {
@@ -16,8 +16,9 @@ private enum FlashcardDeckSelection: Hashable {
         case .mastered: return "已掌握"
         case .stage(1): return "第一阶段 · 纯函数基石"
         case .stage(2): return "第二阶段 · 类型与函数构造"
-        case .stage(3): return "第三阶段 · 代数抽象与效应世界"
+        case .stage(3): return "第三阶段 · 类型抽象与代数结构"
         case .stage(4): return "第四阶段 · Monad 家族与不可变结构"
+        case .stage(5): return "第五阶段 · 现代工程与进阶专题"
         default: return "全部卡片"
         }
     }
@@ -26,8 +27,9 @@ private enum FlashcardDeckSelection: Hashable {
         switch self {
         case .stage(1): return "纯函数基石"
         case .stage(2): return "类型与函数构造"
-        case .stage(3): return "代数抽象与效应"
+        case .stage(3): return "类型抽象与代数"
         case .stage(4): return "Monad 与不可变结构"
+        case .stage(5): return "工程与进阶选修"
         default: return title
         }
     }
@@ -232,7 +234,7 @@ public struct FlashcardsStudyView: View {
                     VStack(alignment: .leading, spacing: 4) {
                         directorySectionLabel("按学习阶段分组")
 
-                        ForEach(1...4, id: \.self) { stageNum in
+                        ForEach(1...5, id: \.self) { stageNum in
                             let deck = FlashcardDeckSelection.stage(stageNum)
                             let stageCards = allCards.filter { stageNumber(for: $0) == stageNum }
                             let stageMastered = stageCards.filter { (store.flashcardMastery[$0.id] ?? 0) == 3 }.count
@@ -937,14 +939,15 @@ public struct FlashcardsStudyView: View {
     }
 
     private func stageNumber(for card: FlashcardItem) -> Int {
+        if card.stageLabel.contains("第五阶段") || card.stageLabel.contains("进阶专题") { return 5 }
         if card.stageLabel.contains("第一阶段") { return 1 }
         if card.stageLabel.contains("第二阶段") { return 2 }
         if card.stageLabel.contains("第三阶段") { return 3 }
         if card.stageLabel.contains("第四阶段") { return 4 }
         switch card.chapterId {
         case 1...2: return 1
-        case 3...6: return 2
-        case 7...10: return 3
+        case 3...7: return 2
+        case 8...11: return 3
         default: return 4
         }
     }
@@ -952,9 +955,10 @@ public struct FlashcardsStudyView: View {
     private func stageChapterRangeText(_ stageNum: Int) -> String {
         switch stageNum {
         case 1: return "第 01–02 章"
-        case 2: return "第 03–06 章"
-        case 3: return "第 07–10 章"
-        default: return "第 11–14 章"
+        case 2: return "第 03–07 章"
+        case 3: return "第 08–11 章"
+        case 4: return "第 12–14 章"
+        default: return "进阶选修"
         }
     }
 

@@ -14,8 +14,8 @@
   },
   {
     "id": "fc-02",
-    "chapterId": 1,
-    "stageLabel": "第一阶段 · 纯函数基石",
+    "chapterId": 6,
+    "stageLabel": "第五阶段 · 现代工程与进阶专题",
     "category": "求值机制",
     "frontTitle": "Call-by-Need 与 WHNF",
     "frontPrompt": "Haskell 的默认求值策略是 Call-by-Name 还是 Call-by-Need？“弱头范式（WHNF）”意味着求值到什么程度即停止？",
@@ -79,8 +79,8 @@
   },
   {
     "id": "fc-07",
-    "chapterId": 3,
-    "stageLabel": "第二阶段 · 类型与函数构造",
+    "chapterId": 8,
+    "stageLabel": "第三阶段 · 类型抽象与代数结构",
     "category": "核心概念",
     "frontTitle": "Kind（类型的类型）",
     "frontPrompt": "Int、Maybe、Either 和 Functor 的 Kind（用 :k 查询）分别是什么？",
@@ -222,7 +222,7 @@
   },
   {
     "id": "fc-18",
-    "chapterId": 8,
+    "chapterId": 11,
     "stageLabel": "第三阶段 · 类型抽象与代数结构",
     "category": "核心概念",
     "frontTitle": "type、data 与 newtype 三者辨析",
@@ -470,7 +470,7 @@
   {
     "id": "fc-37",
     "chapterId": 11,
-    "stageLabel": "第三阶段 · 代数抽象与效应世界",
+    "stageLabel": "第五阶段 · 现代工程与进阶专题",
     "category": "代数定律",
     "frontTitle": "范畴论直觉：Hask 范畴的对象与态射",
     "frontPrompt": "在 Haskell 的概念范畴 Hask 中，“对象（Object）”和“态射（Morphism）”分别对应什么？为什么组合律与恒等律至关重要？",
@@ -483,7 +483,7 @@
   {
     "id": "fc-38",
     "chapterId": 11,
-    "stageLabel": "第三阶段 · 代数抽象与效应世界",
+    "stageLabel": "第五阶段 · 现代工程与进阶专题",
     "category": "代数定律",
     "frontTitle": "自然变换（Natural Transformation）与多态函数",
     "frontPrompt": "为什么多态函数 safeHead :: [a] -> Maybe a 在范畴论中天然是一个自然变换？它自动满足哪条“自然性方图”等式？",
@@ -496,7 +496,7 @@
   {
     "id": "fc-39",
     "chapterId": 11,
-    "stageLabel": "第三阶段 · 代数抽象与效应世界",
+    "stageLabel": "第三阶段 · 类型抽象与代数结构",
     "category": "代数定律",
     "frontTitle": "Functor 融合定律与零中间列表优化",
     "frontPrompt": "Functor 组合律 fmap f . fmap g == fmap (f . g) 在工程性能上有什么直接红利？",
@@ -508,8 +508,8 @@
   },
   {
     "id": "fc-40",
-    "chapterId": 1,
-    "stageLabel": "第一阶段 · 纯函数基石",
+    "chapterId": 6,
+    "stageLabel": "第五阶段 · 现代工程与进阶专题",
     "category": "求值机制",
     "frontTitle": "WHNF vs NF 与 seq / deepseq 分工",
     "frontPrompt": "表达式 (1 + 2, 3 + 4) 是否已经处于 WHNF？是否处于 NF（完全范式）？seq 与 deepseq 各自能强制到哪一步？",
@@ -521,8 +521,8 @@
   },
   {
     "id": "fc-41",
-    "chapterId": 5,
-    "stageLabel": "第二阶段 · 类型与函数构造",
+    "chapterId": 8,
+    "stageLabel": "第五阶段 · 现代工程与进阶专题",
     "category": "实战陷阱",
     "frontTitle": "严格数据字段 (!) 与 StrictData 扩展",
     "frontPrompt": "在 data Counter = Counter !Int !Int 中，字段类型前的感叹号 ! 有何语义？为何生产领域模型常开启 StrictData？",
@@ -548,7 +548,7 @@
   {
     "id": "fc-43",
     "chapterId": 8,
-    "stageLabel": "第三阶段 · 代数抽象与效应世界",
+    "stageLabel": "第三阶段 · 类型抽象与代数结构",
     "category": "核心概念",
     "frontTitle": "代数数据类型的基数算术（和、积、指数）",
     "frontPrompt": "为什么 ADT 被称为“代数”数据类型？Either a b、(a, b) 与函数类型 a -> b 的可能取值个数（基数）分别满足什么算术公式？",
@@ -561,7 +561,7 @@
   {
     "id": "fc-44",
     "chapterId": 11,
-    "stageLabel": "第三阶段 · 代数抽象与效应世界",
+    "stageLabel": "第三阶段 · 类型抽象与代数结构",
     "category": "类型签名",
     "frontTitle": "Foldable 的 foldMap 与 Monoid 同态归约",
     "frontPrompt": "写出 foldMap 的类型签名。为什么只需为自定义树结构实现 foldMap，就能免费获得 foldr、length、elem、toList 等全套折叠能力？",
@@ -573,8 +573,8 @@
   },
   {
     "id": "fc-45",
-    "chapterId": 11,
-    "stageLabel": "第三阶段 · 代数抽象与效应世界",
+    "chapterId": 12,
+    "stageLabel": "第四阶段 · Monad 家族与不可变结构",
     "category": "核心概念",
     "frontTitle": "Alternative 与 guard：声明式回溯与剪枝",
     "frontPrompt": "Alternative 的两个核心成员 empty 与 (<|>) 分别代表什么？guard :: Alternative f => Bool -> f () 在 do 块中如何实现条件过滤？",
@@ -652,7 +652,7 @@
   {
     "id": "fc-51",
     "chapterId": 13,
-    "stageLabel": "第四阶段 · Monad 家族与不可变结构",
+    "stageLabel": "第五阶段 · 现代工程与进阶专题",
     "category": "类型签名",
     "frontTitle": "Bifunctor 与 Profunctor：双协变 vs 逆协变",
     "frontPrompt": "同样作用于 * -> * -> * 的二元类型构造子，Bifunctor 的 bimap 与 Profunctor 的 dimap 在箭头方向上有何本质区别？",
@@ -665,7 +665,7 @@
   {
     "id": "fc-52",
     "chapterId": 14,
-    "stageLabel": "第四阶段 · Monad 家族与不可变结构",
+    "stageLabel": "第五阶段 · 现代工程与进阶专题",
     "category": "代数定律",
     "frontTitle": "Comonad：Monad 的范畴对偶",
     "frontPrompt": "把 Monad 的 pure/return、join 与 (>>=) 的所有箭头完全反转，会得到哪三个 Comonad 核心操作？Zipper 为何是经典的 Comonad？",
@@ -678,7 +678,7 @@
   {
     "id": "fc-53",
     "chapterId": 14,
-    "stageLabel": "第四阶段 · Monad 家族与不可变结构",
+    "stageLabel": "第五阶段 · 现代工程与进阶专题",
     "category": "核心概念",
     "frontTitle": "Van Laarhoven Lens 编码与 Const / Identity 魔法",
     "frontPrompt": "为什么单一签名 type Lens' s a = forall f. Functor f => (a -> f a) -> s -> f s 能同时编码只读 view 与不可变修改 over，且直接用 (.) 组合？",
@@ -690,8 +690,8 @@
   },
   {
     "id": "fc-54",
-    "chapterId": 9,
-    "stageLabel": "第三阶段 · 代数抽象与效应世界",
+    "chapterId": 12,
+    "stageLabel": "第五阶段 · 现代工程与进阶专题",
     "category": "核心概念",
     "frontTitle": "软件事务内存 STM：TVar、retry 与 atomically",
     "frontPrompt": "为什么 Haskell 的 STM 并发事务既能自由用 (>>=) 组合又绝不会死锁，且运行时可以安全自动重试？",
@@ -703,8 +703,8 @@
   },
   {
     "id": "fc-55",
-    "chapterId": 3,
-    "stageLabel": "第二阶段 · 类型与函数构造",
+    "chapterId": 8,
+    "stageLabel": "第五阶段 · 现代工程与进阶专题",
     "category": "核心概念",
     "frontTitle": "QuickCheck 性质驱动测试与反例收缩",
     "frontPrompt": "性质驱动测试（Property-Based Testing）相比传统示例单元测试有何优势？Shrinking（收缩）解决什么痛点？",
@@ -716,8 +716,8 @@
   },
   {
     "id": "fc-56",
-    "chapterId": 8,
-    "stageLabel": "第三阶段 · 代数抽象与效应世界",
+    "chapterId": 11,
+    "stageLabel": "第五阶段 · 现代工程与进阶专题",
     "category": "核心概念",
     "frontTitle": "递归模式 Fix、cata（折叠）与 ana（展开）",
     "frontPrompt": "在递归模式（Recursion Schemes）中，基底函子 ExprF r、不动点 Fix f 与广义折叠 cata 是如何把递归遍历与单层业务解耦的？",
