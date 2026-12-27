@@ -32,8 +32,12 @@ struct RootShellView: View {
         store.flashcardMastery.values.filter { $0 == 3 }.count
     }
 
+    private var totalChaptersCount: Int {
+        max(repository.chapters.count, 16)
+    }
+
     private var totalFlashcardsCount: Int {
-        max(repository.flashcards.count, 56)
+        max(repository.flashcards.count, 63)
     }
 
     var body: some View {
@@ -136,7 +140,7 @@ struct RootShellView: View {
                     .foregroundStyle(palette.ink)
                     .lineLimit(1)
 
-                Text("已精读 \(store.completedChapterIds.count)/14 · 掌握 \(masteredFlashcardsCount)/\(totalFlashcardsCount) 卡")
+                Text("已精读 \(store.completedChapterIds.count)/\(totalChaptersCount) · 掌握 \(masteredFlashcardsCount)/\(totalFlashcardsCount) 卡")
                     .font(EditorialFonts.monoBadge)
                     .foregroundStyle(palette.mutedInk)
                     .lineLimit(1)
@@ -586,7 +590,7 @@ struct RootShellView: View {
     private func progressBadgeText(for mode: AppMode) -> String? {
         switch mode {
         case .reader:
-            return "\(store.completedChapterIds.count)/14"
+            return "\(store.completedChapterIds.count)/\(totalChaptersCount)"
         case .reduction:
             let count = repository.reductionScenarios.count
             return count > 0 ? "\(count)" : nil
@@ -629,7 +633,7 @@ struct EditorialLoadingSplashView: View {
                     .font(EditorialFonts.displayTitle)
                     .foregroundStyle(palette.ink)
 
-                Text("Learn You a Haskell · iPadOS 交互式中文专著")
+                Text("现代 Haskell · iPadOS 交互式中文专著")
                     .font(EditorialFonts.captionProse)
                     .foregroundStyle(palette.secondaryInk)
             }
@@ -637,7 +641,7 @@ struct EditorialLoadingSplashView: View {
             HStack(spacing: 10) {
                 ProgressView()
                     .tint(palette.accent)
-                Text("正在载入 14 章专著、归约场景与类型类图谱…")
+                Text("正在载入 16 章专著、归约场景与类型类图谱…")
                     .font(EditorialFonts.footnote)
                     .foregroundStyle(palette.mutedInk)
             }

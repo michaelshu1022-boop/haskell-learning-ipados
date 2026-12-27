@@ -1,5 +1,44 @@
 [
   {
+    "id": "fc-57",
+    "chapterId": 0,
+    "stageLabel": "第零阶段 · 环境与排错起手式",
+    "category": "工具链与排错",
+    "frontTitle": "GHCi 内省四件套：:t、:i、:k、:r",
+    "frontPrompt": "在 GHCi 中，`:t`、`:i`、`:k`、`:r` 分别用于做什么？查询中缀运算符（如 `++`）时有什么语法要求？",
+    "frontCode": ":t (++)   vs   :i (++)   vs   :k Maybe   vs   :r",
+    "backAnswer": "`:t` 推导表达式类型（不执行）；`:i` 查看类型、定义模块、优先级/结合性与 Typeclass 实例；`:k` 查看类型构造子种类；`:r` 热重载当前源码。查询中缀运算符必须套圆括号，如 `:i (++)`。",
+    "backCode": "-- 在 GHCi 中随时向编译器提问：\n-- >>> :t (++)\n-- >>> :i (++)   -- infixr 5 ++",
+    "intuitionNote": "不要死背标准库优先级和签名，养成随时敲 :t 和 :i 的肌肉记忆。",
+    "expectedOutput": "(++) :: [a] -> [a] -> [a]"
+  },
+  {
+    "id": "fc-58",
+    "chapterId": 0,
+    "stageLabel": "第零阶段 · 环境与排错起手式",
+    "category": "工具链与排错",
+    "frontTitle": "Typed Holes (_) 类型空洞驱动开发",
+    "frontPrompt": "在表达式右侧写一个下划线 `_`（如 `filter _ [1..6]`）会发生什么？与模式匹配左侧的 `_` 有何区别？",
+    "frontCode": "example :: [Int] -> [Int]\nexample xs = filter _ xs",
+    "backAnswer": "等号左侧的 `_` 是忽略参数的通配符；等号右侧的 `_` 是 Typed Hole，GHC 会主动报错并打印该空洞所需的精确类型（`Found hole: _ :: Int -> Bool`）、局部可用绑定以及标准库候选函数（`Valid hole fits`）。",
+    "backCode": "-- 按 GHC 提示填入 Int -> Bool 谓词：\n-- >>> filter even [1..6]",
+    "intuitionNote": "遇到类型卡壳时，先填 `_` 让 GHC 把缺失的“模具形状”告诉你。",
+    "expectedOutput": "[2, 4, 6]"
+  },
+  {
+    "id": "fc-59",
+    "chapterId": 0,
+    "stageLabel": "第零阶段 · 环境与排错起手式",
+    "category": "工具链与排错",
+    "frontTitle": "高频 GHC 报错速诊：Num [Char] 与 Ambiguous type variable",
+    "frontPrompt": "看到 `No instance for (Num [Char])` 和 `Ambiguous type variable 'a0' arising from a use of 'read'` 时，各自对应的根因与秒修方案是什么？",
+    "frontCode": "\"age: \" + 42\nread \"42\"",
+    "backAnswer": "看到 `Num [Char]` 说明误用数值加法 `+` 拼接字符串，应改用 `(++)` 并显式 `show`；看到 `Ambiguous type variable` 说明多态函数（如 `read`、`show []`）缺少目标类型上下文，补上 `:: Int` 等显式类型标注即可。",
+    "backCode": "-- 显式拼接 + 显式类型注解：\n-- >>> (\"age: \" ++ show (42 :: Int), read \"42\" :: Int)",
+    "intuitionNote": "读 GHC 报错永远先盯前三行：错误类型 + Expected type + Actual type。",
+    "expectedOutput": "(\"age: 42\", 42)"
+  },
+  {
     "id": "fc-01",
     "chapterId": 1,
     "stageLabel": "第一阶段 · 纯函数基石",
@@ -726,5 +765,57 @@
     "backCode": "-- 列表的 foldr 是 ListF 的 cata；unfoldr 是 ListF 的 ana\n-- 先展开再折叠（hylo alg coalg = cata alg . ana coalg）还能消除中间树！",
     "intuitionNote": "把“怎么走遍整棵树”交给 cata，你的业务代码就只需关心“拿到左右子树的结果后，当前节点该怎么算”。",
     "expectedOutput": "cata evalAlg (Fix (AddF (Fix (LitF 2)) (Fix (LitF 5)))) == 7"
+  },
+  {
+    "id": "fc-60",
+    "chapterId": 15,
+    "stageLabel": "第五阶段 · 现代工程与进阶专题",
+    "category": "现代工程实践",
+    "frontTitle": "Cabal 工程分层：library 纯核心 vs executable 薄外壳",
+    "frontPrompt": "为什么现代 Cabal 工程要把 95% 代码写进 `library`，只把极薄的 `Main.hs` 放在 `executable` 中？推荐开启哪些编译告警？",
+    "frontCode": "library\n  exposed-modules: DocGen.Markup, DocGen.Html\n  ghc-options: -Wall -Wpartial-fields -Wincomplete-uni-patterns",
+    "backAnswer": "在 Cabal 中 `test-suite` 只能依赖 `library` 模块，拆出 `library` 能让全部纯逻辑支持毫秒级单测与 `cabal repl` 交互调试，并清晰隔离 IO 边界；配合 `-Wall -Wpartial-fields -Wincomplete-uni-patterns` 可在编译期封堵偏字段与不完备解构。",
+    "backCode": "-- 纯核心零 IO 转换管道：\nrenderTitle raw = \"<h1>\" ++ raw ++ \"</h1>\"\n-- >>> renderTitle \"Haskell\"",
+    "intuitionNote": "让 Main.hs 枯燥到只有十几行，把全部精彩逻辑留在可测试的纯 library 里。",
+    "expectedOutput": "\"<h1>Haskell</h1>\""
+  },
+  {
+    "id": "fc-61",
+    "chapterId": 15,
+    "stageLabel": "第五阶段 · 现代工程与进阶专题",
+    "category": "现代工程实践",
+    "frontTitle": "生产文本与容器选型：Text / ByteString / Map.Strict",
+    "frontPrompt": "为什么生产代码要尽量避免教学用 `String`（`[Char]`）与默认惰性 `Data.Map`？分别应替换为什么？",
+    "frontCode": "{-# LANGUAGE OverloadedStrings #-}\nimport qualified Data.Text as T\nimport qualified Data.Map.Strict as M",
+    "backAnswer": "`String` 是链表（每字符占 24+ 字节且指针跳转慢），可读 Unicode 文本应改用紧凑 UTF-8 数组的 `Data.Text`，原始二进制改用 `Data.ByteString`；默认 `Data.Map` 指向 Lazy 版本易在值槽位堆积 Thunk，高频更新务必改用 `Data.Map.Strict`。",
+    "backCode": "import Data.List (foldl')\nimport qualified Data.Map.Strict as M\n-- >>> M.toList (foldl' (\\acc k -> M.insertWith (+) k 1 acc) M.empty [\"a\", \"b\", \"a\"])",
+    "intuitionNote": "记住口诀：文本选 Text、字节选 ByteString、映射选 Map.Strict。",
+    "expectedOutput": "[(\"a\", 2), (\"b\", 1)]"
+  },
+  {
+    "id": "fc-62",
+    "chapterId": 15,
+    "stageLabel": "第五阶段 · 现代工程与进阶专题",
+    "category": "现代工程实践",
+    "frontTitle": "Smart Constructor 防绕过封装：隐藏构造子与字段选择器",
+    "frontPrompt": "封装 `newtype Html = Html Text` 防止 XSS 时，为什么既不能导出 `Html(..)`，也不能使用并导出 record field 选择器？",
+    "frontCode": "module DocGen.Html (Html, h1_, p_, renderHtml) where\nnewtype Html = Html String",
+    "backAnswer": "导出 `Html(..)` 会直接暴露构造子让外部绕过 `escapeHtml`；而即便隐藏构造子，只要导出了 record field 选择器（如 `unHtml`），外部仍能用 `h { unHtml = \"<script>\" }` 绕过校验。应只导出类型名与普通只读函数 `renderHtml (Html s) = s`。",
+    "backCode": "escapeHtml = concatMap (\\c -> case c of { '<' -> \"&lt;\"; '>' -> \"&gt;\"; _ -> [c] })\n-- >>> escapeHtml \"<script>\"",
+    "intuitionNote": "不变量若靠文档提醒早晚会漏，焊死在模块导出边界上则永远可信。",
+    "expectedOutput": "\"&lt;script&gt;\""
+  },
+  {
+    "id": "fc-63",
+    "chapterId": 15,
+    "stageLabel": "第五阶段 · 现代工程与进阶专题",
+    "category": "现代工程实践",
+    "frontTitle": "生产架构 ReaderT Env IO 与 +RTS 空间泄漏排查",
+    "frontPrompt": "为什么后端服务优先采用扁平的 `ReaderT Env IO` 而不是在 `IO` 外层堆叠 `WriterT`/`StateT`？遇到疑似内存泄漏时第一步该跑什么命令？",
+    "frontCode": "newtype App a = App { unApp :: ReaderT AppEnv IO a }\n-- 性能与堆体检：\n-- cabal run --enable-profiling -- +RTS -s -p -hy",
+    "backAnswer": "当底层 `IO` 抛异常时，外层 `StateT`/`WriterT` 尚未返回的新状态与日志会瞬间丢失；将配置、日志器与 `TVar` 装入只读 `AppEnv` 走 `ReaderT Env IO` 更高效且异常安全。排查空间泄漏第一步永远是跑 `+RTS -s` 看峰值常驻堆，再用 `-p -hy` 定位堆积 Thunk 的热点。",
+    "backCode": "-- 用 BangPatterns 严格化统计累加器，消除 O(n) Thunk 堆积：\n-- >>> let go !s [] = s; go !s (x:xs) = go (s + x) xs in go (0 :: Int) [1..100]",
+    "intuitionNote": "扁平 ReaderT 架构 + 测量驱动 Profiling，是写稳生产 Haskell 服务的核心底气。",
+    "expectedOutput": "5050"
   }
 ]

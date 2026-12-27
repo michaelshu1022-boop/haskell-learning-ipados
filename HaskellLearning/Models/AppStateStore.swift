@@ -38,7 +38,7 @@ public enum AppMode: String, CaseIterable, Identifiable, Codable, Hashable, Send
 
     public var subtitle: String {
         switch self {
-        case .reader: return "LYAH 14 章交互式中文专著"
+        case .reader: return "16 章现代 Haskell 交互式中文专著"
         case .reduction: return "Call-by-Need 等式规约与 Thunk 追踪"
         case .typeclass: return "代数层级图谱与 Typed Holes 推导"
         case .patterns: return "生产级纯函数式架构与反模式对比"
@@ -93,12 +93,16 @@ public final class AppStateStore {
     private let defaults: UserDefaults
     private var celebrationDismissTask: Task<Void, Never>?
 
+    public static let minChapterId: Int = 0
+    public static let maxChapterId: Int = 15
+    public static var chapterIdRange: ClosedRange<Int> { minChapterId...maxChapterId }
+
     // MARK: Navigation & Workspace State
     public var activeMode: AppMode = .reader
 
-    public var activeChapterId: Int = 1 {
+    public var activeChapterId: Int = 0 {
         didSet {
-            let clamped = min(max(activeChapterId, 1), 14)
+            let clamped = min(max(activeChapterId, Self.minChapterId), Self.maxChapterId)
             if activeChapterId != clamped {
                 activeChapterId = clamped
                 return
@@ -110,6 +114,7 @@ public final class AppStateStore {
     public var selectedReductionId: String? = "lazy-sharing"
     public var selectedTypeclassId: String? = "Monad"
     public var selectedTypedHoleId: String? = nil
+    public var selectedFlashcardStage: Int? = nil
     public var selectedPatternId: String? = nil
     public var selectedHackageId: String? = nil
     public var hackageSearchQuery: String = ""
@@ -172,8 +177,8 @@ public final class AppStateStore {
             self.readerTheme = savedTheme
         }
 
-        let savedChapter = defaults.integer(forKey: StorageKey.activeChapterId)
-        if (1...14).contains(savedChapter) {
+        if let savedChapter = defaults.object(forKey: StorageKey.activeChapterId) as? Int,
+           Self.chapterIdRange.contains(savedChapter) {
             self.activeChapterId = savedChapter
         }
 
@@ -209,7 +214,7 @@ public final class AppStateStore {
     // MARK: - Deep-Link Navigation Helpers
 
     public func jumpToChapter(_ id: Int) {
-        activeChapterId = min(max(id, 1), 14)
+        activeChapterId = min(max(id, Self.minChapterId), Self.maxChapterId)
         activeMode = .reader
         showDirectoryInCompact = false
     }
@@ -230,6 +235,12 @@ public final class AppStateStore {
     public func jumpToTypedHole(_ id: String) {
         selectedTypedHoleId = id
         activeMode = .typeclass
+        showDirectoryInCompact = false
+    }
+
+    public func jumpToFlashcards(stage: Int? = nil) {
+        selectedFlashcardStage = stage
+        activeMode = .flashcards
         showDirectoryInCompact = false
     }
 

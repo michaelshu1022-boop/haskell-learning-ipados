@@ -91,17 +91,17 @@ private struct HaskellLearningCommands: Commands {
         CommandMenu("工作区与阅读") {
             Button("上一章") {
                 store.activeMode = .reader
-                store.activeChapterId = max(1, store.activeChapterId - 1)
+                store.activeChapterId = max(AppStateStore.minChapterId, store.activeChapterId - 1)
             }
             .keyboardShortcut("[", modifiers: .command)
-            .disabled(store.activeChapterId <= 1)
+            .disabled(store.activeChapterId <= AppStateStore.minChapterId)
 
             Button("下一章") {
                 store.activeMode = .reader
-                store.activeChapterId = min(14, store.activeChapterId + 1)
+                store.activeChapterId = min(AppStateStore.maxChapterId, store.activeChapterId + 1)
             }
             .keyboardShortcut("]", modifiers: .command)
-            .disabled(store.activeChapterId >= 14)
+            .disabled(store.activeChapterId >= AppStateStore.maxChapterId)
 
             Divider()
 
@@ -137,7 +137,7 @@ struct StandaloneChapterWindowView: View {
     @State private var showLocalScratchpad: Bool = false
 
     init(chapterId: Int) {
-        _currentChapterId = State(initialValue: min(max(chapterId, 1), 14))
+        _currentChapterId = State(initialValue: min(max(chapterId, AppStateStore.minChapterId), AppStateStore.maxChapterId))
     }
 
     private var windowTitle: String {
@@ -166,20 +166,20 @@ struct StandaloneChapterWindowView: View {
             .toolbar {
                 ToolbarItemGroup(placement: .topBarLeading) {
                     Button {
-                        currentChapterId = max(1, currentChapterId - 1)
+                        currentChapterId = max(AppStateStore.minChapterId, currentChapterId - 1)
                     } label: {
                         Image(systemName: "chevron.left")
                     }
-                    .disabled(currentChapterId <= 1)
+                    .disabled(currentChapterId <= AppStateStore.minChapterId)
                     .hoverEffect(.highlight)
                     .accessibilityLabel("上一章")
 
                     Button {
-                        currentChapterId = min(14, currentChapterId + 1)
+                        currentChapterId = min(AppStateStore.maxChapterId, currentChapterId + 1)
                     } label: {
                         Image(systemName: "chevron.right")
                     }
-                    .disabled(currentChapterId >= 14)
+                    .disabled(currentChapterId >= AppStateStore.maxChapterId)
                     .hoverEffect(.highlight)
                     .accessibilityLabel("下一章")
                 }

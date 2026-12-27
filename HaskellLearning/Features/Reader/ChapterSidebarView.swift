@@ -57,7 +57,7 @@ public struct ChapterSidebarView: View {
     }
 
     private var totalChapters: Int {
-        max(repository.chapters.count, 14)
+        max(repository.chapters.count, 16)
     }
 
     private var unreadCount: Int {
@@ -146,7 +146,7 @@ public struct ChapterSidebarView: View {
         VStack(spacing: 0) {
             // Unified Editorial Directory Header
             EditorialDirectoryHeader(
-                kicker: "MONOGRAPH · 14 章",
+                kicker: "MONOGRAPH · \(totalChapters) 章",
                 title: "精读目录",
                 countText: "\(completedCount)/\(totalChapters)",
                 searchText: $searchText,
@@ -169,7 +169,7 @@ public struct ChapterSidebarView: View {
                 VStack(spacing: 12) {
                     ProgressView()
                         .tint(palette.accent)
-                    Text("正在载入 14 章精读目录…")
+                    Text("正在载入 \(totalChapters) 章精读目录…")
                         .font(EditorialFonts.captionProse)
                         .foregroundStyle(palette.secondaryInk)
                 }

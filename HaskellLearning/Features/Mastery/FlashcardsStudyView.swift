@@ -7,13 +7,14 @@ private enum FlashcardDeckSelection: Hashable {
     case all
     case due
     case mastered
-    case stage(Int) // 1...5
+    case stage(Int) // 0...5
 
     var title: String {
         switch self {
         case .all: return "全部卡片"
         case .due: return "待复习 / 未掌握"
         case .mastered: return "已掌握"
+        case .stage(0): return "第零阶段 · 环境与排错起手式"
         case .stage(1): return "第一阶段 · 纯函数基石"
         case .stage(2): return "第二阶段 · 类型与函数构造"
         case .stage(3): return "第三阶段 · 类型抽象与代数结构"
@@ -25,6 +26,7 @@ private enum FlashcardDeckSelection: Hashable {
 
     var shortStageTitle: String {
         switch self {
+        case .stage(0): return "环境与排错起手式"
         case .stage(1): return "纯函数基石"
         case .stage(2): return "类型与函数构造"
         case .stage(3): return "类型抽象与代数"
@@ -169,6 +171,16 @@ public struct FlashcardsStudyView: View {
         .onChange(of: selectedDeck) { _, _ in resetSessionPointer() }
         .onChange(of: selectedCategory) { _, _ in resetSessionPointer() }
         .onChange(of: searchQuery) { _, _ in resetSessionPointer() }
+        .onAppear {
+            if let stage = store.selectedFlashcardStage {
+                selectDeck(.stage(stage))
+            }
+        }
+        .onChange(of: store.selectedFlashcardStage) { _, newStage in
+            if let newStage {
+                selectDeck(.stage(newStage))
+            }
+        }
     }
 
     // MARK: - Unified Left Directory
@@ -230,11 +242,11 @@ public struct FlashcardsStudyView: View {
                     HairlineDivider()
                         .padding(.horizontal, 4)
 
-                    // Section 2: 4 Stage-Grouped Decks
+                    // Section 2: Stage-Grouped Decks (Stage 0 Onboarding -> Stage 5 Modern Engineering & Elective)
                     VStack(alignment: .leading, spacing: 4) {
                         directorySectionLabel("按学习阶段分组")
 
-                        ForEach(1...5, id: \.self) { stageNum in
+                        ForEach(0...5, id: \.self) { stageNum in
                             let deck = FlashcardDeckSelection.stage(stageNum)
                             let stageCards = allCards.filter { stageNumber(for: $0) == stageNum }
                             let stageMastered = stageCards.filter { (store.flashcardMastery[$0.id] ?? 0) == 3 }.count
@@ -939,26 +951,30 @@ public struct FlashcardsStudyView: View {
     }
 
     private func stageNumber(for card: FlashcardItem) -> Int {
-        if card.stageLabel.contains("第五阶段") || card.stageLabel.contains("进阶专题") { return 5 }
+        if card.stageLabel.contains("第零阶段") || card.chapterId == 0 { return 0 }
+        if card.stageLabel.contains("第五阶段") || card.stageLabel.contains("进阶专题") || card.chapterId >= 15 { return 5 }
         if card.stageLabel.contains("第一阶段") { return 1 }
         if card.stageLabel.contains("第二阶段") { return 2 }
         if card.stageLabel.contains("第三阶段") { return 3 }
         if card.stageLabel.contains("第四阶段") { return 4 }
         switch card.chapterId {
+        case 0: return 0
         case 1...2: return 1
         case 3...7: return 2
         case 8...11: return 3
-        default: return 4
+        case 12...14: return 4
+        default: return 5
         }
     }
 
     private func stageChapterRangeText(_ stageNum: Int) -> String {
         switch stageNum {
+        case 0: return "第 00 章"
         case 1: return "第 01–02 章"
         case 2: return "第 03–07 章"
         case 3: return "第 08–11 章"
         case 4: return "第 12–14 章"
-        default: return "进阶选修"
+        default: return "第 15 章 & 进阶选修"
         }
     }
 
