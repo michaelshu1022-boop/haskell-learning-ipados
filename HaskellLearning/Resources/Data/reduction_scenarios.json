@@ -917,7 +917,7 @@
             "rule": "语法去糖 Desugar",
             "ruleKind": "desugar",
             "explanation": "顺序丢弃运算符 (>>) 定义为 m >> n = m >>= \\_ -> n。因为 push 3 只产生占位结果 ()，后续 pop 忽略该值，只关心被更新后的栈状态。",
-            "heapNote": "定义：push x = State (\\s -> ((), x:s))；pop = State (\\(x:xs) -> (x, xs))"
+            "heapNote": "教学简化记号：State 对应 transformers/mtl 的智能构造子 state :: (s -> (a, s)) -> State s a"
           },
           {
             "before": "",
@@ -968,7 +968,7 @@
       },
       {
         "id": "modify-gets-counter",
-        "label": "状态修改与投影 · runState (modify (*2) >> gets (+1)) 5",
+        "label": "严格状态修改与投影 · runState (modify' (*2) >> gets (+1)) 5",
         "shortLabel": "modify / gets 计数器",
         "expression": "runState (modify (*2) >> gets (+1)) 5",
         "summary": "演示 mtl 风格最常用的两个基础组合子：modify f 原地变换状态而不产出有意义的值，gets g 读取当前状态并做纯投影而不改变状态。",
@@ -978,11 +978,11 @@
         "steps": [
           {
             "before": "runState (",
-            "redex": "modify (*2) >> gets (+1)",
+            "redex": "modify' (*2) >> gets (+1)",
             "after": ") 5",
             "rule": "语法去糖 Desugar",
             "ruleKind": "desugar",
-            "explanation": "先将 (>>) 去糖为 modify (*2) >>= \\_ -> gets (+1)。注意 modify f = State (\\s -> ((), f s))，gets g = State (\\s -> (g s, s))。",
+            "explanation": "先将 (>>) 去糖为 modify' (*2) >>= \\_ -> gets (+1)。注意严格版 modify' f = state (\\s -> let !s' = f s in ((), s'))（区别于会延迟堆叠 Thunk 的惰性 modify），gets g = state (\\s -> (g s, s))。",
             "heapNote": "构造纯状态转换描述，初始状态 5 尚未注入"
           },
           {
@@ -991,8 +991,8 @@
             "after": " in runState (gets (+1)) s1",
             "rule": "β-代换 Substitution",
             "ruleKind": "beta",
-            "explanation": "runState 注入初始状态 s0 = 5，触发第一阶段 modify (*2) 的状态函数。此时 s * 2 在惰性状态下形成 Thunk，等待后续消费或强制求值。",
-            "heapNote": "堆绑定：s1 ↦ THUNK(5 * 2)"
+            "explanation": "runState 注入初始状态 s0 = 5，进入第一阶段严格 modify' (*2) 的状态函数。因 BangPattern (!s') 约束，必须立即把 s * 2 强制求值到 WHNF，避免惰性 modify 常见的状态 Thunk 堆积。",
+            "heapNote": "严格模式 !s'：立即触发 5 * 2 求值（若用惰性 modify 则推迟至下游消费）"
           },
           {
             "before": "let (_, s1) = ((), ",
@@ -1000,7 +1000,7 @@
             "after": ") in runState (gets (+1)) s1",
             "rule": "WHNF 强制求值",
             "ruleKind": "whnf",
-            "explanation": "乘法归约 5 * 2 ⇒ 10（WHNF）。第一阶段完成，得到状态对 ((), 10)，新状态 s1 = 10 被穿线传递给第二阶段。",
+            "explanation": "乘法立即归约 5 * 2 ⇒ 10（WHNF）。第一阶段完成并产出 ((), 10)，已求值的新状态 s1 = 10 被安全穿线传递给第二阶段。",
             "heapNote": "状态演进：s0 = 5 → s1 = 10"
           },
           {
@@ -1009,7 +1009,7 @@
             "after": "",
             "rule": "β-代换 Substitution",
             "ruleKind": "beta",
-            "explanation": "展开 gets (+1) = State (\\s -> (s + 1, s)) 并传入状态 10。gets 的语义关键是：只对返回值应用 (+1)，而状态槽位原样保留 10。",
+            "explanation": "展开 gets (+1) = state (\\s -> (s + 1, s)) 并传入状态 10。gets 的语义关键是：只对返回值应用 (+1)，而状态槽位原样保留 10。",
             "heapNote": "形成表达式：(10 + 1, 10)"
           },
           {
@@ -1027,7 +1027,7 @@
             "after": "",
             "rule": "归约完成 Normal Form",
             "ruleKind": "share",
-            "explanation": "最终结果为 (11, 10)：返回值 11 反映了经过 (+1) 投影的结果，而持久状态停留在 modify (*2) 后的 10。",
+            "explanation": "最终结果为 (11, 10)：返回值 11 反映了经过 (+1) 投影的结果，而持久状态停留在严格 modify' (*2) 后的 10。",
             "heapNote": "最终范式：(返回值 11, 终态 10)"
           }
         ]
@@ -1195,8 +1195,8 @@
             "after": ")",
             "rule": "语法去糖 Desugar",
             "ruleKind": "desugar",
-            "explanation": "将顺序运算符 (>>) 展开为 (>>= \\_ -> ...)。回想定义：tell w = Writer ((), w)，pure x = Writer (x, mempty)。",
-            "heapNote": "基础原语：tell [\"A\"] = Writer ((), [\"A\"])，pure 42 = Writer (42, [])"
+            "explanation": "将顺序运算符 (>>) 展开为 (>>= \\_ -> ...)。以下用教学简化记号 Writer (a, w) 表示真实 transformers/mtl 中的智能构造子 writer (a, w)（生产环境推荐 Writer.CPS 防日志空间泄漏）：tell w = writer ((), w)，pure x = writer (x, mempty)。",
+            "heapNote": "基础原语：tell [\"A\"] = writer ((), [\"A\"])，pure 42 = writer (42, [])"
           },
           {
             "before": "let ((), w1) = ",
@@ -1475,7 +1475,7 @@
             "rule": "β-代换 (.)",
             "ruleKind": "beta",
             "explanation": "按函数复合定义 (f . g) x = f (g x) 展开，变为嵌套两层 fmap：fmap (+1) (fmap (*2) [1, 2, 3])。",
-            "heapNote": "两层遍历嵌套，准备先构造内层中间列表"
+            "heapNote": "两层 map 嵌套：未融合时每个元素都会经历两次 Cons 节点分配"
           },
           {
             "before": "fmap (+1) (",
@@ -1483,8 +1483,8 @@
             "after": ")",
             "rule": "模式匹配 List Functor",
             "ruleKind": "pattern",
-            "explanation": "列表的 Functor 实例 fmap = map。内层 map (*2) 逐个拆解 [1, 2, 3] 并分配新的中间链表节点 (1*2) : (2*2) : (3*2) : []。",
-            "heapNote": "堆分配第 1 批：3 个中间 Cons 节点 [2, 4, 6]"
+            "explanation": "列表的 Functor 实例 fmap = map。注意：在 Haskell 惰性求值下，外层消费者会按需逐个拉取内层元素（而非一口气全算完），但若未开启 GHC -O1 的 foldr/build 融合优化，内层仍需为每项分配中间 Cons 节点 (1*2) : (2*2) : (3*2) : []。",
+            "heapNote": "惰性流式分配内层 3 个中间 Cons 节点 [2, 4, 6]"
           },
           {
             "before": "",
@@ -1492,8 +1492,8 @@
             "after": "",
             "rule": "模式匹配 List Functor",
             "ruleKind": "pattern",
-            "explanation": "外层 map (+1) 接着对刚刚分配的中间列表 [2, 4, 6] 做第二次遍历，再次分配 3 个新的 Cons 节点，而原中间列表随即成为待回收垃圾！",
-            "heapNote": "堆分配第 2 批：3 个最终 Cons 节点（总计 6 个 Cons 节点，3 个瞬间变垃圾）"
+            "explanation": "外层 map (+1) 逐项消费内层产生的中间 Cons 节点，再分配 3 个新的最终 Cons 节点；中间节点随消费完毕立刻沦为 GC 待回收垃圾。",
+            "heapNote": "再分配 3 个最终 Cons 节点（总计 6 个 Cons 节点，其中 3 个为短命中间垃圾）"
           },
           {
             "before": "[",

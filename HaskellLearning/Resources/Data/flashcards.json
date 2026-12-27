@@ -8,7 +8,7 @@
     "frontPrompt": "什么是引用透明？为什么它是 Haskell 能够安全执行等式推理（Equational Reasoning）的前提？",
     "frontCode": "let x = f 42 in x + x  ==  f 42 + f 42",
     "backAnswer": "若一个表达式在程序任何位置都能被其求值结果替换，且不改变程序外部可观察行为，则称它具有引用透明性。因为纯函数没有可变状态与隐式副作用，输入相同输出必然相同，开发者和编译器都可以像做代数化简一样自由代换与重构表达式。",
-    "backCode": "-- 纯函数：永远满足引用透明\nsquare :: Int -> Int\nsquare n = n * n",
+    "backCode": "-- 纯函数：永远满足引用透明\nsquare :: Int -> Int\nsquare n = n * n\n-- >>> (square 5, 5 * 5)",
     "intuitionNote": "把函数当成数学公式而非指令步骤：看到等号 = 就真的意味着左右两端在任何上下文都可互换。",
     "expectedOutput": "(25, 25)"
   },
@@ -21,7 +21,7 @@
     "frontPrompt": "Haskell 的默认求值策略是 Call-by-Name 还是 Call-by-Need？“弱头范式（WHNF）”意味着求值到什么程度即停止？",
     "frontCode": "let x = 1 + 2 in x * x",
     "backAnswer": "Haskell 采用 Call-by-Need（惰性求值 + 图归约共享）：未求值表达式先存为堆上的 Thunk，首次被需要时才求值，并原地覆写结果供后续引用共享。WHNF（Weak Head Normal Form）只求值到最外层数据构造子或 Lambda 抽象即止，不会主动深入求值其内部参数。",
-    "backCode": "-- Just (1 + 2) 已是 WHNF（外层是构造子 Just），内部的 1 + 2 仍是 Thunk\n-- (\\x -> 1 + 2) 也是 WHNF（外层是 Lambda）",
+    "backCode": "-- Just (1 + 2) 已是 WHNF（外层是构造子 Just），内部的 1 + 2 仍是 Thunk\n-- (\\x -> 1 + 2) 也是 WHNF（外层是 Lambda）\n-- >>> take 5 [1..]",
     "intuitionNote": "想象剥洋葱：WHNF 只确认最外面一层皮是什么构造子，绝不多剥里面一毫米，直到模式匹配真正索要它。",
     "expectedOutput": "[1, 2, 3, 4, 5]"
   },
@@ -36,7 +36,7 @@
     "backAnswer": "(:) :: a -> [a] -> [a] 在表头 O(1) 构造新节点并共享原列表尾部；(++) :: [a] -> [a] -> [a] 必须完整遍历并复制左侧列表，耗时 O(length xs)。因此循环累加时应尽量头部 (:) 追加而非反复尾部 xs ++ [x]。",
     "backCode": "1 : [2, 3]          -- O(1)  => [1,2,3]\n[1, 2] ++ [3, 4]    -- O(n)  => [1,2,3,4]",
     "intuitionNote": "Haskell 列表是不可变单链表：头插像戴帽子瞬间完成，尾接像整条队列重新排一遍。",
-    "expectedOutput": "(:) :: a -> [a] -> [a]"
+    "expectedOutput": "([1, 2, 3], [1, 2, 3, 4])"
   },
   {
     "id": "fc-04",
@@ -49,7 +49,7 @@
     "backAnswer": "列表是同构（元素必须同类型）且长度动态可变的数据结构，[1] 与 [1,2,3] 属于同一类型 [Int]；元组是异构（各位置可不同类型）但长度固定编码在类型里的结构，(Int, String) 与 (Int, String, Bool) 是完全不同的类型。",
     "backCode": "fst (10, \"hi\")   -- 10\nsnd (10, \"hi\")   -- \"hi\"\nzip [1,2,3] ['a','b','c']  -- [(1,'a'),(2,'b'),(3,'c')]",
     "intuitionNote": "列表像一列同型号车厢的火车（车厢数不限），元组像一张固定栏位的表格（每栏类型独立）。",
-    "expectedOutput": "[(1, \"a\"), (2, \"b\"), (3, \"c\")]"
+    "expectedOutput": "(10, \"hi\", [(1, 'a'), (2, 'b'), (3, 'c')])"
   },
   {
     "id": "fc-05",
@@ -60,7 +60,7 @@
     "frontPrompt": "id :: a -> a 与 (==) :: Eq a => a -> a -> Bool 在多态机制上有什么区别？",
     "frontCode": "id   :: a -> a\n(==) :: Eq a => a -> a -> Bool",
     "backAnswer": "id 是参数多态（Parametric Polymorphism）：对所有类型 a 执行完全相同的单一算法，不能窥探 a 的内部结构；(==) 是特设多态（Ad-hoc Polymorphism）：通过类约束 Eq a => 要求类型提供各自专属的相等性实现（编译期以词典传递实现）。",
-    "backCode": "-- 无约束参数多态带来“免费定理”：\n-- 满足 a -> a 且不发散的纯函数，数学上只能是 id！",
+    "backCode": "-- 无约束参数多态带来“免费定理”：满足 a -> a 且不发散的纯函数只能是 id\n-- 特设多态通过 Typeclass 约束提供能力：\n-- >>> :t (==)",
     "intuitionNote": "约束越少，函数能干的坏事就越少——类型签名本身就是一份强有力的行为证明。",
     "expectedOutput": "(==) :: Eq a => a -> a -> Bool"
   },
@@ -73,7 +73,7 @@
     "frontPrompt": "实现 Eq 与 Ord 实例时必须遵守哪些基本数学公理？Ord 的超类是谁？",
     "frontCode": "class Eq a => Ord a where\n  compare :: a -> a -> Ordering",
     "backAnswer": "Eq 是 Ord 的超类。Eq 须满足自反性 (x==x)、对称性 (x==y ⇔ y==x)、传递性以及否定一致 (x/=y ⇔ not (x==y))；Ord 在此基础上确立全序关系：反对称性 (x<=y && y<=x ⇒ x==y)、传递性与完全性 (x<=y || y<=x)。",
-    "backCode": "compare 3 5   -- LT\ncompare 5 5   -- EQ\ncompare 7 5   -- GT",
+    "backCode": "-- >>> [compare 3 5, compare 5 5, compare 7 5]",
     "intuitionNote": "若 Ord 破坏传递性或反对称性，Data.List.sort 与 Data.Map 二叉查找树就会出现幽灵般的不一致行为。",
     "expectedOutput": "[LT, EQ, GT]"
   },
@@ -86,7 +86,7 @@
     "frontPrompt": "Int、Maybe、Either 和 Functor 的 Kind（用 :k 查询）分别是什么？",
     "frontCode": ":k Int\n:k Maybe\n:k Either\n:k Functor",
     "backAnswer": "Int :: *（现代 GHC 写作 Type），是拥有具体值的完备类型；Maybe :: * -> * 是一元类型构造子；Either :: * -> * -> * 是二元类型构造子；Functor :: (* -> *) -> Constraint 接收一个一元类型构造子并产出类型约束。",
-    "backCode": "-- 因此 Functor 实例只能写给 Maybe 或 (Either e)，\n-- 绝不能写给 Int（Kind 不匹配）！",
+    "backCode": "-- Functor 实例只能写给 Kind 为 * -> * 的构造子（如 Maybe、Either e）\n-- >>> :k Either",
     "intuitionNote": "值是数据的居民，类型给值分类，而 Kind 给类型构造子分类——就像高阶函数一样，类型构造子也可以被部分应用。",
     "expectedOutput": "Either :: * -> * -> *"
   },
@@ -99,7 +99,7 @@
     "frontPrompt": "模式匹配与守卫（| cond = ...）各自擅长处理什么场景？as-pattern（xs@(x:_)）有何作用？",
     "frontCode": "describe xs@(x:_)\n  | x > 0     = \"正数开头，共 \" ++ show (length xs) ++ \" 项\"\n  | otherwise = \"非正数开头\"",
     "backAnswer": "模式匹配按数据的构造子形状（如 []、(x:xs)、Just a）自上而下解构绑定变量；守卫则在解构之后依据任意布尔表达式进行分支判定。as-pattern（@）允许同时保留整体引用 xs 与解构后的局部绑定 x，避免二次重建列表。",
-    "backCode": "safeHead :: [a] -> Maybe a\nsafeHead []    = Nothing\nsafeHead (x:_) = Just x",
+    "backCode": "safeHead :: [a] -> Maybe a\nsafeHead []    = Nothing\nsafeHead (x:_) = Just x\n-- >>> (safeHead [7, 8], safeHead ([] :: [Int]))",
     "intuitionNote": "模式匹配看“长什么样”（结构解构），守卫看“满足什么条件”（布尔谓词）；两者搭配如虎添翼。",
     "expectedOutput": "(Just 7, Nothing)"
   },
@@ -112,7 +112,7 @@
     "frontPrompt": "在 Haskell 语法中，let ... in 与 where 都能定义局部绑定，它们的本质差异在哪里？",
     "frontCode": "let a = 3 in a * a   vs   f x = a * a where a = x + 1",
     "backAnswer": "let ... in 是一个完整的“表达式”（Expression），可以出现在任何需要值的位置（如列表内部、函数参数、lambda 体、do 块中）；where 是附着于函数方程的“语法结构”（Construct），其绑定可以跨多个守卫分支共享。",
-    "backCode": "-- let 可直接嵌在表达式中：\n4 * (let a = 9 in a + 1) + 2   -- 42\n-- where 作用域覆盖全部守卫：\nbmiTag w h | bmi < 18.5 = \"偏轻\" | otherwise = \"正常\" where bmi = w / h^2",
+    "backCode": "-- let 可直接嵌在表达式中：\n-- >>> 4 * (let a = 9 in a + 1) + 2\n-- where 作用域覆盖全部守卫：\nbmiTag w h | bmi < 18.5 = \"偏轻\" | otherwise = \"正常\" where bmi = w / h^2",
     "intuitionNote": "先给结论再补注脚用 where（自顶向下阅读友好）；随时随地拼一个小局部表达式用 let ... in。",
     "expectedOutput": "42"
   },
@@ -138,9 +138,9 @@
     "frontPrompt": "在 Haskell 中，把 sum 改写成尾递归 go acc (x:xs) = go (acc + x) xs 就能自动变成 O(1) 空间吗？",
     "frontCode": "go acc []     = acc\ngo acc (x:xs) = go (acc + x) xs",
     "backAnswer": "不能！由于默认惰性求值，参数 acc + x 不会被立即算出，而是堆叠成 (((0+1)+2)+3)... 的巨型 Thunk 链，空间仍是 O(n) 且最终求值时极易爆栈。必须使用 seq、BangPatterns（!acc）或直接改用严格左折叠 foldl' 才能真正达到 O(1) 空间。",
-    "backCode": "-- 正确做法：使用严格左折叠\nfoldl' (+) 0 [1..100000]",
+    "backCode": "import Data.List (foldl')\n-- 正确做法：使用严格左折叠，O(1) 堆空间\n-- >>> foldl' (+) 0 [1..100000 :: Int]",
     "intuitionNote": "命令式语言的尾递归优化只管栈帧，Haskell 还要管堆里的未求值 Thunk！",
-    "expectedOutput": "1275"
+    "expectedOutput": "5000050000"
   },
   {
     "id": "fc-12",
@@ -153,7 +153,7 @@
     "backAnswer": "类型箭头 (->) 是右结合的，而函数应用空格是左结合的。因此 add 3 5 实际等价于 (add 3) 5：传入首个参数 3 返回一个新函数 (+ 3) :: Int -> Int，再把 5 喂给它。这使部分应用（Partial Application）与高阶组合极其自然。",
     "backCode": "map (+ 10) [1, 2, 3]     -- [11, 12, 13]\nfilter (> 5) [3, 6, 9]   -- [6, 9]",
     "intuitionNote": "每次喂给函数一个参数，就剥掉最左边的一个箭头；少喂几个参数，就天然得到一个定制好的新函数。",
-    "expectedOutput": "[11, 12, 13]"
+    "expectedOutput": "([11, 12, 13], [6, 9])"
   },
   {
     "id": "fc-13",
@@ -179,7 +179,7 @@
     "backAnswer": "foldr :: (a -> b -> b) -> b -> [a] -> b（元素在左，右侧结果在右）；foldl' :: (b -> a -> b) -> b -> [a] -> b（累加器在左，元素在右）。当结果是惰性数据结构或二元函数对第二参数惰性可短路（如 (&&)、(||)、(:)）时选 foldr；归约为严格单一标量（如求和、计数）时选 foldl'。",
     "backCode": "foldr (&&) True (False : repeat True)  -- False（立即短路！）\nfoldl' (+) 0 [1..1000]                 -- 500500（O(1) 空间）",
     "intuitionNote": "记参顺口诀：foldr 是 right（累加器在右 a -> b -> b），foldl 是 left（累加器在左 b -> a -> b）。",
-    "expectedOutput": "False"
+    "expectedOutput": "(False, 500500)"
   },
   {
     "id": "fc-15",
@@ -203,9 +203,9 @@
     "frontPrompt": "为什么工程中使用 Data.Map.Strict、Data.Set 或 Data.Text 时几乎总是配合 import qualified？",
     "frontCode": "import qualified Data.Map.Strict as M\nimport qualified Data.Set as S",
     "backAnswer": "这些容器模块提供了与 Prelude 同名的函数（如 map、filter、null、lookup、empty）。使用 import qualified ... as M 既避免命名冲突报错，又能让读者一眼看清 M.lookup 操作的是 O(log n) 平衡树而非 O(n) 关联列表。",
-    "backCode": "-- Data.Map.Strict 在值槽位严格求值，\n-- 比惰性 Data.Map.Lazy 更不容易在高频更新时累积 Thunk。",
+    "backCode": "import qualified Data.Map.Strict as M\n-- Data.Map.Strict 在值槽位严格求值，避免高频更新时累积 Thunk\n-- >>> M.lookup \"ghc\" (M.fromList [(\"ghc\", \"9.10\")])",
     "intuitionNote": "看到 M.insert、T.pack、S.member 就像给函数挂上了数据结构复杂度铭牌，清晰又安全。",
-    "expectedOutput": "lookup :: Eq a => a -> [(a, b)] -> Maybe b"
+    "expectedOutput": "Just \"9.10\""
   },
   {
     "id": "fc-17",
@@ -229,9 +229,9 @@
     "frontPrompt": "对比 Haskell 中定义类型的三个关键字 type、data 和 newtype 在类型检查与运行时开销上的区别。",
     "frontCode": "type Name = String\nnewtype Age = Age Int\ndata Shape = Circle Double | Rect Double Double",
     "backAnswer": "type 只是透明类型别名，编译期完全等同原类型；data 定义全新代数数据类型（支持多构造子、多字段、递归），运行时保留构造子标签与堆对象；newtype 限制为单构造子单字段的新类型，编译期严格隔离类型，但运行时零开销完全擦除。",
-    "backCode": "-- newtype 还有个微妙语义差异：\n-- newtype 构造子模式匹配是不可反驳的（不会强求内部 bottom），\n-- 而 data 的单构造子匹配会触发 WHNF 求值。",
+    "backCode": "newtype Age = Age Int\n-- newtype 构造子模式匹配是不可反驳的（不会强求内部 bottom）\n-- >>> ((\\(Age _) -> \"ok\") (undefined :: Age), const \"ok\" (Age undefined))",
     "intuitionNote": "起外号用 type，包一层零成本护甲用 newtype，造复杂组合结构用 data。",
-    "expectedOutput": "data Maybe a = Nothing | Just a"
+    "expectedOutput": "(\"ok\", \"ok\")"
   },
   {
     "id": "fc-19",
@@ -242,7 +242,7 @@
     "frontPrompt": "在带有多个构造子的和类型（Sum Type）中使用记录字段名，会埋下什么隐蔽风险？",
     "frontCode": "data User = Guest { uid :: Int } | Member { uid :: Int, email :: String }",
     "backAnswer": "GHC 会为每个记录字段生成顶层投影函数（如 email :: User -> String）。如果该字段并非所有构造子共有，那么对 Guest 调用 email 会在运行时直接抛出异常崩溃！多构造子类型应将各分支封装成独立单构造子记录，或用模式匹配安全访问。",
-    "backCode": "-- 安全写法：拆出独立记录类型\ndata MemberInfo = MemberInfo { mUid :: Int, mEmail :: String }\ndata User = Guest Int | Member MemberInfo",
+    "backCode": "-- 安全写法：拆出独立记录类型，避免生成偏函数选择器\ndata MemberInfo = MemberInfo { mUid :: Int, mEmail :: String }\ndata User = Guest Int | Member MemberInfo\n\nuserEmail :: User -> Maybe String\nuserEmail (Member m) = Just (mEmail m)\nuserEmail (Guest _)  = Nothing\n-- >>> (userEmail (Member (MemberInfo 1 \"a@b.c\")), userEmail (Guest 2))",
     "intuitionNote": "字段投影函数本质上是自动生成的 pattern match；缺了分支的投影函数就是一颗隐藏的 partial function 地雷。",
     "expectedOutput": "(Just \"a@b.c\", Nothing)"
   },
@@ -255,7 +255,7 @@
     "frontPrompt": "为什么 Haskell 引入了 IO a 之后依然是纯函数式语言？IO String 和 String 有何本质区别？",
     "frontCode": "getLine :: IO String\nputStrLn :: String -> IO ()",
     "backAnswer": "String 是已经存在的纯字符串值，而 IO String 是一份“如何向操作系统索取字符串并产出结果”的纯不可变行动蓝图（Recipe）。构造和组合 IO 值完全纯且引用透明，只有当它被挂接到 main :: IO () 上由 GHC 运行时系统执行时，副作用才会真实发生。",
-    "backCode": "-- 纯列表里可以存放两个相同的 IO 蓝图，构造列表本身不会打印任何东西：\nactions :: [IO ()]\nactions = [putStrLn \"hello\", putStrLn \"hello\"]",
+    "backCode": "-- 纯列表里可以存放两个相同的 IO 蓝图，构造列表本身不会打印任何东西：\nactions :: [IO ()]\nactions = [putStrLn \"hello\", putStrLn \"hello\"]\n-- >>> :k IO",
     "intuitionNote": "IO a 就像一张菜谱而不是炒好的菜：你可以自由复印、传递、组合菜谱，直到交给厨师（main）才真正下锅。",
     "expectedOutput": "IO :: * -> *"
   },
@@ -268,9 +268,9 @@
     "frontPrompt": "在 IO（或任意 Monad）的 do 块中，name <- getLine 与 let upper = map toUpper name 分别做什么？为什么不能互换？",
     "frontCode": "do\n  name <- getLine\n  let msg = \"Hi, \" ++ name\n  putStrLn msg",
     "backAnswer": "<- 用于执行右侧的 Monad 动作（如 IO String）并从上下文中绑定解包出的结果值，去糖为 (>>=)；let 则用于在 do 块内给纯表达式起局部名字（无需 in 关键字），右侧不是 Monad 动作也不产生任何效应。",
-    "backCode": "-- 去糖等价形式：\ngetLine >>= (\\name -> let msg = \"Hi, \" ++ name in putStrLn msg)",
+    "backCode": "-- 去糖等价形式：\ngetLine >>= (\\name -> let msg = \"Hi, \" ++ name in putStrLn msg)\n-- 若标准输入为 \"Haskell\"，输出：",
     "intuitionNote": "从盒子里拆东西用 <-，纯值算完起名字用 let——看右侧类型有没有外层容器 m 就一眼分清。",
-    "expectedOutput": "Just (\"haskell\", 7)"
+    "expectedOutput": "Hi, Haskell"
   },
   {
     "id": "fc-22",
@@ -281,7 +281,7 @@
     "frontPrompt": "LYAH 第 10 章的 RPN 计算器为何只用短短几行 foldl 就解决了看似复杂的栈状态机问题？",
     "frontCode": "solveRPN = head . foldl foldingFunction [] . words",
     "backAnswer": "因为“逐个读取 token 并演化操作数栈”本质上就是一次从左到右的累加折叠！把栈作为累加器 [Double]，每遇到数字就压栈（read num : xs），每遇到二元运算符就模式匹配弹出栈顶两项计算后压回（(y + x) : ys），纯函数式状态转移一气呵成。",
-    "backCode": "step (x:y:ys) \"+\" = (y + x) : ys\nstep (x:y:ys) \"*\" = (y * x) : ys\nstep xs num       = read num : xs",
+    "backCode": "import Data.List (foldl')\nstep (x:y:ys) \"+\" = (y + x) : ys\nstep (x:y:ys) \"*\" = (y * x) : ys\nstep xs num       = read num : xs\nsolveRPN = head . foldl' step [] . words\n-- >>> solveRPN \"2 3 1 + * 3 *\"",
     "intuitionNote": "当你发现一个算法在“一边遍历序列，一边更新某个状态”时，先想想它是不是一个 foldl'！",
     "expectedOutput": "24"
   },
@@ -294,9 +294,9 @@
     "frontPrompt": "在“伦敦到希思罗机场最短路径”问题中，函数式解法如何不依赖二维可变数组实现 O(n) 最优路径求解？",
     "frontCode": "roadStep :: (Path, Path) -> Section -> (Path, Path)",
     "backAnswer": "将每个路段的输入建模为不可变记录 Section a b c，把“当前到达 A 路与 B 路各自的最优路径”打包成累加器二元组 (Path, Path)，用 foldl' 逐段推进状态。由于路径前缀反向头插 (:) 共享，整个动态规划只需 O(n) 时间且无任何原地数组突变。",
-    "backCode": "-- 每一步只比较直行 vs 跨桥两条候选路径，\n-- 将更短者作为下一阶段的累加器输出。",
+    "backCode": "-- 每一步只比较直行 vs 跨桥两条候选路径，将更短者与累计耗时存入累加器\n-- >>> let ((cA, _), (cB, _)) = foldl' roadStepFast ((0,[]),(0,[])) heathrowToLondon in (cA, cB)",
     "intuitionNote": "动态规划的“滚动数组优化”在纯函数式语言里天然就是一次带元组累加器的 foldl'。",
-    "expectedOutput": "(85, 75)"
+    "expectedOutput": "(75, 75)"
   },
   {
     "id": "fc-24",
@@ -309,7 +309,7 @@
     "backAnswer": "fmap :: Functor f => (a -> b) -> f a -> f b（中缀别名 <$>）。两大定律：(1) 恒等律 fmap id == id；(2) 组合律 fmap (f . g) == fmap f . fmap g。这两条定律共同保证 fmap 只变换容器内部的值，绝不篡改容器自身结构。",
     "backCode": "fmap (+1) (Just 5)      -- Just 6\nfmap (+1) Nothing       -- Nothing\n((+1) . (*2)) <$> [1,2] -- [3,5]",
     "intuitionNote": "恒等律防止 fmap 偷偷塞进或删掉元素；组合律确保两次遍历可以安全融合为一次遍历（Fusion）。",
-    "expectedOutput": "fmap :: Functor f => (a -> b) -> f a -> f b"
+    "expectedOutput": "(Just 6, Nothing, [3, 5])"
   },
   {
     "id": "fc-25",
@@ -322,7 +322,7 @@
     "backAnswer": "pure :: Applicative f => a -> f a；(<*>) :: Applicative f => f (a -> b) -> f a -> f b；liftA2 :: Applicative f => (a -> b -> c) -> f a -> f b -> f c。用 fmap (+) (Just 3) 会得到被困在盒里的函数 Just (+ 3) :: Maybe (Int -> Int)，而 Functor 只能接收裸函数，必须靠 (<*>) 把盒里的函数应用到下一个盒里的值。",
     "backCode": "(+) <$> Just 3 <*> Just 4     -- Just 7\nliftA2 (+) (Just 3) (Just 4)  -- Just 7\n(+) <$> [1, 2] <*> [10, 20]   -- [11, 21, 12, 22]",
     "intuitionNote": "Functor 处理 1 个盒子的映射，Applicative 把任意多元纯函数 f <$> x1 <*> x2 <*> ... <*> xn 提升进上下文。",
-    "expectedOutput": "Just 7"
+    "expectedOutput": "(Just 7, Just 7, [11, 21, 12, 22])"
   },
   {
     "id": "fc-26",
@@ -335,7 +335,7 @@
     "backAnswer": "Semigroup 要求 (<>) 满足结合律：(x <> y) <> z == x <> (y <> z)；Monoid 在此之上增加单位元 mempty，满足左右单位律 mempty <> x == x 且 x <> mempty == x。并非所有满足结合律的结构都有空单位元（例如 NonEmpty a 是 Semigroup 但不是 Monoid），因此把 Semigroup 抽为超类更严谨。",
     "backCode": "\"Hello, \" <> \"Haskell\"     -- \"Hello, Haskell\"\nmconcat [\"a\", \"b\", \"c\"]   -- \"abc\"\nJust \"hi\" <> Nothing      -- Just \"hi\"",
     "intuitionNote": "结合律意味着你可以随意加括号并行归约（MapReduce 的数学根基）；单位元则是空集合的默认起点。",
-    "expectedOutput": "[1, 2, 3, 4]"
+    "expectedOutput": "(\"Hello, Haskell\", \"abc\", Just \"hi\")"
   },
   {
     "id": "fc-27",
@@ -346,9 +346,9 @@
     "frontPrompt": "写出 traverse 与 sequenceA 的类型签名，并举一个最常见的工程应用场景。",
     "frontCode": "traverse  :: ?\nsequenceA :: ?",
     "backAnswer": "traverse :: (Traversable t, Applicative f) => (a -> f b) -> t a -> f (t b)；sequenceA :: (Traversable t, Applicative f) => t (f a) -> f (t a)（即 traverse id）。常见场景：把一组待校验输入 [a] 用校验函数 a -> Either Err b 批量转换为“整体成功后的列表或失败” Either Err [b]。",
-    "backCode": "-- sequenceA [Just 1, Just 2]         == Just [1, 2]\n-- sequenceA [Just 1, Nothing, Just 3] == Nothing",
+    "backCode": "-- >>> (sequenceA [Just 1, Just 2], sequenceA [Just 1, Nothing, Just 3])",
     "intuitionNote": "把 traverse 记成“带效应的 map + 翻转内外两层容器”（[f b] 翻成 f [b]）。",
-    "expectedOutput": "Traversable :: (* -> *) -> Constraint"
+    "expectedOutput": "(Just [1, 2], Nothing)"
   },
   {
     "id": "fc-28",
@@ -361,7 +361,7 @@
     "backAnswer": "(>>=) :: Monad m => m a -> (a -> m b) -> m b；join :: Monad m => m (m a) -> m a。当你对 m a 用 fmap 映射一个返回新盒子的函数 (a -> m b) 时，会得到双层嵌套 m (m b)；join 将其展平为单层 m b，事实上 m >>= f == join (fmap f m)，而 join mm == mm >>= id。",
     "backCode": "Just 6 >>= (\\x -> if even x then Just (div x 2) else Nothing)  -- Just 3\nNothing >>= (\\x -> Just (x + 1))                               -- Nothing",
     "intuitionNote": "fmap 套两层盒子，join 把两层压成一层——这就是 Monad 顺序流水线永不嵌套爆炸的秘密。",
-    "expectedOutput": "Just 3"
+    "expectedOutput": "(Just 3, Nothing)"
   },
   {
     "id": "fc-29",
@@ -372,9 +372,9 @@
     "frontPrompt": "写出 Monad 的三大定律（左单位律、右单位律、结合律），说明用 (>=>) 表述为何更直观。",
     "frontCode": "return a >>= f  ==  ?\nm >>= return    ==  ?\n(m >>= f) >>= g ==  ?",
     "backAnswer": "左单位律：return a >>= f == f a；右单位律：m >>= return == m；结合律：(m >>= f) >>= g == m >>= (\\x -> f x >>= g)。若用 Kleisli 复合 (f >=> g) x = f x >>= g 改写，三条定律瞬间化作最纯粹的幺半群律：return >=> f == f，f >=> return == f，(f >=> g) >=> h == f >=> (g >=> h)！",
-    "backCode": "-- 结合律保证 do 块无论怎样提取子函数重构，执行语义严格等价。",
+    "backCode": "-- 结合律保证 do 块无论怎样提取子函数重构，执行语义严格等价：\n-- >>> (Just 3 >>= Just . (+1)) >>= Just . (*2)\n-- >>> Just 3 >>= (\\x -> Just (x + 1) >>= Just . (*2))",
     "intuitionNote": "用鱼形运算符 (>=>) 看 Monad 定律，其实就是普通函数复合的单位元与结合律！",
-    "expectedOutput": "Just 8"
+    "expectedOutput": "Just 8  -- 两种分组求值完全等价"
   },
   {
     "id": "fc-30",
@@ -385,9 +385,9 @@
     "frontPrompt": "为什么说 Monad 比 Applicative 更强大？何时应该刻意克制自己、优先选择 Applicative？",
     "frontCode": "Applicative: f (a -> b) -> f a -> f b\nMonad:       m a -> (a -> m b) -> m b",
     "backAnswer": "Monad 的 (>>=) 允许根据前一步解包出的运行期值 a 动态决定接下来的计算结构和分支；Applicative 的 (<*>) 两侧结构在运行前完全独立静态确定。根据“最少权力原则”，当分支互不依赖时优先选 Applicative，可获得并行求值、静态分析与多错误聚合（如 Validation）等 Monad 无法拥有的能力。",
-    "backCode": "-- Monad 动态分支（Applicative 做不到）：\n-- condM >>= \\flag -> if flag then actionA else actionB\n-- Applicative 静态组合：\n-- User <$> validateName n <*> validateEmail e",
+    "backCode": "-- Monad 动态分支（Applicative 做不到）：\n-- >>> Just True >>= \\flag -> if flag then Just \"A\" else Nothing\n-- Applicative 静态组合：\n-- >>> [(+ 1), (* 10)] <*> [2, 3]",
     "intuitionNote": "能用 Functor 就别用 Applicative，能用 Applicative 就别用 Monad——更弱的接口往往解锁更强的优化与组合性。",
-    "expectedOutput": "[2, 4, 6, 11, 12, 13]"
+    "expectedOutput": "(Just \"A\", [3, 4, 20, 30])"
   },
   {
     "id": "fc-31",
@@ -424,9 +424,9 @@
     "frontPrompt": "State s a 与 Writer w a 的底层数据结构分别是什么？Writer 为什么要求日志类型 w 是 Monoid（且常用 DList）？",
     "frontCode": "newtype State  s a = State  { runState  :: s -> (a, s) }\nnewtype Writer w a = Writer { runWriter :: (a, w) }",
     "backAnswer": "State s a 封装一个接收旧状态、返回“结果+新状态”的纯状态转换函数；Writer w a 封装“结果+只追加日志”，要求 Monoid w 是因为 pure 需要 mempty 空日志，(>>=) 需要 (<>) 拼接两段日志。若用普通 [a] 左结合反复 (++) 会退化为 O(n²)，工程中应改用 DList 或 Seq。",
-    "backCode": "-- State 常用原语：get、put、modify、gets\n-- Writer 常用原语：tell、listen、pass",
+    "backCode": "-- State 常用原语：get、put、modify'、gets\n-- Writer 常用原语：tell、listen、pass\n-- >>> (runState (modify' (*3) >> get) 3, runWriter (tell [1] >> tell [2] >> pure 9))",
     "intuitionNote": "Reader 只读环境、Writer 只写日志、State 可读可写——它们构成纯函数式状态管理的 RWS 三剑客。",
-    "expectedOutput": "(9, [1, 2])"
+    "expectedOutput": "((9, 9), (9, [1, 2]))"
   },
   {
     "id": "fc-34",
@@ -437,7 +437,7 @@
     "frontPrompt": "写出 lift 与 liftIO 的类型签名，说明在多层 Monad Transformer 栈中二者有何分工。",
     "frontCode": "lift   :: (MonadTrans t, Monad m) => ?\nliftIO :: MonadIO m => ?",
     "backAnswer": "lift :: (MonadTrans t, Monad m) => m a -> t m a 负责把紧邻内层 Monad m 的计算向上提升恰好一层；liftIO :: MonadIO m => IO a -> m a 则可以一口气穿透任意多层栈（内部递归调用 lift . liftIO），直接把底层 IO 动作带到当前业务层。",
-    "backCode": "-- 有了 MonadIO，无论外面包了 ReaderT 还是 ExceptT，\n-- 写一行 liftIO (putStrLn \"ok\") 就能直接打通到底层 IO。",
+    "backCode": "-- 有了 MonadIO，无论外面包了 ReaderT 还是 ExceptT，\n-- 写一行 liftIO (putStrLn \"ok\") 就能直接打通到底层 IO。\n-- >>> :t liftIO",
     "intuitionNote": "lift 是一步登一层楼梯，liftIO 是直达顶层的直通电梯。",
     "expectedOutput": "liftIO :: MonadIO m => IO a -> m a"
   },
@@ -450,9 +450,9 @@
     "frontPrompt": "Zipper 数据结构由哪两部分组成？为什么它能在 100% 不可变二叉树中实现 O(1) 局部聚焦移动与修改？",
     "frontCode": "type Zipper a = (Tree a, Breadcrumbs a)\ndata Crumb a = LeftCrumb a (Tree a) | RightCrumb a (Tree a)",
     "backAnswer": "Zipper = (当前聚焦子树 Focus, 沿途走过的上下文面包屑栈 Breadcrumbs)。每次向左下潜 goLeft 时，只需把父节点值与未进入的右兄弟子树打包为 LeftCrumb 压入栈顶（O(1)）；修改焦点仅新建当前节点，向上回溯 goUp 时直接复用所有未触及的兄弟子树（零拷贝结构共享）。",
-    "backCode": "modify :: (a -> a) -> Zipper a -> Zipper a\nmodify f (Node x l r, bs) = (Node (f x) l r, bs)\nmodify _ (Empty, bs)      = (Empty, bs)",
+    "backCode": "modify :: (a -> a) -> Zipper a -> Zipper a\nmodify f (Node x l r, bs) = (Node (f x) l r, bs)\nmodify _ (Empty, bs)      = (Empty, bs)\n-- >>> modify (+10) (Node 3 Empty Empty, [])",
     "intuitionNote": "Zipper 就像把一棵树提着你正在看的那片叶子拎起来：手里的叶子是焦点，下面垂着其余部分就是面包屑上下文。",
-    "expectedOutput": "([2, 3], [1])"
+    "expectedOutput": "(Node 13 Empty Empty, [])"
   },
   {
     "id": "fc-36",
@@ -463,7 +463,7 @@
     "frontPrompt": "直接对空节点调用 goLeft 或对根节点调用 goUp 会怎样？如何结合 Monad (>>=) 构建永不崩溃的 Zipper 导航链？",
     "frontCode": "goLeft  :: Zipper a -> Maybe (Zipper a)\ngoRight :: Zipper a -> Maybe (Zipper a)\ngoUp    :: Zipper a -> Maybe (Zipper a)",
     "backAnswer": "若不返回 Maybe，越界移动就会退化为不安全的 partial function 并在运行时抛出模式匹配失败异常。把导航函数返回类型改为 Maybe (Zipper a) 后，即可用 (>>=) 优雅串联任意长路径：return z >>= goLeft >>= goRight >>= goUp，一旦某步越界立即安全短路为 Nothing。",
-    "backCode": "-- (-:) 适合确定不越界的演示；\n-- 生产代码一律用 Maybe + (>>=) 串联安全导航！\n-- Just rootZipper >>= goLeft >>= goRight >>= goUp",
+    "backCode": "-- (-:) 适合确定不越界的演示；\n-- 生产代码一律用 Maybe + (>>=) 串联安全导航！\n-- >>> Just (Empty, []) >>= goLeft",
     "intuitionNote": "这正是第 12 章 Maybe Monad 与第 14 章 Zipper 的完美交汇：不可变结构导航与可失败计算天作之合。",
     "expectedOutput": "Nothing"
   },

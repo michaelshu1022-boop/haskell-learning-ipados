@@ -1818,11 +1818,30 @@ public struct ChapterReaderView: View {
             }
 
             if showSolution {
-                CodePlateView(
-                    title: "参考解答",
-                    code: exercise.solution,
-                    expectedOutput: exercise.expectedOutput
-                )
+                if exercise.isConceptual == true {
+                    VStack(alignment: .leading, spacing: 8) {
+                        EditorialBadge("参考思路解析", tone: .verified, systemImage: "text.alignleft")
+                        Text(exercise.solution)
+                            .font(EditorialFonts.bodyProse)
+                            .foregroundStyle(palette.ink)
+                            .lineSpacing(6)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .textSelection(.enabled)
+                    }
+                    .padding(14)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(palette.verifiedTint, in: RoundedRectangle(cornerRadius: EditorialMetrics.chipCornerRadius, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: EditorialMetrics.chipCornerRadius, style: .continuous)
+                            .strokeBorder(palette.verified.opacity(0.32), lineWidth: 1)
+                    )
+                } else {
+                    CodePlateView(
+                        title: "参考解答",
+                        code: exercise.solution,
+                        expectedOutput: exercise.expectedOutput
+                    )
+                }
             }
         }
         .padding(18)

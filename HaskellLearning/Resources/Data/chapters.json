@@ -280,19 +280,22 @@
         "prompt": "使用无限列表 `[1..]` 与列表过滤，求出前 8 个同时能被 3 和 5 整除的正整数。",
         "hint": "用 `take 8` 限制消费数量，并在列表推导或 `filter` 中检查 `mod x 15 == 0`。",
         "solution": "take 8 [x | x <- [1..], mod x 3 == 0 && mod x 5 == 0]",
-        "ghciCode": "take 8 [x | x <- [1..], mod x 3 == 0 && mod x 5 == 0]"
+        "ghciCode": "take 8 [x | x <- [1..], mod x 3 == 0 && mod x 5 == 0]",
+        "expectedOutput": "[15,30,45,60,75,90,105,120]"
       },
       {
         "prompt": "编写一个纯函数管道：对列表 `[1..12]` 先筛选奇数，再将每个数乘以 3，最后求和。",
         "hint": "组合使用 `sum`、`map (*3)` 与 `filter odd`。",
         "solution": "sum (map (*3) (filter odd [1..12]))",
-        "ghciCode": "sum (map (*3) (filter odd [1..12]))"
+        "ghciCode": "sum (map (*3) (filter odd [1..12]))",
+        "expectedOutput": "108"
       },
       {
         "prompt": "在 GHCi 中利用 `:t` 查看 `filter` 的推导类型，并思考为什么它接受的是 `(a -> Bool)` 而不是 `(Int -> Bool)`。",
         "hint": "在命令行输入 `:t filter`，观察其中的类型变量 `a`。",
         "solution": ":t filter   -- filter :: (a -> Bool) -> [a] -> [a]，参数多态使其适用于任意元素类型",
-        "ghciCode": ":t filter"
+        "ghciCode": ":t filter",
+        "expectedOutput": "filter :: (a -> Bool) -> [a] -> [a]"
       }
     ]
   },
@@ -610,19 +613,22 @@
         "prompt": "编写列表推导式，找出 1 到 50 之间所有能被 3 整除但不能被 2 整除的整数。",
         "hint": "使用两个过滤谓词：`mod x 3 == 0` 与 `odd x`（或 `mod x 2 /= 0`）。",
         "solution": "[x | x <- [1..50], mod x 3 == 0, odd x]",
-        "ghciCode": "[x | x <- [1..50], mod x 3 == 0, odd x]"
+        "ghciCode": "[x | x <- [1..50], mod x 3 == 0, odd x]",
+        "expectedOutput": "[3,9,15,21,27,33,39,45]"
       },
       {
         "prompt": "给定两个列表 `adjs = [\"lazy\", \"pure\"]` 与 `nouns = [\"cat\", \"monad\", \"list\"]`，用多生成器列表推导生成全部 6 种 `\"形容词 名词\"` 组合字符串。",
         "hint": "用 `a ++ \" \" ++ n` 拼接字符串。",
         "solution": "[a ++ \" \" ++ n | a <- [\"lazy\", \"pure\"], n <- [\"cat\", \"monad\", \"list\"]]",
-        "ghciCode": "[a ++ \" \" ++ n | a <- [\"lazy\", \"pure\"], n <- [\"cat\", \"monad\", \"list\"]]"
+        "ghciCode": "[a ++ \" \" ++ n | a <- [\"lazy\", \"pure\"], n <- [\"cat\", \"monad\", \"list\"]]",
+        "expectedOutput": "[\"lazy cat\",\"lazy monad\",\"lazy list\",\"pure cat\",\"pure monad\",\"pure list\"]"
       },
       {
         "prompt": "利用 `zip` 和无限列表 `[1..]`，找出单词 `\"Haskell\"` 中所有位于偶数位置（从 1 开始编号）的字符列表。",
         "hint": "先 `zip [1..] \"Haskell\"`，再用列表推导筛选 `even i`。",
         "solution": "[c | (i, c) <- zip [1..] \"Haskell\", even i]",
-        "ghciCode": "[c | (i, c) <- zip [1..] \"Haskell\", even i]"
+        "ghciCode": "[c | (i, c) <- zip [1..] \"Haskell\", even i]",
+        "expectedOutput": "\"akl\""
       }
     ]
   },
@@ -696,8 +702,9 @@
           "id": "ch03-integer-factorial",
           "title": "Int vs Integer：轻松计算 30 的阶乘",
           "description": "利用 Prelude 的 product 与任意精度大整数思想（此处演示阶乘与基础类型表达式）。",
-          "code": "let addThree x y z = x + y + z\n    fact n = product [1..n]\nin (addThree 10 20 30, fact 12, \"Hello\" == ['H','e','l','l','o'])",
-          "expectedOutput": "(60,479001600,True)"
+          "code": "addThree :: Int -> Int -> Int -> Int\naddThree x y z = x + y + z\n\nfactInt :: Int -> Int\nfactInt n = product [1..n]\n\nfactInteger :: Integer -> Integer\nfactInteger n = product [1..n]\n\n-- >>> (addThree 10 20 30, factInt 12, factInteger 30, \"Hello\" == ['H','e','l','l','o'])",
+          "expectedOutput": "(60,479001600,265252859812191058636308480000000,True)",
+          "displayCode": "addThree :: Int -> Int -> Int -> Int\naddThree x y z = x + y + z\n\nfactInt :: Int -> Int\nfactInt n = product [1..n]\n\nfactInteger :: Integer -> Integer\nfactInteger n = product [1..n]\n\n-- >>> (addThree 10 20 30, factInt 12, factInteger 30, \"Hello\" == ['H','e','l','l','o'])"
         }
       },
       {
@@ -917,19 +924,22 @@
         "prompt": "编写一个计算整数列表平均值的纯函数 `mean xs`，使得 `mean [1, 2, 3, 4]` 返回 `2.5`。",
         "hint": "同时对 `sum xs` 和 `length xs` 应用 `fromIntegral`，再使用浮点除法 `(/)`。",
         "solution": "let mean xs = fromIntegral (sum xs) / fromIntegral (length xs) in mean [1, 2, 3, 4]",
-        "ghciCode": "let mean xs = fromIntegral (sum xs) / fromIntegral (length xs) in mean [1, 2, 3, 4]"
+        "ghciCode": "let mean xs = fromIntegral (sum xs) / fromIntegral (length xs) in mean [1, 2, 3, 4]",
+        "expectedOutput": "2.5"
       },
       {
         "prompt": "使用 `compare` 判断两个字符串 `\"Haskell\"` 和 `\"GHC\"` 的字典序关系，并用 `show` 把结果拼成 `\"Result: GT\"`。",
         "hint": "将 `show (compare \"Haskell\" \"GHC\")` 拼接在 `\"Result: \"` 后面。",
         "solution": "\"Result: \" ++ show (compare \"Haskell\" \"GHC\")",
-        "ghciCode": "\"Result: \" ++ show (compare \"Haskell\" \"GHC\")"
+        "ghciCode": "\"Result: \" ++ show (compare \"Haskell\" \"GHC\")",
+        "expectedOutput": "\"Result: GT\""
       },
       {
         "prompt": "利用 `succ` 与 `pred` 验证字符枚举：求 `'m'` 的后继字符与前驱字符组成的二元组。",
         "hint": "直接构造 `(pred 'm', succ 'm')`。",
-        "solution": "(pred 'm', succ 'm')",
-        "ghciCode": "(pred 'm', succ 'm')"
+        "solution": "(succ 'm', pred 'm')",
+        "ghciCode": "(pred 'm', succ 'm')",
+        "expectedOutput": "('n','l')"
       }
     ]
   },
@@ -1023,8 +1033,9 @@
           "id": "ch04-guards-demo",
           "title": "守卫实战：自定义 max' 与三态比较 myCompare",
           "description": "用清晰无嵌套的守卫实现 max' 与三态比较 myCompare。",
-          "code": "max' a b | a > b = a\n         | otherwise = b\nmyCompare a b | a > b = GT\n              | a == b = EQ\n              | otherwise = LT\n(max' 18 42, myCompare 10 20, myCompare 7 7)",
-          "expectedOutput": "(42,LT,EQ)"
+          "code": "max' a b | a > b = a\n         | otherwise = b\nmyCompare a b | a > b = GT\n              | a == b = EQ\n              | otherwise = LT\n-- >>> (max' 18 42, myCompare 10 20, myCompare 7 7)",
+          "expectedOutput": "(42,LT,EQ)",
+          "displayCode": "max' a b | a > b = a\n         | otherwise = b\nmyCompare a b | a > b = GT\n              | a == b = EQ\n              | otherwise = LT\n-- >>> (max' 18 42, myCompare 10 20, myCompare 7 7)"
         }
       },
       {
@@ -1190,19 +1201,22 @@
         "prompt": "使用模式匹配编写一个函数 `third (_, _, z)` 提取三元组的第三个分量，并测试 `third (10, \"hi\", True)`。",
         "hint": "用下划线 `_` 忽略不关心的前两个分量。",
         "solution": "let third (_, _, z) = z in third (10, \"hi\", True)",
-        "ghciCode": "let third (_, _, z) = z in third (10, \"hi\", True)"
+        "ghciCode": "let third (_, _, z) = z in third (10, \"hi\", True)",
+        "expectedOutput": "True"
       },
       {
         "prompt": "用 Guards 和 `where` 编写 `grade score total`，按百分比 `pct = fromIntegral score / fromIntegral total * 100` 返回 `\"A\"` (≥90)、`\"B\"` (≥75)、`\"C\"` (≥60) 或 `\"F\"`。",
         "hint": "在 `where` 中算出 `pct`，再对 `pct` 写四条守卫。",
-        "solution": "grade score total | pct >= 90 = \"A\"\n                  | pct >= 75 = \"B\"\n                  | pct >= 60 = \"C\"\n                  | otherwise = \"F\"\n  where pct = fromIntegral score / fromIntegral total * 100\n(grade 47 50, grade 38 50, grade 25 50)",
-        "ghciCode": "grade score total | pct >= 90 = \"A\"\n                  | pct >= 75 = \"B\"\n                  | pct >= 60 = \"C\"\n                  | otherwise = \"F\"\n  where pct = fromIntegral score / fromIntegral total * 100\n(grade 47 50, grade 38 50, grade 25 50)"
+        "solution": "grade :: Int -> Int -> String\ngrade score total\n  | pct >= 90 = \"A\"\n  | pct >= 75 = \"B\"\n  | pct >= 60 = \"C\"\n  | otherwise = \"F\"\n  where pct = fromIntegral score / fromIntegral total * (100 :: Double)\n\n-- >>> (grade 47 50, grade 38 50, grade 25 50)",
+        "ghciCode": "grade score total | pct >= 90 = \"A\"\n                  | pct >= 75 = \"B\"\n                  | pct >= 60 = \"C\"\n                  | otherwise = \"F\"\n  where pct = fromIntegral score / fromIntegral total * 100\n(grade 47 50, grade 38 50, grade 25 50)",
+        "expectedOutput": "(\"A\",\"B\",\"F\")"
       },
       {
         "prompt": "在列表推导中结合 `let` 绑定，从矩形宽高列表 `[(3,4), (5,6), (2,5), (7,4)]` 中挑出面积大于 20 的所有矩形面积。",
         "hint": "在 `|` 右侧写 `(w, h) <- ... , let area = w * h, area > 20`。",
         "solution": "[area | (w, h) <- [(3,4), (5,6), (2,5), (7,4)], let area = w * h, area > 20]",
-        "ghciCode": "[area | (w, h) <- [(3,4), (5,6), (2,5), (7,4)], let area = w * h, area > 20]"
+        "ghciCode": "[area | (w, h) <- [(3,4), (5,6), (2,5), (7,4)], let area = w * h, area > 20]",
+        "expectedOutput": "[30,28]"
       }
     ]
   },
@@ -1396,8 +1410,8 @@
           "id": "ch05-quicksort-demo",
           "title": "运行经典声明式 QuickSort（数字与字符串双测）",
           "description": "测试含重复元素的整数列表以及英语句子的字符排序。",
-          "code": "quicksort :: Ord a => [a] -> [a]\nquicksort [] = []\nquicksort (x:xs) = let { smallerSorted = quicksort [a | a <- xs, a <= x]; biggerSorted = quicksort [a | a <- xs, a > x] } in smallerSorted ++ [x] ++ biggerSorted\n(quicksort [10,2,5,3,1,6,7,4,2,3,4,8,9], quicksort \"the quick brown fox\")",
-          "displayCode": "quicksort :: Ord a => [a] -> [a]\nquicksort [] = []\nquicksort (x:xs) =\n  let smallerSorted = quicksort [a | a <- xs, a <= x]\n      biggerSorted  = quicksort [a | a <- xs, a > x]\n  in  smallerSorted ++ [x] ++ biggerSorted\n\n( quicksort [10,2,5,3,1,6,7,4,2,3,4,8,9]\n, quicksort \"the quick brown fox\"\n)",
+          "code": "quicksort :: Ord a => [a] -> [a]\nquicksort [] = []\nquicksort (x:xs) =\n  let smallerSorted = quicksort [a | a <- xs, a <= x]\n      biggerSorted  = quicksort [a | a <- xs, a > x]\n  in smallerSorted ++ [x] ++ biggerSorted\n\n-- >>> (quicksort [10,2,5,3,1,6,7,4,2,3,4,8,9], quicksort \"the quick brown fox\")",
+          "displayCode": "quicksort :: Ord a => [a] -> [a]\nquicksort [] = []\nquicksort (x:xs) =\n  let smallerSorted = quicksort [a | a <- xs, a <= x]\n      biggerSorted  = quicksort [a | a <- xs, a > x]\n  in smallerSorted ++ [x] ++ biggerSorted\n\n-- >>> (quicksort [10,2,5,3,1,6,7,4,2,3,4,8,9], quicksort \"the quick brown fox\")",
           "expectedOutput": "([1,2,2,3,3,4,4,5,6,7,8,9,10],\"   bcefhiknooqrtuwx\")"
         }
       }
@@ -1470,19 +1484,22 @@
         "prompt": "编写递归函数 `product'`，计算列表中所有数的乘积（思考：空列表的乘积边界应该是 `0` 还是 `1`？）。",
         "hint": "乘法单位元是 `1`——若空列表返回 `0`，所有乘积都会变成 `0`。",
         "solution": "let product' [] = 1\n    product' (x:xs) = x * product' xs\nin product' [1, 2, 3, 4, 5]",
-        "ghciCode": "let product' [] = 1\n    product' (x:xs) = x * product' xs\nin product' [1, 2, 3, 4, 5]"
+        "ghciCode": "let product' [] = 1\n    product' (x:xs) = x * product' xs\nin product' [1, 2, 3, 4, 5]",
+        "expectedOutput": "120"
       },
       {
         "prompt": "用递归实现 `drop' :: Int -> [a] -> [a]`，丢弃列表前 `n` 个元素并返回剩余列表（妥善处理 `n <= 0` 与空列表边界）。",
         "hint": "当 `n <= 0` 时原样返回整个列表 `xs`；列表为空返回 `[]`；否则丢掉 `x` 递归 `drop' (n - 1) xs`。",
         "solution": "let drop' n xs | n <= 0 = xs\n    drop' _ [] = []\n    drop' n (_:xs) = drop' (n - 1) xs\nin (drop' 3 [1,2,3,4,5], drop' 0 [1,2], drop' 5 [1,2])",
-        "ghciCode": "let drop' n xs | n <= 0 = xs\n    drop' _ [] = []\n    drop' n (_:xs) = drop' (n - 1) xs\nin (drop' 3 [1,2,3,4,5], drop' 0 [1,2], drop' 5 [1,2])"
+        "ghciCode": "let drop' n xs | n <= 0 = xs\n    drop' _ [] = []\n    drop' n (_:xs) = drop' (n - 1) xs\nin (drop' 3 [1,2,3,4,5], drop' 0 [1,2], drop' 5 [1,2])",
+        "expectedOutput": "([4,5],[1,2],[])"
       },
       {
         "prompt": "改造声明式 QuickSort，写一个降序排列函数 `quicksortDesc`，让 `[3, 1, 4, 1, 5, 9, 2]` 输出 `[9, 5, 4, 3, 2, 1, 1]`。",
         "hint": "把严格大于 `x` 的部分放到基准 `[x]` 左边，小于等于 `x` 的部分放到右边即可。",
-        "solution": "quicksortDesc [] = []\nquicksortDesc (x:xs) = let { bigger = quicksortDesc [a | a <- xs, a > x]; smaller = quicksortDesc [a | a <- xs, a <= x] } in bigger ++ [x] ++ smaller\nquicksortDesc [3, 1, 4, 1, 5, 9, 2]",
-        "ghciCode": "quicksortDesc [] = []\nquicksortDesc (x:xs) = let { bigger = quicksortDesc [a | a <- xs, a > x]; smaller = quicksortDesc [a | a <- xs, a <= x] } in bigger ++ [x] ++ smaller\nquicksortDesc [3, 1, 4, 1, 5, 9, 2]"
+        "solution": "quicksortDesc :: Ord a => [a] -> [a]\nquicksortDesc [] = []\nquicksortDesc (x:xs) =\n  let bigger  = quicksortDesc [a | a <- xs, a > x]\n      smaller = quicksortDesc [a | a <- xs, a <= x]\n  in bigger ++ [x] ++ smaller\n\n-- >>> quicksortDesc [3, 1, 4, 1, 5, 9, 2]",
+        "ghciCode": "quicksortDesc [] = []\nquicksortDesc (x:xs) = let { bigger = quicksortDesc [a | a <- xs, a > x]; smaller = quicksortDesc [a | a <- xs, a <= x] } in bigger ++ [x] ++ smaller\nquicksortDesc [3, 1, 4, 1, 5, 9, 2]",
+        "expectedOutput": "[9,5,4,3,2,1,1]"
       }
     ]
   },
@@ -1736,8 +1753,8 @@
           "id": "ch6-foldl-strict-and-scan",
           "title": "严格 foldl' 与 scanl 无限前缀和",
           "description": "演示 foldl' 严格求和、scanl/scanr 中间轨迹，以及 LYAH 经典问题「自然数平方根累加超 1000 需要多少项」。",
-          "code": "(foldl' (+) 0 [1..100], scanl (+) 0 [3,5,2,1], scanr (+) 0 [3,5,2,1], length (takeWhile (<1000) (scanl (+) 0 (map sqrt [1..]))))",
-          "displayCode": "( foldl' (+) 0 [1..100]\n, scanl (+) 0 [3,5,2,1]\n, scanr (+) 0 [3,5,2,1]\n, length (takeWhile (<1000) (scanl (+) 0 (map sqrt [1..])))\n)",
+          "code": "import Data.List (foldl')\n\n-- >>> (foldl' (+) 0 [1..100], scanl (+) 0 [3,5,2,1], scanr (+) 0 [3,5,2,1], length (takeWhile (<1000) (scanl (+) 0 (map sqrt [1..]))))",
+          "displayCode": "import Data.List (foldl')\n\n-- >>> (foldl' (+) 0 [1..100], scanl (+) 0 [3,5,2,1], scanr (+) 0 [3,5,2,1], length (takeWhile (<1000) (scanl (+) 0 (map sqrt [1..]))))",
           "typeQuery": "foldl'",
           "expectedOutput": "(5050,[0,3,8,10,11],[11,8,3,1,0],131)"
         }
@@ -1860,20 +1877,23 @@
       {
         "prompt": "使用 foldr 从零实现标准库函数 filter' :: (a -> Bool) -> [a] -> [a]，并筛选出 [1..15] 中所有能被 3 整除的数。",
         "hint": "在 foldr 的回调函数 (\\x acc -> ...) 中用 if p x then x : acc else acc，初始值为 []。",
-        "solution": "filter' p = foldr (\\x acc -> if p x then x : acc else acc) []",
-        "ghciCode": "let filter' p = foldr (\\x acc -> if p x then x : acc else acc) [] in filter' (\\x -> x `mod` 3 == 0) [1..15]"
+        "solution": "filter' :: (a -> Bool) -> [a] -> [a]\nfilter' p = foldr (\\x acc -> if p x then x : acc else acc) []\n\n-- >>> filter' (\\x -> x `mod` 3 == 0) [1..15]",
+        "ghciCode": "let filter' p = foldr (\\x acc -> if p x then x : acc else acc) [] in filter' (\\x -> x `mod` 3 == 0) [1..15]",
+        "expectedOutput": "[3,6,9,12,15]"
       },
       {
-        "prompt": "使用 foldl 与 flip (:) 一行实现 O(n) 复杂度的列表反转函数 reverse'，并反转 \"Haskell\"。",
+        "prompt": "使用 foldl'（严格左折叠）与 flip (:) 一行实现 O(n) 且无 Thunk 堆积的列表反转函数 reverse'，并反转 \"Haskell\"。",
         "hint": "注意 foldl 的函数需要接收 (acc -> x -> acc)，而 (:) 的参数顺序是 (x -> acc -> acc)，flip (:) 恰好吻合。",
-        "solution": "reverse' = foldl (flip (:)) []",
-        "ghciCode": "let reverse' = foldl (flip (:)) [] in reverse' \"Haskell\""
+        "solution": "import Data.List (foldl')\n\nreverse' :: [a] -> [a]\nreverse' = foldl' (flip (:)) []\n\n-- >>> reverse' \"Haskell\"",
+        "ghciCode": "let reverse' = foldl (flip (:)) [] in reverse' \"Haskell\"",
+        "expectedOutput": "\"lleksaH\""
       },
       {
         "prompt": "使用函数组合 (.) 与 ($) 写成 Point-free 风格，计算 [1..20] 中所有偶数的立方和。",
         "hint": "从右向左依次串联 filter even、map (^3) 与 sum。",
-        "solution": "evenCubeSum = sum . map (^3) . filter even",
-        "ghciCode": "let evenCubeSum = sum . map (^3) . filter even in evenCubeSum [1..20]"
+        "solution": "evenCubeSum :: [Int] -> Int\nevenCubeSum = sum . map (^ (3 :: Int)) . filter even\n\n-- >>> evenCubeSum [1..20]",
+        "ghciCode": "let evenCubeSum = sum . map (^3) . filter even in evenCubeSum [1..20]",
+        "expectedOutput": "24200"
       }
     ]
   },
@@ -1940,9 +1960,10 @@
           "id": "ch7-num-uniques",
           "title": "组合 nub 与 length 统计唯一元素个数",
           "description": "LYAH 第七章开篇示例：用 Data.List 的 nub 去除重复项，再与 length 组合计算不同元素数量。",
-          "code": "let numUniques = length . nub in (numUniques [1,2,2,3,4,4,4,5], numUniques \"mississippi\")",
+          "code": "import Data.List (nub)\n\nnumUniques :: Eq a => [a] -> Int\nnumUniques = length . nub\n\n-- >>> (numUniques [1,2,2,3,4,4,4,5], numUniques \"mississippi\")",
           "typeQuery": "nub",
-          "expectedOutput": "(5,4)"
+          "expectedOutput": "(5,4)",
+          "displayCode": "import Data.List (nub)\n\nnumUniques :: Eq a => [a] -> Int\nnumUniques = length . nub\n\n-- >>> (numUniques [1,2,2,3,4,4,4,5], numUniques \"mississippi\")"
         }
       },
       {
@@ -1992,8 +2013,8 @@
           "id": "ch7-datalist-ops",
           "title": "Data.List 拼接、切分与无限递推综合演练",
           "description": "一次性体验 intersperse、intercalate、iterate、splitAt、span 与 break 的实际效果。",
-          "code": "(intersperse '-' \"HASKELL\", intercalate \", \" [\"Mon\",\"Tue\",\"Wed\"], take 6 (iterate (*2) 1), span (<4) [1,2,3,4,2,1], break (== ' ') \"learn haskell\")",
-          "displayCode": "( intersperse '-' \"HASKELL\"\n, intercalate \", \" [\"Mon\", \"Tue\", \"Wed\"]\n, take 6 (iterate (*2) 1)\n, span (<4) [1,2,3,4,2,1]\n, break (== ' ') \"learn haskell\"\n)",
+          "code": "import Data.List (intersperse, intercalate)\n\n-- >>> (intersperse '-' \"HASKELL\", intercalate \", \" [\"Mon\",\"Tue\",\"Wed\"], take 6 (iterate (*2) 1), span (<4) [1,2,3,4,2,1], break (== ' ') \"learn haskell\")",
+          "displayCode": "import Data.List (intersperse, intercalate)\n\n-- >>> (intersperse '-' \"HASKELL\", intercalate \", \" [\"Mon\",\"Tue\",\"Wed\"], take 6 (iterate (*2) 1), span (<4) [1,2,3,4,2,1], break (== ' ') \"learn haskell\")",
           "typeQuery": "intercalate",
           "expectedOutput": "(\"H-A-S-K-E-L-L\",\"Mon, Tue, Wed\",[1,2,4,8,16,32],([1,2,3],[4,2,1]),(\"learn\",\" haskell\"))"
         },
@@ -2002,8 +2023,8 @@
             "id": "ch7-word-freq-pure",
             "title": "纯函数子串匹配与排序去重",
             "description": "利用 sort、words、concatMap 与 nub 处理英文句子，统计排序后的不重复单词列表。",
-            "code": "let uniqueSortedWords = nub . sort . words in uniqueSortedWords \"wa wa wee wa haskell rocks haskell\"",
-            "displayCode": "let uniqueSortedWords = nub . sort . words\nin uniqueSortedWords \"wa wa wee wa haskell rocks haskell\"",
+            "code": "import Data.List (nub, sort)\n\nuniqueSortedWords :: String -> [String]\nuniqueSortedWords = nub . sort . words\n\n-- >>> uniqueSortedWords \"wa wa wee wa haskell rocks haskell\"",
+            "displayCode": "import Data.List (nub, sort)\n\nuniqueSortedWords :: String -> [String]\nuniqueSortedWords = nub . sort . words\n\n-- >>> uniqueSortedWords \"wa wa wee wa haskell rocks haskell\"",
             "typeQuery": "sort",
             "expectedOutput": "[\"haskell\",\"rocks\",\"wa\",\"wee\"]"
           }
@@ -2048,8 +2069,8 @@
           "id": "ch7-caesar-cipher",
           "title": "凯撒密码加密与解密 + 大小写归一化",
           "description": "用 ord/chr 构造 encode 与 decode，同时验证字符串大写归一化与求各位数字之和。",
-          "code": "let encode shift = map (chr . (+ shift) . ord); decode shift = encode (negate shift); cipher = encode 3 \"Haskell\"; digitSum n = sum (map (\\c -> ord c - ord '0') (show n)) in (cipher, decode 3 cipher, map toUpper \"haskell\", digitSum 49999)",
-          "displayCode": "let encode shift = map (chr . (+ shift) . ord)\n    decode shift = encode (negate shift)\n    cipher = encode 3 \"Haskell\"\n    digitSum n = sum (map (\\c -> ord c - ord '0') (show n))\nin (cipher, decode 3 cipher, map toUpper \"haskell\", digitSum 49999)",
+          "code": "import Data.Char (chr, ord, toUpper)\n\nencode :: Int -> String -> String\nencode shift = map (chr . (+ shift) . ord)\n\ndecode :: Int -> String -> String\ndecode shift = encode (negate shift)\n\ndigitSum :: Int -> Int\ndigitSum n = sum (map (\\c -> ord c - ord '0') (show n))\n\n-- >>> let cipher = encode 3 \"Haskell\" in (cipher, decode 3 cipher, map toUpper \"haskell\", digitSum 49999)",
+          "displayCode": "import Data.Char (chr, ord, toUpper)\n\nencode :: Int -> String -> String\nencode shift = map (chr . (+ shift) . ord)\n\ndecode :: Int -> String -> String\ndecode shift = encode (negate shift)\n\ndigitSum :: Int -> Int\ndigitSum n = sum (map (\\c -> ord c - ord '0') (show n))\n\n-- >>> let cipher = encode 3 \"Haskell\" in (cipher, decode 3 cipher, map toUpper \"haskell\", digitSum 49999)",
           "typeQuery": "ord",
           "expectedOutput": "(\"Kdvnhoo\",\"Haskell\",\"HASKELL\",40)"
         }
@@ -2087,8 +2108,8 @@
           "id": "ch7-assoc-lookup",
           "title": "关联列表 lookup 与合并重复键模拟",
           "description": "用标准库 lookup 安全检索电话簿，并用 foldr + maybe 实现可安全回退的查询逻辑。",
-          "code": "let phoneBook = [(\"betty\",\"555-2938\"),(\"bonnie\",\"452-2928\"),(\"patsy\",\"493-2928\"),(\"lucille\",\"205-2928\")]; findKey k = fromMaybe \"Not Found\" . lookup k in (lookup \"patsy\" phoneBook, lookup \"grace\" phoneBook, findKey \"betty\" phoneBook, findKey \"unknown\" phoneBook)",
-          "displayCode": "let phoneBook =\n      [ (\"betty\",   \"555-2938\")\n      , (\"bonnie\",  \"452-2928\")\n      , (\"patsy\",   \"493-2928\")\n      , (\"lucille\", \"205-2928\")\n      ]\n    findKey k = fromMaybe \"Not Found\" . lookup k\nin ( lookup \"patsy\" phoneBook\n   , lookup \"grace\" phoneBook\n   , findKey \"betty\" phoneBook\n   , findKey \"unknown\" phoneBook\n   )",
+          "code": "import Data.Maybe (fromMaybe)\n\nphoneBook :: [(String, String)]\nphoneBook =\n  [ (\"betty\", \"555-2938\")\n  , (\"bonnie\", \"452-2928\")\n  , (\"patsy\", \"493-2928\")\n  , (\"lucille\", \"205-2928\")\n  ]\n\nfindKey :: String -> [(String, String)] -> String\nfindKey k = fromMaybe \"Not Found\" . lookup k\n\n-- >>> (lookup \"patsy\" phoneBook, lookup \"grace\" phoneBook, findKey \"betty\" phoneBook, findKey \"unknown\" phoneBook)",
+          "displayCode": "import Data.Maybe (fromMaybe)\n\nphoneBook :: [(String, String)]\nphoneBook =\n  [ (\"betty\", \"555-2938\")\n  , (\"bonnie\", \"452-2928\")\n  , (\"patsy\", \"493-2928\")\n  , (\"lucille\", \"205-2928\")\n  ]\n\nfindKey :: String -> [(String, String)] -> String\nfindKey k = fromMaybe \"Not Found\" . lookup k\n\n-- >>> (lookup \"patsy\" phoneBook, lookup \"grace\" phoneBook, findKey \"betty\" phoneBook, findKey \"unknown\" phoneBook)",
           "typeQuery": "lookup",
           "expectedOutput": "(Just \"493-2928\",Nothing,\"555-2938\",\"Not Found\")"
         }
@@ -2187,20 +2208,23 @@
       {
         "prompt": "使用 Data.List 的 intercalate 与 words，把带有多余空格的字符串 \"  hello   functional   world  \" 规范化为用连字符连接的 slug：\"hello-functional-world\"。",
         "hint": "words 会自动剥离首尾与连续空白，再用 intercalate \"-\" 连接。",
-        "solution": "slugify = intercalate \"-\" . words",
-        "ghciCode": "let slugify = intercalate \"-\" . words in slugify \"  hello   functional   world  \""
+        "solution": "import Data.List (intercalate)\n\nslugify :: String -> String\nslugify = intercalate \"-\" . words\n\n-- >>> slugify \"  hello   functional   world  \"",
+        "ghciCode": "let slugify = intercalate \"-\" . words in slugify \"  hello   functional   world  \"",
+        "expectedOutput": "\"hello-functional-world\""
       },
       {
         "prompt": "参考 Data.Char 的 ord 与 chr，编写一个仅对小写字母 a-z 循环移位的凯撒加密函数 shiftLower n c（例如 'z' 移位 1 变为 'a'），并对 \"xyz\" 移位 3。",
         "hint": "把字符减去 ord 'a' 映射到 0..25，加上偏移量后 mod 26，再加回 ord 'a'。",
-        "solution": "shiftLower n c = chr (ord 'a' + (ord c - ord 'a' + n) `mod` 26)",
-        "ghciCode": "let shiftLower n c = chr (ord 'a' + (ord c - ord 'a' + n) `mod` 26) in map (shiftLower 3) \"xyz\""
+        "solution": "import Data.Char (chr, ord)\n\nshiftLower :: Int -> Char -> Char\nshiftLower n c = chr (ord 'a' + (ord c - ord 'a' + n) `mod` 26)\n\n-- >>> map (shiftLower 3) \"xyz\"",
+        "ghciCode": "let shiftLower n c = chr (ord 'a' + (ord c - ord 'a' + n) `mod` 26) in map (shiftLower 3) \"xyz\"",
+        "expectedOutput": "\"abc\""
       },
       {
         "prompt": "利用 iterate 与 takeWhile，列出所有小于 1000 的 3 的幂次（1, 3, 9, 27, ...）。",
         "hint": "从 1 开始不断 (*3)，用 takeWhile (< 1000) 截断无限流。",
         "solution": "takeWhile (< 1000) (iterate (*3) 1)",
-        "ghciCode": "takeWhile (< 1000) (iterate (*3) 1)"
+        "ghciCode": "takeWhile (< 1000) (iterate (*3) 1)",
+        "expectedOutput": "[1,3,9,27,81,243,729]"
       }
     ]
   },
@@ -2261,10 +2285,10 @@
           "id": "ch8-adt-shape",
           "title": "自定义 Point / Shape ADT 与面积计算",
           "description": "定义二维点与几何图形 ADT，用模式匹配计算面积并用 map (Circle ...) 批量生成同心圆。",
-          "code": "data Point = Point Float Float\ndata Shape = Circle Point Float | Rectangle Point Point\nsurface (Circle _ r) = pi * r ^ 2\nsurface (Rectangle (Point x1 y1) (Point x2 y2)) = abs (x2 - x1) * abs (y2 - y1)\n(surface (Circle (Point 0 0) 10), surface (Rectangle (Point 0 0) (Point 10 15)), map (surface . Circle (Point 0 0)) [1, 2, 3])",
-          "displayCode": "data Point = Point Float Float\ndata Shape = Circle Point Float | Rectangle Point Point\n\nsurface (Circle _ r) = pi * r ^ 2\nsurface (Rectangle (Point x1 y1) (Point x2 y2)) =\n  abs (x2 - x1) * abs (y2 - y1)\n\n( surface (Circle (Point 0 0) 10)\n, surface (Rectangle (Point 0 0) (Point 10 15))\n, map (surface . Circle (Point 0 0)) [1, 2, 3]\n)",
+          "code": "data Point = Point Double Double deriving (Eq, Show)\ndata Shape = Circle Point Double | Rectangle Point Point deriving (Eq, Show)\n\nsurface :: Shape -> Double\nsurface (Circle _ r) = pi * r ^ (2 :: Int)\nsurface (Rectangle (Point x1 y1) (Point x2 y2)) =\n  abs (x2 - x1) * abs (y2 - y1)\n\n-- >>> (surface (Circle (Point 0 0) 10), surface (Rectangle (Point 0 0) (Point 10 15)), map (surface . Circle (Point 0 0)) [1, 2, 3])",
+          "displayCode": "data Point = Point Double Double deriving (Eq, Show)\ndata Shape = Circle Point Double | Rectangle Point Point deriving (Eq, Show)\n\nsurface :: Shape -> Double\nsurface (Circle _ r) = pi * r ^ (2 :: Int)\nsurface (Rectangle (Point x1 y1) (Point x2 y2)) =\n  abs (x2 - x1) * abs (y2 - y1)\n\n-- >>> (surface (Circle (Point 0 0) 10), surface (Rectangle (Point 0 0) (Point 10 15)), map (surface . Circle (Point 0 0)) [1, 2, 3])",
           "typeQuery": "pi",
-          "expectedOutput": "(314.1592653589793,150,[3.141592653589793,12.566370614359172,28.274333882308138])"
+          "expectedOutput": "(314.1592653589793,150.0,[3.141592653589793,12.566370614359172,28.274333882308138])"
         }
       },
       {
@@ -2292,9 +2316,10 @@
           "id": "ch8-person-accessors",
           "title": "模拟记录投影函数与不可变更新模式",
           "description": "展示记录类型背后投影函数与不可变更新的纯函数机制：新值共享未变字段，旧值丝毫不受影响。",
-          "code": "data Person = Person String String Int\nfirstName (Person fn _ _) = fn\nage (Person _ _ a) = a\nbirthday (Person fn ln a) = Person fn ln (a + 1)\np1 = Person \"Ada\" \"Lovelace\" 36\np2 = birthday p1\n(firstName p1, age p1, age p2)",
+          "code": "data Person = Person String String Int deriving (Eq, Show)\n\nfirstName :: Person -> String\nfirstName (Person fn _ _) = fn\n\nage :: Person -> Int\nage (Person _ _ a) = a\n\nbirthday :: Person -> Person\nbirthday (Person fn ln a) = Person fn ln (a + 1)\n\np1, p2 :: Person\np1 = Person \"Ada\" \"Lovelace\" 36\np2 = birthday p1\n\n-- >>> (firstName p1, age p1, age p2)",
           "typeQuery": "fst",
-          "expectedOutput": "(\"Ada\",36,37)"
+          "expectedOutput": "(\"Ada\",36,37)",
+          "displayCode": "data Person = Person String String Int deriving (Eq, Show)\n\nfirstName :: Person -> String\nfirstName (Person fn _ _) = fn\n\nage :: Person -> Int\nage (Person _ _ a) = a\n\nbirthday :: Person -> Person\nbirthday (Person fn ln a) = Person fn ln (a + 1)\n\np1, p2 :: Person\np1 = Person \"Ada\" \"Lovelace\" 36\np2 = birthday p1\n\n-- >>> (firstName p1, age p1, age p2)"
         }
       },
       {
@@ -2321,8 +2346,8 @@
           "id": "ch8-vector-adt",
           "title": "参数化三维向量 Vector a 的加法、数乘与点积",
           "description": "LYAH 第八章经典 Vector a 案例：类型定义保持多态无约束，运算通过模式匹配直接实现。",
-          "code": "data Vector a = Vector a a a\nvplus (Vector i j k) (Vector l m n) = Vector (i+l) (j+m) (k+n)\nvectMult (Vector i j k) m = Vector (i*m) (j*m) (k*m)\nscalarMult (Vector i j k) (Vector l m n) = i*l + j*m + k*n\n(vplus (Vector 3 5 8) (Vector 9 2 8), vectMult (Vector 3 9 7) 10, scalarMult (Vector 4 9 5) (Vector 9 2 4))",
-          "displayCode": "data Vector a = Vector a a a\n\nvplus (Vector i j k) (Vector l m n) = Vector (i+l) (j+m) (k+n)\nvectMult (Vector i j k) m           = Vector (i*m) (j*m) (k*m)\nscalarMult (Vector i j k) (Vector l m n) = i*l + j*m + k*n\n\n( vplus (Vector 3 5 8) (Vector 9 2 8)\n, vectMult (Vector 3 9 7) 10\n, scalarMult (Vector 4 9 5) (Vector 9 2 4)\n)",
+          "code": "data Vector a = Vector a a a deriving (Eq, Show)\n\nvplus :: Num a => Vector a -> Vector a -> Vector a\nvplus (Vector i j k) (Vector l m n) = Vector (i+l) (j+m) (k+n)\n\nvectMult :: Num a => Vector a -> a -> Vector a\nvectMult (Vector i j k) m = Vector (i*m) (j*m) (k*m)\n\nscalarMult :: Num a => Vector a -> Vector a -> a\nscalarMult (Vector i j k) (Vector l m n) = i*l + j*m + k*n\n\n-- >>> (vplus (Vector 3 5 8) (Vector 9 2 8), vectMult (Vector 3 9 7) 10, scalarMult (Vector 4 9 5) (Vector 9 2 4))",
+          "displayCode": "data Vector a = Vector a a a deriving (Eq, Show)\n\nvplus :: Num a => Vector a -> Vector a -> Vector a\nvplus (Vector i j k) (Vector l m n) = Vector (i+l) (j+m) (k+n)\n\nvectMult :: Num a => Vector a -> a -> Vector a\nvectMult (Vector i j k) m = Vector (i*m) (j*m) (k*m)\n\nscalarMult :: Num a => Vector a -> Vector a -> a\nscalarMult (Vector i j k) (Vector l m n) = i*l + j*m + k*n\n\n-- >>> (vplus (Vector 3 5 8) (Vector 9 2 8), vectMult (Vector 3 9 7) 10, scalarMult (Vector 4 9 5) (Vector 9 2 4))",
           "typeQuery": "Just",
           "expectedOutput": "(Vector 12 7 16,Vector 30 90 70,74)"
         }
@@ -2364,8 +2389,8 @@
           "id": "ch8-either-locker",
           "title": "Either 储物柜查询案例（lockerLookup）",
           "description": "完整运行 LYAH 储物柜案例：清晰区分「柜号不存在」「已被占用」与「成功获取密码」三种结果。",
-          "code": "data LockerState = Taken | Free\nlockers = [(100,(Taken,\"ZD39I\")),(101,(Free,\"JAH3I\")),(105,(Free,\"QOTSA\"))]\nlockerLookup num table = case lookup num table of { Nothing -> Left (\"Locker \" ++ show num ++ \" doesn't exist!\"); Just (Taken, _) -> Left (\"Locker \" ++ show num ++ \" is already taken!\"); Just (Free, code) -> Right code }\n(lockerLookup 101 lockers, lockerLookup 100 lockers, lockerLookup 999 lockers)",
-          "displayCode": "data LockerState = Taken | Free\n\nlockers =\n  [ (100, (Taken, \"ZD39I\"))\n  , (101, (Free,  \"JAH3I\"))\n  , (105, (Free,  \"QOTSA\"))\n  ]\n\nlockerLookup num table =\n  case lookup num table of\n    Nothing          -> Left (\"Locker \" ++ show num ++ \" doesn't exist!\")\n    Just (Taken, _)  -> Left (\"Locker \" ++ show num ++ \" is already taken!\")\n    Just (Free, code) -> Right code\n\n( lockerLookup 101 lockers\n, lockerLookup 100 lockers\n, lockerLookup 999 lockers\n)",
+          "code": "data LockerState = Taken | Free deriving (Eq, Show)\n\nlockers :: [(Int, (LockerState, String))]\nlockers = [(100,(Taken,\"ZD39I\")),(101,(Free,\"JAH3I\")),(105,(Free,\"QOTSA\"))]\n\nlockerLookup :: Int -> [(Int, (LockerState, String))] -> Either String String\nlockerLookup num table = case lookup num table of\n  Nothing          -> Left (\"Locker \" ++ show num ++ \" doesn't exist!\")\n  Just (Taken, _)  -> Left (\"Locker \" ++ show num ++ \" is already taken!\")\n  Just (Free, code) -> Right code\n\n-- >>> (lockerLookup 101 lockers, lockerLookup 100 lockers, lockerLookup 999 lockers)",
+          "displayCode": "data LockerState = Taken | Free deriving (Eq, Show)\n\nlockers :: [(Int, (LockerState, String))]\nlockers = [(100,(Taken,\"ZD39I\")),(101,(Free,\"JAH3I\")),(105,(Free,\"QOTSA\"))]\n\nlockerLookup :: Int -> [(Int, (LockerState, String))] -> Either String String\nlockerLookup num table = case lookup num table of\n  Nothing          -> Left (\"Locker \" ++ show num ++ \" doesn't exist!\")\n  Just (Taken, _)  -> Left (\"Locker \" ++ show num ++ \" is already taken!\")\n  Just (Free, code) -> Right code\n\n-- >>> (lockerLookup 101 lockers, lockerLookup 100 lockers, lockerLookup 999 lockers)",
           "typeQuery": "either",
           "expectedOutput": "(Right \"JAH3I\",Left \"Locker 100 is already taken!\",Left \"Locker 999 doesn't exist!\")"
         }
@@ -2389,8 +2414,8 @@
           "id": "ch8-bst-tree",
           "title": "纯函数式二叉搜索树：建树与 O(log n) 检索",
           "description": "定义 Tree a，用 foldr treeInsert EmptyTree 批量插入元素并用 treeElem 检索目标值。",
-          "code": "data Tree a = EmptyTree | Node a (Tree a) (Tree a)\nsingleton x = Node x EmptyTree EmptyTree\ntreeInsert x EmptyTree = singleton x\ntreeInsert x (Node a left right) | x == a = Node x left right | x < a = Node a (treeInsert x left) right | otherwise = Node a left (treeInsert x right)\ntreeElem _ EmptyTree = False\ntreeElem x (Node a left right) | x == a = True | x < a = treeElem x left | otherwise = treeElem x right\nnumsTree = foldr treeInsert EmptyTree [8, 6, 4, 1, 7, 3, 5]\n(treeElem 8 numsTree, treeElem 100 numsTree, treeElem 1 numsTree)",
-          "displayCode": "data Tree a = EmptyTree | Node a (Tree a) (Tree a)\n\nsingleton x = Node x EmptyTree EmptyTree\n\ntreeInsert x EmptyTree = singleton x\ntreeInsert x (Node a left right)\n  | x == a    = Node x left right\n  | x < a     = Node a (treeInsert x left) right\n  | otherwise = Node a left (treeInsert x right)\n\ntreeElem _ EmptyTree = False\ntreeElem x (Node a left right)\n  | x == a    = True\n  | x < a     = treeElem x left\n  | otherwise = treeElem x right\n\nnumsTree = foldr treeInsert EmptyTree [8, 6, 4, 1, 7, 3, 5]\n(treeElem 8 numsTree, treeElem 100 numsTree, treeElem 1 numsTree)",
+          "code": "data Tree a = EmptyTree | Node a (Tree a) (Tree a) deriving (Eq, Show)\n\nsingleton :: a -> Tree a\nsingleton x = Node x EmptyTree EmptyTree\n\ntreeInsert :: Ord a => a -> Tree a -> Tree a\ntreeInsert x EmptyTree = singleton x\ntreeInsert x (Node a left right)\n  | x == a    = Node x left right\n  | x < a     = Node a (treeInsert x left) right\n  | otherwise = Node a left (treeInsert x right)\n\ntreeElem :: Ord a => a -> Tree a -> Bool\ntreeElem _ EmptyTree = False\ntreeElem x (Node a left right)\n  | x == a    = True\n  | x < a     = treeElem x left\n  | otherwise = treeElem x right\n\nnumsTree :: Tree Int\nnumsTree = foldr treeInsert EmptyTree [8, 6, 4, 1, 7, 3, 5]\n\n-- >>> (treeElem 8 numsTree, treeElem 100 numsTree, treeElem 1 numsTree)",
+          "displayCode": "data Tree a = EmptyTree | Node a (Tree a) (Tree a) deriving (Eq, Show)\n\nsingleton :: a -> Tree a\nsingleton x = Node x EmptyTree EmptyTree\n\ntreeInsert :: Ord a => a -> Tree a -> Tree a\ntreeInsert x EmptyTree = singleton x\ntreeInsert x (Node a left right)\n  | x == a    = Node x left right\n  | x < a     = Node a (treeInsert x left) right\n  | otherwise = Node a left (treeInsert x right)\n\ntreeElem :: Ord a => a -> Tree a -> Bool\ntreeElem _ EmptyTree = False\ntreeElem x (Node a left right)\n  | x == a    = True\n  | x < a     = treeElem x left\n  | otherwise = treeElem x right\n\nnumsTree :: Tree Int\nnumsTree = foldr treeInsert EmptyTree [8, 6, 4, 1, 7, 3, 5]\n\n-- >>> (treeElem 8 numsTree, treeElem 100 numsTree, treeElem 1 numsTree)",
           "typeQuery": "foldr",
           "expectedOutput": "(True,False,True)"
         }
@@ -2526,20 +2551,23 @@
       {
         "prompt": "基于二叉搜索树 data Tree a = EmptyTree | Node a (Tree a) (Tree a)，编写中序遍历函数 inorder :: Tree a -> [a]，验证它把任意插入顺序的树还原为升序列表。",
         "hint": "空树返回 []；Node x l r 返回 inorder l ++ [x] ++ inorder r。",
-        "solution": "inorder EmptyTree = []; inorder (Node x l r) = inorder l ++ [x] ++ inorder r",
-        "ghciCode": "data Tree a = EmptyTree | Node a (Tree a) (Tree a)\ntreeInsert x EmptyTree = Node x EmptyTree EmptyTree\ntreeInsert x (Node a l r) | x == a = Node x l r | x < a = Node a (treeInsert x l) r | otherwise = Node a l (treeInsert x r)\ninorder EmptyTree = []\ninorder (Node x l r) = inorder l ++ [x] ++ inorder r\ninorder (foldr treeInsert EmptyTree [8, 6, 4, 1, 7, 3, 5])"
+        "solution": "inorder :: Tree a -> [a]\ninorder EmptyTree    = []\ninorder (Node x l r) = inorder l ++ [x] ++ inorder r\n\n-- >>> inorder (foldr treeInsert EmptyTree [8, 6, 4, 1, 7, 3, 5])",
+        "ghciCode": "data Tree a = EmptyTree | Node a (Tree a) (Tree a)\ntreeInsert x EmptyTree = Node x EmptyTree EmptyTree\ntreeInsert x (Node a l r) | x == a = Node x l r | x < a = Node a (treeInsert x l) r | otherwise = Node a l (treeInsert x r)\ninorder EmptyTree = []\ninorder (Node x l r) = inorder l ++ [x] ++ inorder r\ninorder (foldr treeInsert EmptyTree [8, 6, 4, 1, 7, 3, 5])",
+        "expectedOutput": "[1,3,4,5,6,7,8]"
       },
       {
         "prompt": "编写一个对自定义二叉树做逐节点映射的函数 treeMap :: (a -> b) -> Tree a -> Tree b，把树中所有节点数值乘以 10 后做中序遍历。",
         "hint": "这正是后续 Tree 成为 Functor 实例时 fmap 的核心实现。",
-        "solution": "treeMap _ EmptyTree = EmptyTree; treeMap f (Node x l r) = Node (f x) (treeMap f l) (treeMap f r)",
-        "ghciCode": "data Tree a = EmptyTree | Node a (Tree a) (Tree a)\ntreeMap _ EmptyTree = EmptyTree\ntreeMap f (Node x l r) = Node (f x) (treeMap f l) (treeMap f r)\ninorder EmptyTree = []\ninorder (Node x l r) = inorder l ++ [x] ++ inorder r\nt = Node 5 (Node 2 EmptyTree EmptyTree) (Node 8 EmptyTree EmptyTree)\ninorder (treeMap (*10) t)"
+        "solution": "treeMap :: (a -> b) -> Tree a -> Tree b\ntreeMap _ EmptyTree    = EmptyTree\ntreeMap f (Node x l r) = Node (f x) (treeMap f l) (treeMap f r)\n\n-- >>> inorder (treeMap (*10) (foldr treeInsert EmptyTree [3, 1, 2]))",
+        "ghciCode": "data Tree a = EmptyTree | Node a (Tree a) (Tree a)\ntreeMap _ EmptyTree = EmptyTree\ntreeMap f (Node x l r) = Node (f x) (treeMap f l) (treeMap f r)\ninorder EmptyTree = []\ninorder (Node x l r) = inorder l ++ [x] ++ inorder r\nt = Node 5 (Node 2 EmptyTree EmptyTree) (Node 8 EmptyTree EmptyTree)\ninorder (treeMap (*10) t)",
+        "expectedOutput": "[10,20,30]"
       },
       {
         "prompt": "用 Either String Double 编写一个安全除法 safeDiv :: Double -> Double -> Either String Double，除以 0 时返回 Left \"Division by zero\"，并用 either 函数将结果格式化为字符串。",
         "hint": "either id (\\v -> \"Result: \" ++ show v) 可以分别处理 Left 和 Right 两种情况。",
-        "solution": "safeDiv _ 0 = Left \"Division by zero\"; safeDiv x y = Right (x / y)",
-        "ghciCode": "let safeDiv _ 0 = Left \"Division by zero\"; safeDiv x y = Right (x / y); render = either (\"Error: \" ++) (\\v -> \"OK: \" ++ show v) in (render (safeDiv 10 2), render (safeDiv 10 0))"
+        "solution": "safeDiv :: Double -> Double -> Either String Double\nsafeDiv _ 0 = Left \"Division by zero\"\nsafeDiv x y = Right (x / y)\n\n-- >>> (either id show (safeDiv 10 2), either id show (safeDiv 10 0))",
+        "ghciCode": "let safeDiv _ 0 = Left \"Division by zero\"; safeDiv x y = Right (x / y); render = either (\"Error: \" ++) (\\v -> \"OK: \" ++ show v) in (render (safeDiv 10 2), render (safeDiv 10 0))",
+        "expectedOutput": "(\"5.0\",\"Division by zero\")"
       }
     ]
   },
@@ -2607,8 +2635,8 @@
           "id": "ch9-io-blueprint",
           "title": "纯净核心 + 顺序 IO 动作演练",
           "description": "演示用纯函数构造问候语，并在 do 块中顺序组合多个 putStrLn 动作（离线 GHCi 直接执行 IO 输出）。",
-          "code": "formatGreeting name = \"Hello, \" ++ map toUpper name ++ \"!\"\ndo { putStrLn \"=== Pure Core + IO Shell ===\"; putStrLn (formatGreeting \"haskell\"); putStrLn (formatGreeting \"world\") }",
-          "displayCode": "formatGreeting name = \"Hello, \" ++ map toUpper name ++ \"!\"\n\ndo\n  putStrLn \"=== Pure Core + IO Shell ===\"\n  putStrLn (formatGreeting \"haskell\")\n  putStrLn (formatGreeting \"world\")",
+          "code": "import Data.Char (toUpper)\n\nformatGreeting :: String -> String\nformatGreeting name = \"Hello, \" ++ map toUpper name ++ \"!\"\n\nmain :: IO ()\nmain = do\n  putStrLn \"=== Pure Core + IO Shell ===\"\n  putStrLn (formatGreeting \"haskell\")\n  putStrLn (formatGreeting \"world\")",
+          "displayCode": "import Data.Char (toUpper)\n\nformatGreeting :: String -> String\nformatGreeting name = \"Hello, \" ++ map toUpper name ++ \"!\"\n\nmain :: IO ()\nmain = do\n  putStrLn \"=== Pure Core + IO Shell ===\"\n  putStrLn (formatGreeting \"haskell\")\n  putStrLn (formatGreeting \"world\")",
           "typeQuery": "putStrLn",
           "expectedOutput": "=== Pure Core + IO Shell ===\nHello, HASKELL!\nHello, WORLD!"
         }
@@ -2723,7 +2751,7 @@
           "code": "let nextRand seed = let s' = (1103515245 * seed + 12345) `mod` 2147483648 in (s' `mod` 6 + 1, s'); (d1, g1) = nextRand 42; (d2, g2) = nextRand g1; (d3, _) = nextRand g2; tasks = [\"Learn Monad\", \"Write BST\", \"Ship App\"]; numbered = zipWith (\\n t -> show n ++ \" - \" ++ t) [0..] tasks in ((d1, d2, d3), numbered)",
           "displayCode": "let nextRand seed =\n      let s' = (1103515245 * seed + 12345) `mod` 2147483648\n      in (s' `mod` 6 + 1, s')\n    (d1, g1) = nextRand 42\n    (d2, g2) = nextRand g1\n    (d3, _)  = nextRand g2\n    tasks    = [\"Learn Monad\", \"Write BST\", \"Ship App\"]\n    numbered = zipWith (\\n t -> show n ++ \" - \" ++ t) [0..] tasks\nin ((d1, d2, d3), numbered)",
           "typeQuery": "zipWith",
-          "expectedOutput": "((4,5,1),[\"0 - Learn Monad\",\"1 - Write BST\",\"2 - Ship App\"])"
+          "expectedOutput": "((4,3,6),[\"0 - Learn Monad\",\"1 - Write BST\",\"2 - Ship App\"])"
         }
       },
       {
@@ -2744,8 +2772,8 @@
           "id": "ch9-safe-boundary",
           "title": "用 Maybe / Either 取代不安全的纯代码异常",
           "description": "对比直接调用偏函数 head 崩溃的风险，展示用安全总函数 safeHead 配合 either/maybe 守住纯代码边界。",
-          "code": "let safeHead xs = case xs of { [] -> Left \"Empty input stream\"; (x:_) -> Right x } in (safeHead [10,20,30], safeHead [], either (\"Fallback: \" ++) show (safeHead []))",
-          "displayCode": "let safeHead xs =\n      case xs of\n        []    -> Left \"Empty input stream\"\n        (x:_) -> Right x\nin ( safeHead [10, 20, 30]\n   , safeHead []\n   , either (\"Fallback: \" ++) show (safeHead [])\n   )",
+          "code": "safeHead :: [a] -> Either String a\nsafeHead []    = Left \"Empty input stream\"\nsafeHead (x:_) = Right x\n\n-- 注意：对空列表 [] 调用 safeHead 时需显式标注元素类型（如 [Int]），\n-- 否则 Show 实例无法推导多态类型变量 a（Ambiguous type variable）。\n-- >>> (safeHead [10,20,30 :: Int], safeHead ([] :: [Int]), either (\"Fallback: \" ++) show (safeHead ([] :: [Int])))",
+          "displayCode": "safeHead :: [a] -> Either String a\nsafeHead []    = Left \"Empty input stream\"\nsafeHead (x:_) = Right x\n\n-- 注意：对空列表 [] 调用 safeHead 时需显式标注元素类型（如 [Int]），\n-- 否则 Show 实例无法推导多态类型变量 a（Ambiguous type variable）。\n-- >>> (safeHead [10,20,30 :: Int], safeHead ([] :: [Int]), either (\"Fallback: \" ++) show (safeHead ([] :: [Int])))",
           "typeQuery": "maybe",
           "expectedOutput": "(Right 10,Left \"Empty input stream\",\"Fallback: Empty input stream\")"
         }
@@ -2820,14 +2848,16 @@
       {
         "prompt": "编写一个用于 interact 的纯核心函数 shoutLongLines :: String -> String：只保留长度大于 5 的行，并将这些行全部转为大写。测试输入 \"hi\\nhaskell\\nok\\nfunctional\\n\"。",
         "hint": "用 lines 拆分，filter ((>5) . length) 过滤，map (map toUpper) 转大写，最后 unlines 拼接。",
-        "solution": "shoutLongLines = unlines . map (map toUpper) . filter ((>5) . length) . lines",
-        "ghciCode": "let shoutLongLines = unlines . map (map toUpper) . filter ((>5) . length) . lines in shoutLongLines \"hi\\nhaskell\\nok\\nfunctional\\n\""
+        "solution": "import Data.Char (toUpper)\n\nshoutLongLines :: String -> String\nshoutLongLines = unlines . map (map toUpper) . filter ((>5) . length) . lines\n\n-- >>> shoutLongLines \"hi\\nhaskell\\nok\\nfunctional\\n\"",
+        "ghciCode": "let shoutLongLines = unlines . map (map toUpper) . filter ((>5) . length) . lines in shoutLongLines \"hi\\nhaskell\\nok\\nfunctional\\n\"",
+        "expectedOutput": "\"HASKELL\\nFUNCTIONAL\\n\""
       },
       {
         "prompt": "使用 do 块与 foldr (>>) 顺序打印 \"Step 1\"、\"Step 2\"、\"Step 3\" 三行日志。",
         "hint": "把字符串列表 map putStrLn 得到 [IO ()]，再用 foldr (>>) (return ()) 串联。",
         "solution": "foldr (>>) (return ()) (map putStrLn [\"Step 1\", \"Step 2\", \"Step 3\"])",
-        "ghciCode": "foldr (>>) (return ()) (map putStrLn [\"Step 1\", \"Step 2\", \"Step 3\"])"
+        "ghciCode": "foldr (>>) (return ()) (map putStrLn [\"Step 1\", \"Step 2\", \"Step 3\"])",
+        "expectedOutput": "Step 1\nStep 2\nStep 3"
       }
     ]
   },
@@ -2921,8 +2951,8 @@
           "id": "ch10-rpn-basic",
           "title": "可实时运行的纯函数 RPN 计算器",
           "description": "直接在浏览器 GHCi 中运行完整 solveRPN，同时用 scanl 观察每一步的栈快照。",
-          "code": "let step (x:y:ys) \"*\" = (x * y) : ys; step (x:y:ys) \"+\" = (x + y) : ys; step (x:y:ys) \"-\" = (y - x) : ys; step xs numStr = read numStr : xs; solveRPN = head . foldl step [] . words in (solveRPN \"10 4 3 + 2 * -\", solveRPN \"2 3 + 5 *\", scanl step [] (words \"10 4 3 + 2 * -\"))",
-          "displayCode": "let step (x:y:ys) \"*\" = (x * y) : ys\n    step (x:y:ys) \"+\" = (x + y) : ys\n    step (x:y:ys) \"-\" = (y - x) : ys\n    step xs numStr    = read numStr : xs\n    solveRPN = head . foldl step [] . words\nin ( solveRPN \"10 4 3 + 2 * -\"\n   , solveRPN \"2 3 + 5 *\"\n   , scanl step [] (words \"10 4 3 + 2 * -\")\n   )",
+          "code": "import Data.List (foldl')\n\nstep :: [Int] -> String -> [Int]\nstep (x:y:ys) \"*\" = (x * y) : ys\nstep (x:y:ys) \"+\" = (x + y) : ys\nstep (x:y:ys) \"-\" = (y - x) : ys\nstep xs numStr    = read numStr : xs\n\nsolveRPN :: String -> Int\nsolveRPN = head . foldl' step [] . words\n\n-- >>> (solveRPN \"10 4 3 + 2 * -\", solveRPN \"2 3 + 5 *\", scanl step [] (words \"10 4 3 + 2 * -\"))",
+          "displayCode": "import Data.List (foldl')\n\nstep :: [Int] -> String -> [Int]\nstep (x:y:ys) \"*\" = (x * y) : ys\nstep (x:y:ys) \"+\" = (x + y) : ys\nstep (x:y:ys) \"-\" = (y - x) : ys\nstep xs numStr    = read numStr : xs\n\nsolveRPN :: String -> Int\nsolveRPN = head . foldl' step [] . words\n\n-- >>> (solveRPN \"10 4 3 + 2 * -\", solveRPN \"2 3 + 5 *\", scanl step [] (words \"10 4 3 + 2 * -\"))",
           "typeQuery": "foldl",
           "expectedOutput": "(-4,25,[[],[10],[4,10],[3,4,10],[7,10],[2,7,10],[14,10],[-4]])"
         }
@@ -2951,8 +2981,8 @@
           "id": "ch10-rpn-extended",
           "title": "扩展版 RPN 引擎：支持 /、**、ln、sqrt 与 sum",
           "description": "测试含浮点除法、乘方、自然对数、平方根及全栈求和指令的增强版 RPN 表达式。",
-          "code": "let step (x:y:ys) \"*\" = (x * y) : ys; step (x:y:ys) \"+\" = (x + y) : ys; step (x:y:ys) \"-\" = (y - x) : ys; step (x:y:ys) \"/\" = (y / x) : ys; step (x:y:ys) \"^\" = (y ** x) : ys; step (x:xs) \"ln\" = log x : xs; step (x:xs) \"sqrt\" = sqrt x : xs; step xs \"sum\" = [sum xs]; step xs numStr = read numStr : xs; solveRPN = head . foldl step [] . words in (solveRPN \"2.7 ln\", solveRPN \"10 10 10 10 sum 4 /\", solveRPN \"10 2 ^\", solveRPN \"9 sqrt 4 +\")",
-          "displayCode": "let step (x:y:ys) \"*\" = (x * y) : ys\n    step (x:y:ys) \"+\" = (x + y) : ys\n    step (x:y:ys) \"-\" = (y - x) : ys\n    step (x:y:ys) \"/\" = (y / x) : ys\n    step (x:y:ys) \"^\" = (y ** x) : ys\n    step (x:xs) \"ln\"  = log x : xs\n    step (x:xs) \"sqrt\"= sqrt x : xs\n    step xs \"sum\"     = [sum xs]\n    step xs numStr    = read numStr : xs\n    solveRPN = head . foldl step [] . words\nin ( solveRPN \"2.7 ln\"\n   , solveRPN \"10 10 10 10 sum 4 /\"\n   , solveRPN \"10 2 ^\"\n   , solveRPN \"9 sqrt 4 +\"\n   )",
+          "code": "import Data.List (foldl')\n\nstep :: [Double] -> String -> [Double]\nstep (x:y:ys) \"*\"    = (x * y) : ys\nstep (x:y:ys) \"+\"    = (x + y) : ys\nstep (x:y:ys) \"-\"    = (y - x) : ys\nstep (x:y:ys) \"/\"    = (y / x) : ys\nstep (x:y:ys) \"^\"    = (y ** x) : ys\nstep (x:xs)   \"ln\"   = log x : xs\nstep (x:xs)   \"sqrt\" = sqrt x : xs\nstep xs       \"sum\"  = [sum xs]\nstep xs       numStr = read numStr : xs\n\nsolveRPN :: String -> Double\nsolveRPN = head . foldl' step [] . words\n\n-- >>> (solveRPN \"2.7 ln\", solveRPN \"10 10 10 10 sum 4 /\", solveRPN \"10 2 ^\", solveRPN \"9 sqrt 4 +\")",
+          "displayCode": "import Data.List (foldl')\n\nstep :: [Double] -> String -> [Double]\nstep (x:y:ys) \"*\"    = (x * y) : ys\nstep (x:y:ys) \"+\"    = (x + y) : ys\nstep (x:y:ys) \"-\"    = (y - x) : ys\nstep (x:y:ys) \"/\"    = (y / x) : ys\nstep (x:y:ys) \"^\"    = (y ** x) : ys\nstep (x:xs)   \"ln\"   = log x : xs\nstep (x:xs)   \"sqrt\" = sqrt x : xs\nstep xs       \"sum\"  = [sum xs]\nstep xs       numStr = read numStr : xs\n\nsolveRPN :: String -> Double\nsolveRPN = head . foldl' step [] . words\n\n-- >>> (solveRPN \"2.7 ln\", solveRPN \"10 10 10 10 sum 4 /\", solveRPN \"10 2 ^\", solveRPN \"9 sqrt 4 +\")",
           "typeQuery": "log",
           "expectedOutput": "(0.9932517730102834,10.0,100.0,7.0)"
         }
@@ -2976,9 +3006,10 @@
           "id": "ch10-heathrow-groups",
           "title": "用 groupsOf 3 解析希思罗到伦敦的路网数据",
           "description": "把原书 12 个路权数字按每组 3 个切分，映射为强类型的 Section 列表。",
-          "code": "data Section = Section Int Int Int\ngroupsOf 0 _ = []\ngroupsOf _ [] = []\ngroupsOf n xs = take n xs : groupsOf n (drop n xs)\nrawNums = [50, 10, 30, 5, 90, 20, 40, 2, 25, 10, 8, 0]\ntoSection (a:b:c:_) = Section a b c\nmap toSection (groupsOf 3 rawNums)",
+          "code": "data Section = Section Int Int Int deriving (Eq, Show)\n\ngroupsOf :: Int -> [a] -> [[a]]\ngroupsOf 0 _  = []\ngroupsOf _ [] = []\ngroupsOf n xs = take n xs : groupsOf n (drop n xs)\n\nrawNums :: [Int]\nrawNums = [50, 10, 30, 5, 90, 20, 40, 2, 25, 10, 8, 0]\n\ntoSection :: [Int] -> Section\ntoSection (a:b:c:_) = Section a b c\ntoSection _         = error \"Invalid section triple\"\n\n-- >>> map toSection (groupsOf 3 rawNums)",
           "typeQuery": "splitAt",
-          "expectedOutput": "[Section 50 10 30,Section 5 90 20,Section 40 2 25,Section 10 8 0]"
+          "expectedOutput": "[Section 50 10 30,Section 5 90 20,Section 40 2 25,Section 10 8 0]",
+          "displayCode": "data Section = Section Int Int Int deriving (Eq, Show)\n\ngroupsOf :: Int -> [a] -> [[a]]\ngroupsOf 0 _  = []\ngroupsOf _ [] = []\ngroupsOf n xs = take n xs : groupsOf n (drop n xs)\n\nrawNums :: [Int]\nrawNums = [50, 10, 30, 5, 90, 20, 40, 2, 25, 10, 8, 0]\n\ntoSection :: [Int] -> Section\ntoSection (a:b:c:_) = Section a b c\ntoSection _         = error \"Invalid section triple\"\n\n-- >>> map toSection (groupsOf 3 rawNums)"
         }
       },
       {
@@ -3026,8 +3057,8 @@
           "id": "ch10-heathrow-solver",
           "title": "完整运行 Heathrow to London 最短路径求解器",
           "description": "用 roadStep + foldl 计算原书路网的最优路线与最短总耗时（75）。",
-          "code": "data Section = Section Int Int Int\ndata Label = A | B | C\nroadStep (pathA, pathB) (Section a b c) = let priceA = sum (map snd pathA); priceB = sum (map snd pathB); forwardA = priceA + a; crossA = priceB + b + c; forwardB = priceB + b; crossB = priceA + a + c; newA = if forwardA <= crossA then (A, a) : pathA else (C, c) : (B, b) : pathB; newB = if forwardB <= crossB then (B, b) : pathB else (C, c) : (A, a) : pathA in (newA, newB)\noptimalPath roadSystem = let (bestA, bestB) = foldl roadStep ([], []) roadSystem in if sum (map snd bestA) <= sum (map snd bestB) then reverse bestA else reverse bestB\nheathrowToLondon = [Section 50 10 30, Section 5 90 20, Section 40 2 25, Section 10 8 0]\nbest = optimalPath heathrowToLondon\n(best, sum (map snd best))",
-          "displayCode": "data Section = Section Int Int Int\ndata Label = A | B | C\n\nroadStep (pathA, pathB) (Section a b c) =\n  let priceA   = sum (map snd pathA)\n      priceB   = sum (map snd pathB)\n      forwardA = priceA + a\n      crossA   = priceB + b + c\n      forwardB = priceB + b\n      crossB   = priceA + a + c\n      newA = if forwardA <= crossA\n               then (A, a) : pathA\n               else (C, c) : (B, b) : pathB\n      newB = if forwardB <= crossB\n               then (B, b) : pathB\n               else (C, c) : (A, a) : pathA\n  in (newA, newB)\n\noptimalPath roadSystem =\n  let (bestA, bestB) = foldl roadStep ([], []) roadSystem\n  in if sum (map snd bestA) <= sum (map snd bestB)\n       then reverse bestA\n       else reverse bestB\n\nheathrowToLondon =\n  [ Section 50 10 30\n  , Section 5 90 20\n  , Section 40 2 25\n  , Section 10 8 0\n  ]\nbest = optimalPath heathrowToLondon\n(best, sum (map snd best))",
+          "code": "import Data.List (foldl')\n\ndata Section = Section Int Int Int deriving (Eq, Show)\ndata Label   = A | B | C           deriving (Eq, Show)\ntype Path    = [(Label, Int)]\n\nroadStep :: (Path, Path) -> Section -> (Path, Path)\nroadStep (pathA, pathB) (Section a b c) =\n  let priceA   = sum (map snd pathA)\n      priceB   = sum (map snd pathB)\n      forwardA = priceA + a\n      crossA   = priceB + b + c\n      forwardB = priceB + b\n      crossB   = priceA + a + c\n      newA = if forwardA <= crossA then (A, a) : pathA else (C, c) : (B, b) : pathB\n      newB = if forwardB <= crossB then (B, b) : pathB else (C, c) : (A, a) : pathA\n  in (newA, newB)\n\noptimalPath :: [Section] -> Path\noptimalPath roadSystem =\n  let (bestA, bestB) = foldl' roadStep ([], []) roadSystem\n  in if sum (map snd bestA) <= sum (map snd bestB)\n       then reverse bestA\n       else reverse bestB\n\nheathrowToLondon :: [Section]\nheathrowToLondon = [Section 50 10 30, Section 5 90 20, Section 40 2 25, Section 10 8 0]\n\n-- >>> let best = optimalPath heathrowToLondon in (best, sum (map snd best))",
+          "displayCode": "import Data.List (foldl')\n\ndata Section = Section Int Int Int deriving (Eq, Show)\ndata Label   = A | B | C           deriving (Eq, Show)\ntype Path    = [(Label, Int)]\n\nroadStep :: (Path, Path) -> Section -> (Path, Path)\nroadStep (pathA, pathB) (Section a b c) =\n  let priceA   = sum (map snd pathA)\n      priceB   = sum (map snd pathB)\n      forwardA = priceA + a\n      crossA   = priceB + b + c\n      forwardB = priceB + b\n      crossB   = priceA + a + c\n      newA = if forwardA <= crossA then (A, a) : pathA else (C, c) : (B, b) : pathB\n      newB = if forwardB <= crossB then (B, b) : pathB else (C, c) : (A, a) : pathA\n  in (newA, newB)\n\noptimalPath :: [Section] -> Path\noptimalPath roadSystem =\n  let (bestA, bestB) = foldl' roadStep ([], []) roadSystem\n  in if sum (map snd bestA) <= sum (map snd bestB)\n       then reverse bestA\n       else reverse bestB\n\nheathrowToLondon :: [Section]\nheathrowToLondon = [Section 50 10 30, Section 5 90 20, Section 40 2 25, Section 10 8 0]\n\n-- >>> let best = optimalPath heathrowToLondon in (best, sum (map snd best))",
           "typeQuery": "snd",
           "expectedOutput": "([(B,10),(C,30),(A,5),(C,20),(B,2),(B,8),(C,0)],75)"
         }
@@ -3102,14 +3133,16 @@
       {
         "prompt": "在 RPN 计算器中增加取余算子 \"mod\"（整数版，使用 `mod`）与交换栈顶两个元素的指令 \"swap\"，计算 \"10 3 swap -\"（等价于 3 - 10 = -7）。",
         "hint": "swap 匹配 (x:y:ys) 并返回 (y:x:ys)。",
-        "solution": "step (x:y:ys) \"swap\" = y : x : ys",
-        "ghciCode": "let step (x:y:ys) \"-\" = (y - x) : ys; step (x:y:ys) \"swap\" = y : x : ys; step (x:y:ys) \"mod\" = (y `mod` x) : ys; step xs s = read s : xs; solveRPN = head . foldl step [] . words in (solveRPN \"10 3 swap -\", solveRPN \"17 5 mod\")"
+        "solution": "import Data.List (foldl')\n\nstepInt :: [Int] -> String -> [Int]\nstepInt (x:y:ys) \"+\"    = (y + x) : ys\nstepInt (x:y:ys) \"-\"    = (y - x) : ys\nstepInt (x:y:ys) \"*\"    = (y * x) : ys\nstepInt (x:y:ys) \"mod\"  = (y `mod` x) : ys\nstepInt (x:y:ys) \"swap\" = y : x : ys\nstepInt xs numStr       = read numStr : xs\n\nsolveRPNInt :: String -> Int\nsolveRPNInt = head . foldl' stepInt [] . words\n\n-- >>> (solveRPNInt \"10 3 swap -\", solveRPNInt \"10 3 mod\")",
+        "ghciCode": "let step (x:y:ys) \"-\" = (y - x) : ys; step (x:y:ys) \"swap\" = y : x : ys; step (x:y:ys) \"mod\" = (y `mod` x) : ys; step xs s = read s : xs; solveRPN = head . foldl step [] . words in (solveRPN \"10 3 swap -\", solveRPN \"17 5 mod\")",
+        "expectedOutput": "(-7,1)"
       },
       {
         "prompt": "优化 Heathrow to London 求解器：在 foldl' 累加器中缓存当前总耗时 ((costA, pathA), (costB, pathB))，无需每步调用 sum，以真正 O(n) 复杂度求出原书路网的最优解。",
         "hint": "每步直接用 costA + a 计算 forwardA，新状态同时更新 cost 与头插后的 path。",
-        "solution": "foldl' roadStepFast ((0, []), (0, [])) heathrowToLondon",
-        "ghciCode": "data Section = Section Int Int Int\ndata Label = A | B | C\nroadStepFast ((cA, pA), (cB, pB)) (Section a b c) = let fA = cA + a; xA = cB + b + c; fB = cB + b; xB = cA + a + c; nextA = if fA <= xA then (fA, (A, a) : pA) else (xA, (C, c) : (B, b) : pB); nextB = if fB <= xB then (fB, (B, b) : pB) else (xB, (C, c) : (A, a) : pA) in (nextA, nextB)\noptimalFast rs = let ((cA, pA), (cB, pB)) = foldl' roadStepFast ((0, []), (0, [])) rs in if cA <= cB then (cA, reverse pA) else (cB, reverse pB)\noptimalFast [Section 50 10 30, Section 5 90 20, Section 40 2 25, Section 10 8 0]"
+        "solution": "import Data.List (foldl')\n\nroadStepFast :: ((Int, Path), (Int, Path)) -> Section -> ((Int, Path), (Int, Path))\nroadStepFast ((costA, pathA), (costB, pathB)) (Section a b c) =\n  let forwardA = costA + a\n      crossA   = costB + b + c\n      forwardB = costB + b\n      crossB   = costA + a + c\n      newA = if forwardA <= crossA\n               then (forwardA, (A, a) : pathA)\n               else (crossA,   (C, c) : (B, b) : pathB)\n      newB = if forwardB <= crossB\n               then (forwardB, (B, b) : pathB)\n               else (crossB,   (C, c) : (A, a) : pathA)\n  in (newA, newB)\n\noptimalPathFast :: [Section] -> (Path, Int)\noptimalPathFast roadSystem =\n  let ((cA, pA), (cB, pB)) = foldl' roadStepFast ((0, []), (0, [])) roadSystem\n  in if cA <= cB then (reverse pA, cA) else (reverse pB, cB)\n\n-- >>> optimalPathFast heathrowToLondon",
+        "ghciCode": "data Section = Section Int Int Int\ndata Label = A | B | C\nroadStepFast ((cA, pA), (cB, pB)) (Section a b c) = let fA = cA + a; xA = cB + b + c; fB = cB + b; xB = cA + a + c; nextA = if fA <= xA then (fA, (A, a) : pA) else (xA, (C, c) : (B, b) : pB); nextB = if fB <= xB then (fB, (B, b) : pB) else (xB, (C, c) : (A, a) : pA) in (nextA, nextB)\noptimalFast rs = let ((cA, pA), (cB, pB)) = foldl' roadStepFast ((0, []), (0, [])) rs in if cA <= cB then (cA, reverse pA) else (cB, reverse pB)\noptimalFast [Section 50 10 30, Section 5 90 20, Section 40 2 25, Section 10 8 0]",
+        "expectedOutput": "([(B,10),(C,30),(A,5),(C,20),(B,2),(B,8),(C,0)],75)"
       }
     ]
   },
@@ -3209,9 +3242,10 @@
             "id": "ch11-cmaybe-counterexample",
             "title": "反例构造：CMaybe 伪函子如何违背单位律",
             "description": "观察在 fmap 中递增计数器如何导致 fmap id /= id。",
-            "code": "data CMaybe a = CNothing | CJust Int a\nlet badFmap _ CNothing = CNothing\n    badFmap f (CJust c x) = CJust (c + 1) (f x)\n    v = CJust 0 \"haha\"\nin (v, badFmap id v)",
+            "code": "data CMaybe a = CNothing | CJust Int a deriving (Eq, Show)\n\n-- 违反 Functor 单位律的反例：fmap id 偷偷修改了计数器！\ninstance Functor CMaybe where\n  fmap _ CNothing    = CNothing\n  fmap f (CJust c x) = CJust (c + 1) (f x)\n\n-- >>> let v = CJust 0 \"haha\" in (v, fmap id v)",
             "typeQuery": "fmap",
-            "expectedOutput": "(CJust 0 \"haha\",CJust 1 \"haha\")"
+            "expectedOutput": "(CJust 0 \"haha\",CJust 1 \"haha\")",
+            "displayCode": "data CMaybe a = CNothing | CJust Int a deriving (Eq, Show)\n\n-- 违反 Functor 单位律的反例：fmap id 偷偷修改了计数器！\ninstance Functor CMaybe where\n  fmap _ CNothing    = CNothing\n  fmap f (CJust c x) = CJust (c + 1) (f x)\n\n-- >>> let v = CJust 0 \"haha\" in (v, fmap id v)"
           }
         ]
       },
@@ -3354,8 +3388,8 @@
           "id": "ch11-newtype-pair-swap",
           "title": "翻转参数顺序：对二元组第一分量做 Functor 映射",
           "description": "模拟 LYAH 中的 newtype Pair b a 思路，实现只变换元组左元素的映射器，并对比标准 fmap。",
-          "code": "data SwappedPair b a = SwappedPair (a, b)\nlet mapFirst f (SwappedPair (a, b)) = SwappedPair (f a, b)\n    getPair (SwappedPair p) = p\nin (getPair (mapFirst (*100) (SwappedPair (4, \"hello\"))), fmap (*100) (\"hello\", 4))",
-          "displayCode": "data SwappedPair b a = SwappedPair (a, b)\nlet mapFirst f (SwappedPair (a, b)) = SwappedPair (f a, b)\n    getPair (SwappedPair p)         = p\nin ( getPair (mapFirst (*100) (SwappedPair (4, \"hello\")))\n   , fmap (*100) (\"hello\", 4)\n   )",
+          "code": "newtype SwappedPair b a = SwappedPair { getPair :: (a, b) }\n  deriving (Eq, Show)\n\n-- 借助 newtype 零成本包装，为二元组的“第一分量”提供独立 Functor 实例\ninstance Functor (SwappedPair c) where\n  fmap f (SwappedPair (x, y)) = SwappedPair (f x, y)\n\n-- >>> (getPair (fmap (*100) (SwappedPair (4, \"hello\"))), fmap (*100) (\"hello\", 4))",
+          "displayCode": "newtype SwappedPair b a = SwappedPair { getPair :: (a, b) }\n  deriving (Eq, Show)\n\n-- 借助 newtype 零成本包装，为二元组的“第一分量”提供独立 Functor 实例\ninstance Functor (SwappedPair c) where\n  fmap f (SwappedPair (x, y)) = SwappedPair (f x, y)\n\n-- >>> (getPair (fmap (*100) (SwappedPair (4, \"hello\"))), fmap (*100) (\"hello\", 4))",
           "typeQuery": "fst",
           "expectedOutput": "((400,\"hello\"),(\"hello\",400))"
         }
@@ -3464,8 +3498,8 @@
           "id": "ch11-foldable-tree",
           "title": "用 foldMap 思想折叠自定义二叉树",
           "description": "构造 LYAH 经典二叉树，通过传入不同 Monoid 策略（列表收集、求和、存在判断）复用同一套树遍历框架。",
-          "code": "data Tree a = Empty | Node a (Tree a) (Tree a)\nlet foldTree combine emptyVal f Empty = emptyVal\n    foldTree combine emptyVal f (Node x l r) =\n      combine (foldTree combine emptyVal f l) (combine (f x) (foldTree combine emptyVal f r))\n    testTree = Node 5 (Node 3 (Node 1 Empty Empty) (Node 6 Empty Empty)) (Node 9 (Node 8 Empty Empty) (Node 10 Empty Empty))\n    inOrder = foldTree (++) [] (\\x -> [x]) testTree\n    treeSum = foldTree (+) 0 id testTree\n    hasSix  = foldTree (||) False (== 6) testTree\nin (inOrder, treeSum, hasSix)",
-          "displayCode": "data Tree a = Empty | Node a (Tree a) (Tree a)\nlet foldTree combine emptyVal f Empty = emptyVal\n    foldTree combine emptyVal f (Node x l r) =\n      combine\n        (foldTree combine emptyVal f l)\n        (combine (f x) (foldTree combine emptyVal f r))\n    testTree =\n      Node 5\n        (Node 3 (Node 1 Empty Empty) (Node 6 Empty Empty))\n        (Node 9 (Node 8 Empty Empty) (Node 10 Empty Empty))\n    inOrder = foldTree (++) [] (\\x -> [x]) testTree\n    treeSum = foldTree (+) 0 id testTree\n    hasSix  = foldTree (||) False (== 6) testTree\nin (inOrder, treeSum, hasSix)",
+          "code": "import Data.Monoid (Any(..), Sum(..))\n\ndata Tree a = Empty | Node a (Tree a) (Tree a) deriving (Eq, Show)\n\n-- 只需实现 foldMap，即可免费获得 toList、sum、elem、any、foldr 等全套能力\ninstance Foldable Tree where\n  foldMap _ Empty        = mempty\n  foldMap f (Node x l r) = foldMap f l <> f x <> foldMap f r\n\ntestTree :: Tree Int\ntestTree =\n  Node 5\n    (Node 3 (Node 1 Empty Empty) (Node 6 Empty Empty))\n    (Node 9 (Node 8 Empty Empty) (Node 10 Empty Empty))\n\n-- >>> (foldMap (:[]) testTree, getSum (foldMap Sum testTree), getAny (foldMap (Any . (== 6)) testTree))",
+          "displayCode": "import Data.Monoid (Any(..), Sum(..))\n\ndata Tree a = Empty | Node a (Tree a) (Tree a) deriving (Eq, Show)\n\n-- 只需实现 foldMap，即可免费获得 toList、sum、elem、any、foldr 等全套能力\ninstance Foldable Tree where\n  foldMap _ Empty        = mempty\n  foldMap f (Node x l r) = foldMap f l <> f x <> foldMap f r\n\ntestTree :: Tree Int\ntestTree =\n  Node 5\n    (Node 3 (Node 1 Empty Empty) (Node 6 Empty Empty))\n    (Node 9 (Node 8 Empty Empty) (Node 10 Empty Empty))\n\n-- >>> (foldMap (:[]) testTree, getSum (foldMap Sum testTree), getAny (foldMap (Any . (== 6)) testTree))",
           "typeQuery": "foldr",
           "expectedOutput": "([1,3,6,5,8,9,10],42,True)"
         }
@@ -3544,19 +3578,22 @@
       {
         "prompt": "使用 Applicative 风格（<$> 与 <*>），将三个 Maybe Int 值 Just 10、Just 20、Just 12 相加，并验证当其中一项替换为 Nothing 时会发生什么。",
         "hint": "先把三元匿名函数 (\\x y z -> x + y + z) 用 <$> 提升进第一个 Maybe，再连续接两次 <*>。",
-        "solution": "(\\x y z -> x + y + z) <$> Just 10 <*> Just 20 <*> Just 12\n-- 结果: Just 42\n(\\x y z -> x + y + z) <$> Just 10 <*> Nothing <*> Just 12\n-- 结果: Nothing",
-        "ghciCode": "((\\x y z -> x + y + z) <$> Just 10 <*> Just 20 <*> Just 12, (\\x y z -> x + y + z) <$> Just 10 <*> Nothing <*> Just 12)"
+        "solution": "( (\\x y z -> x + y + z) <$> Just 10 <*> Just 20 <*> Just 12\n, (\\x y z -> x + y + z) <$> Just 10 <*> Nothing <*> Just 12\n)",
+        "ghciCode": "((\\x y z -> x + y + z) <$> Just 10 <*> Just 20 <*> Just 12, (\\x y z -> x + y + z) <$> Just 10 <*> Nothing <*> Just 12)",
+        "expectedOutput": "(Just 42,Nothing)"
       },
       {
         "prompt": "利用 Ordering 的 Monoid 实例 (<>)，编写比较函数 cmpRecord (name1, score1) (name2, score2)：优先按分数从高到低排，分数相同再按姓名字母升序排。",
         "hint": "分数降序只需把参数对调写成 compare score2 score1，再 (<>) compare name1 name2。",
-        "solution": "cmpRecord :: (String, Int) -> (String, Int) -> Ordering\ncmpRecord (n1, s1) (n2, s2) = compare s2 s1 <> compare n1 n2",
-        "ghciCode": "let cmpRecord (n1, s1) (n2, s2) = compare s2 s1 <> compare n1 n2 in (cmpRecord (\"Alice\", 95) (\"Bob\", 90), cmpRecord (\"Alice\", 90) (\"Bob\", 90))"
+        "solution": "import Data.List (sortBy)\n\ncmpRecord :: (String, Int) -> (String, Int) -> Ordering\ncmpRecord (n1, s1) (n2, s2) = compare s2 s1 <> compare n1 n2\n\n-- >>> sortBy cmpRecord [(\"Bob\", 90), (\"Alice\", 95), (\"Ada\", 90)]",
+        "ghciCode": "let cmpRecord (n1, s1) (n2, s2) = compare s2 s1 <> compare n1 n2 in (cmpRecord (\"Alice\", 95) (\"Bob\", 90), cmpRecord (\"Alice\", 90) (\"Bob\", 90))",
+        "expectedOutput": "[(\"Alice\",95),(\"Ada\",90),(\"Bob\",90)]"
       },
       {
         "prompt": "解释为什么表达式 Just (+3) <*> Just 5 需要 Applicative，而 fmap (+3) (Just 5) 只需要 Functor？",
         "hint": "观察函数 (+3) 是裸露在上下文外面，还是已经被装进了 Just 上下文里面。",
-        "solution": "fmap (+3) (Just 5) 的第一个参数 (+3) 是普通的纯函数 (a -> b)，Functor 即可胜任；而 Just (+3) <*> Just 5 的函数本身被包裹在上下文 Maybe (a -> b) 中，只有 Applicative 的 (<*>) 才能同时解包函数上下文与值上下文并组合它们。"
+        "solution": "fmap (+3) (Just 5) 的第一个参数 (+3) 是普通的纯函数 (a -> b)，Functor 即可胜任；而 Just (+3) <*> Just 5 的函数本身被包裹在上下文 Maybe (a -> b) 中，只有 Applicative 的 (<*>) 才能同时解包函数上下文与值上下文并组合它们。",
+        "isConceptual": true
       }
     ]
   },
@@ -3653,9 +3690,10 @@
           "id": "ch12-fmap-join-bind",
           "title": "直观对比 fmap 嵌套、join 压平与 (>>=) 链式求值",
           "description": "对 Just 20 连续做整除 2 操作，对比 fmap 产生的双层 Just 与 (>>=) 的扁平短路。",
-          "code": "let half x = if even x then Just (x `div` 2) else Nothing\n    nested = fmap half (Just 20)\n    flattened = join nested\n    chainOk = Just 20 >>= half >>= half\n    chainFail = Just 20 >>= half >>= half >>= half\nin (nested, flattened, chainOk, chainFail)",
+          "code": "import Control.Monad (join)\n\nlet half x = if even x then Just (x `div` 2) else Nothing\n    nested = fmap half (Just 20)\n    flattened = join nested\n    chainOk = Just 20 >>= half >>= half\n    chainFail = Just 20 >>= half >>= half >>= half\nin (nested, flattened, chainOk, chainFail)",
           "typeQuery": "join",
-          "expectedOutput": "(Just (Just 10),Just 10,Just 5,Nothing)"
+          "expectedOutput": "(Just (Just 10),Just 10,Just 5,Nothing)",
+          "displayCode": "import Control.Monad (join)\n\nlet half x = if even x then Just (x `div` 2) else Nothing\n    nested = fmap half (Just 20)\n    flattened = join nested\n    chainOk = Just 20 >>= half >>= half\n    chainFail = Just 20 >>= half >>= half >>= half\nin (nested, flattened, chainOk, chainFail)"
         }
       },
       {
@@ -3834,8 +3872,8 @@
           "id": "ch12-knight-quest",
           "title": "骑士走日（Knight's Quest）：三步可达性求解",
           "description": "定义单步骑士走法 moveKnight，通过三次 (>>=) 推导从 (6,2) 能否在 3 步内抵达 (6,1) 与 (7,3)。",
-          "code": "let moveKnight (c, r) = do\n      (c', r') <- [(c+2,r-1),(c+2,r+1),(c-2,r-1),(c-2,r+1),(c+1,r-2),(c+1,r+2),(c-1,r-2),(c-1,r+2)]\n      guard (c' `elem` [1..8] && r' `elem` [1..8])\n      return (c', r')\n    in3 start = return start >>= moveKnight >>= moveKnight >>= moveKnight\n    canReachIn3 start end = end `elem` in3 start\nin (moveKnight (6, 2), canReachIn3 (6, 2) (6, 1), canReachIn3 (6, 2) (7, 3))",
-          "displayCode": "let moveKnight (c, r) = do\n      (c', r') <-\n        [ (c + 2, r - 1), (c + 2, r + 1)\n        , (c - 2, r - 1), (c - 2, r + 1)\n        , (c + 1, r - 2), (c + 1, r + 2)\n        , (c - 1, r - 2), (c - 1, r + 2)\n        ]\n      guard (c' `elem` [1..8] && r' `elem` [1..8])\n      return (c', r')\n    in3 start =\n      return start >>= moveKnight >>= moveKnight >>= moveKnight\n    canReachIn3 start end = end `elem` in3 start\nin ( moveKnight (6, 2)\n   , canReachIn3 (6, 2) (6, 1)\n   , canReachIn3 (6, 2) (7, 3)\n   )",
+          "code": "import Control.Monad (guard)\n\nlet moveKnight (c, r) = do\n      (c', r') <-\n        [ (c + 2, r - 1), (c + 2, r + 1)\n        , (c - 2, r - 1), (c - 2, r + 1)\n        , (c + 1, r - 2), (c + 1, r + 2)\n        , (c - 1, r - 2), (c - 1, r + 2)\n        ]\n      guard (c' `elem` [1..8] && r' `elem` [1..8])\n      return (c', r')\n    in3 start =\n      return start >>= moveKnight >>= moveKnight >>= moveKnight\n    canReachIn3 start end = end `elem` in3 start\nin ( moveKnight (6, 2)\n   , canReachIn3 (6, 2) (6, 1)\n   , canReachIn3 (6, 2) (7, 3)\n   )",
+          "displayCode": "import Control.Monad (guard)\n\nlet moveKnight (c, r) = do\n      (c', r') <-\n        [ (c + 2, r - 1), (c + 2, r + 1)\n        , (c - 2, r - 1), (c - 2, r + 1)\n        , (c + 1, r - 2), (c + 1, r + 2)\n        , (c - 1, r - 2), (c - 1, r + 2)\n        ]\n      guard (c' `elem` [1..8] && r' `elem` [1..8])\n      return (c', r')\n    in3 start =\n      return start >>= moveKnight >>= moveKnight >>= moveKnight\n    canReachIn3 start end = end `elem` in3 start\nin ( moveKnight (6, 2)\n   , canReachIn3 (6, 2) (6, 1)\n   , canReachIn3 (6, 2) (7, 3)\n   )",
           "typeQuery": "guard",
           "expectedOutput": "([(8,1),(8,3),(4,1),(4,3),(7,4),(5,4)],True,False)"
         },
@@ -3844,9 +3882,10 @@
             "id": "ch12-list-guard-sevens",
             "title": "用 List Monad 与 guard 筛选 1..50 中含数字 7 的数",
             "description": "复刻 LYAH 的 sevensOnly，演示 guard 在 do 块中的声明式剪枝。",
-            "code": "let sevensOnly = do\n      x <- [1..50]\n      guard ('7' `elem` show x)\n      return x\nin sevensOnly",
+            "code": "import Control.Monad (guard)\n\nlet sevensOnly = do\n      x <- [1..50]\n      guard ('7' `elem` show x)\n      return x\nin sevensOnly",
             "typeQuery": "guard",
-            "expectedOutput": "[7,17,27,37,47]"
+            "expectedOutput": "[7,17,27,37,47]",
+            "displayCode": "import Control.Monad (guard)\n\nlet sevensOnly = do\n      x <- [1..50]\n      guard ('7' `elem` show x)\n      return x\nin sevensOnly"
           }
         ]
       },
@@ -3893,8 +3932,8 @@
           "id": "ch12-monad-laws-check",
           "title": "同时在 Maybe 与 List 上检验 Monad 三定律及 Kleisli 结合律",
           "description": "验证三条 Monad 定律在 Maybe 与 List 上全部成立，并对比 (>=>) 管道组合。",
-          "code": "let f x = if x > 0 then Just (x * 2) else Nothing\n    g x = Just (x + 3)\n    m   = Just 5\n    leftId  = (return 5 >>= f) == f 5\n    rightId = (m >>= return) == m\n    assoc   = ((m >>= f) >>= g) == (m >>= (\\x -> f x >>= g))\n    kleisli = (f >=> g) 5 == (return 5 >>= f >>= g)\n    listAssoc = (([1,2] >>= (\\x -> [x, -x])) >>= (\\y -> [y * 10])) == ([1,2] >>= (\\x -> [x, -x] >>= (\\y -> [y * 10])))\nin (leftId, rightId, assoc, kleisli, listAssoc)",
-          "displayCode": "let f x = if x > 0 then Just (x * 2) else Nothing\n    g x = Just (x + 3)\n    m   = Just 5\n    leftId  = (return 5 >>= f) == f 5\n    rightId = (m >>= return) == m\n    assoc   = ((m >>= f) >>= g) == (m >>= (\\x -> f x >>= g))\n    kleisli = (f >=> g) 5 == (return 5 >>= f >>= g)\n    listAssoc =\n      (([1, 2] >>= (\\x -> [x, -x])) >>= (\\y -> [y * 10]))\n      == ([1, 2] >>= (\\x -> [x, -x] >>= (\\y -> [y * 10])))\nin (leftId, rightId, assoc, kleisli, listAssoc)",
+          "code": "import Control.Monad ((>=>))\n\nlet f x = if x > 0 then Just (x * 2) else Nothing\n    g x = Just (x + 3)\n    m   = Just 5\n    leftId  = (return 5 >>= f) == f 5\n    rightId = (m >>= return) == m\n    assoc   = ((m >>= f) >>= g) == (m >>= (\\x -> f x >>= g))\n    kleisli = (f >=> g) 5 == (return 5 >>= f >>= g)\n    listAssoc =\n      (([1, 2] >>= (\\x -> [x, -x])) >>= (\\y -> [y * 10]))\n      == ([1, 2] >>= (\\x -> [x, -x] >>= (\\y -> [y * 10])))\nin (leftId, rightId, assoc, kleisli, listAssoc)",
+          "displayCode": "import Control.Monad ((>=>))\n\nlet f x = if x > 0 then Just (x * 2) else Nothing\n    g x = Just (x + 3)\n    m   = Just 5\n    leftId  = (return 5 >>= f) == f 5\n    rightId = (m >>= return) == m\n    assoc   = ((m >>= f) >>= g) == (m >>= (\\x -> f x >>= g))\n    kleisli = (f >=> g) 5 == (return 5 >>= f >>= g)\n    listAssoc =\n      (([1, 2] >>= (\\x -> [x, -x])) >>= (\\y -> [y * 10]))\n      == ([1, 2] >>= (\\x -> [x, -x] >>= (\\y -> [y * 10])))\nin (leftId, rightId, assoc, kleisli, listAssoc)",
           "typeQuery": "(>=>)",
           "expectedOutput": "(True,True,True,True,True)"
         }
@@ -3972,19 +4011,22 @@
       {
         "prompt": "将 do 代码块手工脱糖为显式的 (>>=) 与 (>>)，并在 GHCi 中验证两者结果一致：\ndo { a <- Just 10; b <- Just 2; if b == 0 then Nothing else Just (a `div` b) }",
         "hint": "将每一行 <- 替换为 >>= (\\var -> ...)，并在最内层保留条件分支。",
-        "solution": "Just 10 >>= (\\a -> Just 2 >>= (\\b -> if b == 0 then Nothing else Just (a `div` b)))\n-- 结果: Just 5",
-        "ghciCode": "Just 10 >>= (\\a -> Just 2 >>= (\\b -> if b == 0 then Nothing else Just (a `div` b)))"
+        "solution": "Just 10 >>= (\\a -> Just 2 >>= (\\b -> if b == 0 then Nothing else Just (a `div` b)))",
+        "ghciCode": "Just 10 >>= (\\a -> Just 2 >>= (\\b -> if b == 0 then Nothing else Just (a `div` b)))",
+        "expectedOutput": "Just 5"
       },
       {
         "prompt": "使用 List Monad 的 do 记法与 guard，找出所有满足 x + y == 10 且 x < y 的正整数对 (x, y)（x, y 均取自 [1..9]）。",
         "hint": "先用 x <- [1..9] 与 y <- [1..9] 生成组合，再用 guard (x + y == 10 && x < y) 过滤。",
-        "solution": "do { x <- [1..9]; y <- [1..9]; guard (x + y == 10 && x < y); return (x, y) }\n-- 结果: [(1,9),(2,8),(3,7),(4,6)]",
-        "ghciCode": "do { x <- [1..9]; y <- [1..9]; guard (x + y == 10 && x < y); return (x, y) }"
+        "solution": "import Control.Monad (guard)\n\n-- >>> do { x <- [1..9]; y <- [1..9]; guard (x + y == 10 && x < y); return (x, y) }",
+        "ghciCode": "do { x <- [1..9]; y <- [1..9]; guard (x + y == 10 && x < y); return (x, y) }",
+        "expectedOutput": "[(1,9),(2,8),(3,7),(4,6)]"
       },
       {
         "prompt": "在骑士走日（Knight's Quest）问题中，如果不仅想知道能否在 3 步内到达终点，还想打印出完整路径 [[Pos]]，moveKnight 的返回类型应如何调整？",
         "hint": "把单个位置 Pos 替换为“走过的路径列表 [Pos]”（头元素为当前位置），每步将新位置用 (:) 压入路径头部。",
-        "solution": "让单步函数接收路径 (pos:history) 并返回 [nextPos : pos : history | nextPos <- moveKnight pos]，再串联三次 >>=，最后筛选 head path == end 并 reverse 即得全部合法路径。"
+        "solution": "让单步函数接收路径 (pos:history) 并返回 [nextPos : pos : history | nextPos <- moveKnight pos]，再串联三次 >>=，最后筛选 head path == end 并 reverse 即得全部合法路径。",
+        "isConceptual": true
       }
     ]
   },
@@ -4321,17 +4363,18 @@
           "id": "ch13-combinators-showcase",
           "title": "Control.Monad 组合子全景：join、filterM 幂集、foldM 与 Kleisli (<=<)",
           "description": "在同一示例中运行 filterM 求幂集、foldM 遇大数短路、join 展平与 Kleisli 动态多步组合。",
-          "code": "let powerset = filterM (\\_ -> [True, False]) [1, 2, 3]\n    binSmalls acc x = if x > 9 then Nothing else Just (acc + x)\n    sumOk   = foldM binSmalls 0 [2, 8, 3, 1]\n    sumFail = foldM binSmalls 0 [2, 11, 3, 1]\n    flatRes = join (Just (Just \"flattened\"))\n    inc x   = Just (x + 1)\n    dbl x   = Just (x * 2)\n    composed = (dbl <=< inc <=< inc) 5\nin (powerset, sumOk, sumFail, flatRes, composed)",
+          "code": "import Control.Monad (filterM, foldM, join, (<=<))\n\nlet powerset = filterM (\\_ -> [True, False]) [1, 2, 3]\n    binSmalls acc x = if x > 9 then Nothing else Just (acc + x)\n    sumOk   = foldM binSmalls 0 [2, 8, 3, 1]\n    sumFail = foldM binSmalls 0 [2, 11, 3, 1]\n    flatRes = join (Just (Just \"flattened\"))\n    inc x   = Just (x + 1)\n    dbl x   = Just (x * 2)\n    composed = (dbl <=< inc <=< inc) 5\nin (powerset, sumOk, sumFail, flatRes, composed)",
           "typeQuery": "filterM",
-          "expectedOutput": "([[1,2,3],[1,2],[1,3],[1],[2,3],[2],[3],[]],Just 14,Nothing,Just \"flattened\",Just 14)"
+          "expectedOutput": "([[1,2,3],[1,2],[1,3],[1],[2,3],[2],[3],[]],Just 14,Nothing,Just \"flattened\",Just 14)",
+          "displayCode": "import Control.Monad (filterM, foldM, join, (<=<))\n\nlet powerset = filterM (\\_ -> [True, False]) [1, 2, 3]\n    binSmalls acc x = if x > 9 then Nothing else Just (acc + x)\n    sumOk   = foldM binSmalls 0 [2, 8, 3, 1]\n    sumFail = foldM binSmalls 0 [2, 11, 3, 1]\n    flatRes = join (Just (Just \"flattened\"))\n    inc x   = Just (x + 1)\n    dbl x   = Just (x * 2)\n    composed = (dbl <=< inc <=< inc) 5\nin (powerset, sumOk, sumFail, flatRes, composed)"
         },
         "extraCodes": [
           {
             "id": "ch13-safe-rpn-and-prob",
             "title": "安全 RPN 计算器（foldM）与加权概率展平（Prob Monad 直觉）",
             "description": "用 foldM 改写安全 RPN 处理栈下溢与除零，并演示离散概率分布“分布的分布”按条件概率相乘展平（joinProb）。",
-            "code": "let step (x:y:ys) \"+\" = Just ((y + x) : ys)\n    step (x:y:ys) \"-\" = Just ((y - x) : ys)\n    step (x:y:ys) \"*\" = Just ((y * x) : ys)\n    step (0:_:_)  \"/\" = Nothing\n    step (x:y:ys) \"/\" = Just ((y / x) : ys)\n    step xs num       = if all (`elem` \"0123456789.\") num then Just ((read num :: Double) : xs) else Nothing\n    safeRPN s = case foldM step [] (words s) of { Just [res] -> Just res; _ -> Nothing }\n    joinProb outer = [(x, p * q) | (inner, p) <- outer, (x, q) <- inner]\n    twoCoins = joinProb [([(\"HH\", 0.5), (\"HT\", 0.5)], 0.5), ([(\"TH\", 0.5), (\"TT\", 0.5)], 0.5)]\nin (safeRPN \"10 4 3 + 2 * -\", safeRPN \"10 0 /\", safeRPN \"10 +\", twoCoins)",
-            "displayCode": "let step (x:y:ys) \"+\" = Just ((y + x) : ys)\n    step (x:y:ys) \"-\" = Just ((y - x) : ys)\n    step (x:y:ys) \"*\" = Just ((y * x) : ys)\n    step (0:_:_)  \"/\" = Nothing\n    step (x:y:ys) \"/\" = Just ((y / x) : ys)\n    step xs num\n      | all (`elem` \"0123456789.\") num = Just ((read num :: Double) : xs)\n      | otherwise                      = Nothing\n    safeRPN s =\n      case foldM step [] (words s) of\n        Just [res] -> Just res\n        _          -> Nothing\n    joinProb outer =\n      [(x, p * q) | (inner, p) <- outer, (x, q) <- inner]\n    twoCoins =\n      joinProb\n        [ ([(\"HH\", 0.5), (\"HT\", 0.5)], 0.5)\n        , ([(\"TH\", 0.5), (\"TT\", 0.5)], 0.5)\n        ]\nin ( safeRPN \"10 4 3 + 2 * -\"\n   , safeRPN \"10 0 /\"\n   , safeRPN \"10 +\"\n   , twoCoins\n   )",
+            "code": "import Control.Monad (foldM)\nimport Text.Read (readMaybe)\n\nstep :: [Double] -> String -> Maybe [Double]\nstep (x:y:ys) \"+\" = Just ((y + x) : ys)\nstep (x:y:ys) \"-\" = Just ((y - x) : ys)\nstep (x:y:ys) \"*\" = Just ((y * x) : ys)\nstep (0:_:_)  \"/\" = Nothing\nstep (x:y:ys) \"/\" = Just ((y / x) : ys)\nstep xs num       = (: xs) <$> readMaybe num\n\nsafeRPN :: String -> Maybe Double\nsafeRPN s = case foldM step [] (words s) of\n  Just [res] -> Just res\n  _          -> Nothing\n\njoinProb :: [[(a, Double)]] -> [(a, Double)]\njoinProb = concat\n\ncombineProb :: [([(a, Double)], Double)] -> [(a, Double)]\ncombineProb outer = [(x, p * q) | (inner, p) <- outer, (x, q) <- inner]\n\ntwoCoins :: [(String, Double)]\ntwoCoins =\n  combineProb\n    [ ([(\"HH\", 0.5), (\"HT\", 0.5)], 0.5)\n    , ([(\"TH\", 0.5), (\"TT\", 0.5)], 0.5)\n    ]\n\n-- >>> (safeRPN \"10 4 3 + 2 * -\", safeRPN \"10 0 /\", safeRPN \"10 +\", twoCoins)",
+            "displayCode": "import Control.Monad (foldM)\nimport Text.Read (readMaybe)\n\nstep :: [Double] -> String -> Maybe [Double]\nstep (x:y:ys) \"+\" = Just ((y + x) : ys)\nstep (x:y:ys) \"-\" = Just ((y - x) : ys)\nstep (x:y:ys) \"*\" = Just ((y * x) : ys)\nstep (0:_:_)  \"/\" = Nothing\nstep (x:y:ys) \"/\" = Just ((y / x) : ys)\nstep xs num       = (: xs) <$> readMaybe num\n\nsafeRPN :: String -> Maybe Double\nsafeRPN s = case foldM step [] (words s) of\n  Just [res] -> Just res\n  _          -> Nothing\n\njoinProb :: [[(a, Double)]] -> [(a, Double)]\njoinProb = concat\n\ncombineProb :: [([(a, Double)], Double)] -> [(a, Double)]\ncombineProb outer = [(x, p * q) | (inner, p) <- outer, (x, q) <- inner]\n\ntwoCoins :: [(String, Double)]\ntwoCoins =\n  combineProb\n    [ ([(\"HH\", 0.5), (\"HT\", 0.5)], 0.5)\n    , ([(\"TH\", 0.5), (\"TT\", 0.5)], 0.5)\n    ]\n\n-- >>> (safeRPN \"10 4 3 + 2 * -\", safeRPN \"10 0 /\", safeRPN \"10 +\", twoCoins)",
             "typeQuery": "foldM",
             "expectedOutput": "(Just (-4.0),Nothing,Nothing,[(\"HH\",0.25),(\"HT\",0.25),(\"TH\",0.25),(\"TT\",0.25)])"
           }
@@ -4410,19 +4453,22 @@
       {
         "prompt": "使用 foldM 编写一个安全累乘函数 prodLimit :: [Int] -> Maybe Int：依次将列表元素相乘（初始值 1），但一旦乘积超过 100 立刻返回 Nothing。",
         "hint": "定义步进函数 step acc x = if acc * x > 100 then Nothing else Just (acc * x)，再用 foldM step 1 驱动。",
-        "solution": "prodLimit :: [Int] -> Maybe Int\nprodLimit = foldM (\\acc x -> if acc * x > 100 then Nothing else Just (acc * x)) 1",
-        "ghciCode": "let prodLimit = foldM (\\acc x -> if acc * x > 100 then Nothing else Just (acc * x)) 1 in (prodLimit [2, 3, 5], prodLimit [2, 10, 8])"
+        "solution": "import Control.Monad (foldM)\n\nprodLimit :: [Int] -> Maybe Int\nprodLimit = foldM (\\acc x -> if acc * x > 100 then Nothing else Just (acc * x)) 1\n\n-- >>> (prodLimit [2, 5, 8], prodLimit [2, 5, 12])",
+        "ghciCode": "let prodLimit = foldM (\\acc x -> if acc * x > 100 then Nothing else Just (acc * x)) 1 in (prodLimit [2, 3, 5], prodLimit [2, 10, 8])",
+        "expectedOutput": "(Just 80,Nothing)"
       },
       {
         "prompt": "使用 Reader（函数 Monad (->) r）编写一个函数 stats :: [Int] -> (Int, Int, Int)，在不显式写参数 xs 的情况下，用 do 块或 Applicative 同时计算列表的 (长度, 总和, 最大值)。",
         "hint": "在 ((->) [Int]) 中，length、sum、maximum 都是读取同一列表的 Reader 动作。",
-        "solution": "stats :: [Int] -> (Int, Int, Int)\nstats = do { l <- length; s <- sum; m <- maximum; return (l, s, m) }",
-        "ghciCode": "let stats = do { l <- length; s <- sum; m <- maximum; return (l, s, m) } in stats [3, 9, 2, 14, 7]"
+        "solution": "stats :: [Int] -> (Int, Int, Int)\nstats = do\n  l <- length\n  s <- sum\n  m <- maximum\n  return (l, s, m)\n\n-- >>> stats [3, 9, 2, 6]",
+        "ghciCode": "let stats = do { l <- length; s <- sum; m <- maximum; return (l, s, m) } in stats [3, 9, 2, 14, 7]",
+        "expectedOutput": "(4,20,9)"
       },
       {
         "prompt": "使用 Kleisli 组合算子 (<=<) 与 foldr，写出一个通用函数 inMany :: Int -> (Int, Int) -> [(Int, Int)]，计算国际象棋骑士走任意 n 步所能到达的所有位置。",
         "hint": "用 replicate n moveKnight 生成 n 个单步函数列表，再用 foldr (<=<) return 组合成一个复合 Kleisli 函数。",
-        "solution": "inMany :: Int -> KnightPos -> [KnightPos]\ninMany n start = return start >>= foldr (<=<) return (replicate n moveKnight)"
+        "solution": "import Control.Monad ((<=<))\n\ninMany :: Int -> KnightPos -> [KnightPos]\ninMany n start = return start >>= foldr (<=<) return (replicate n moveKnight)\n\n-- >>> (6, 1) `elem` inMany 3 (6, 2)",
+        "expectedOutput": "True"
       }
     ]
   },
@@ -4552,8 +4598,8 @@
           "id": "ch14-tree-zipper-full",
           "title": "二叉树 Zipper 全套操作：下潜、改值、挂载与拉链还原",
           "description": "使用 ADT 定义 Tree 与 Crumb，借助 (-:) 管道算子下潜至左子树的右节点改值为 'P'，再调用 topMost 还原整棵树。",
-          "code": "data Tree a = Empty | Node a (Tree a) (Tree a)\ndata Crumb a = LeftCrumb a (Tree a) | RightCrumb a (Tree a)\nlet (-:) x f = f x\n    goLeft  (Node x l r, bs) = (l, LeftCrumb x r : bs)\n    goRight (Node x l r, bs) = (r, RightCrumb x l : bs)\n    goUp (t, LeftCrumb x r : bs)  = (Node x t r, bs)\n    goUp (t, RightCrumb x l : bs) = (Node x l t, bs)\n    modify f (Node x l r, bs) = (Node (f x) l r, bs)\n    modify _ (Empty, bs)      = (Empty, bs)\n    attach t (_, bs)          = (t, bs)\n    topMost (t, []) = (t, [])\n    topMost z       = topMost (goUp z)\n    t0 = Node 'A' (Node 'B' (Node 'D' Empty Empty) (Node 'E' Empty Empty)) (Node 'C' Empty Empty)\n    zEdited = (t0, []) -: goLeft -: goRight -: modify (const 'P')\n    (tUpdated, _) = topMost zEdited\nin (zEdited, tUpdated)",
-          "displayCode": "data Tree a = Empty | Node a (Tree a) (Tree a)\ndata Crumb a = LeftCrumb a (Tree a) | RightCrumb a (Tree a)\nlet (-:) x f = f x\n    goLeft  (Node x l r, bs) = (l, LeftCrumb x r : bs)\n    goRight (Node x l r, bs) = (r, RightCrumb x l : bs)\n    goUp (t, LeftCrumb x r : bs)  = (Node x t r, bs)\n    goUp (t, RightCrumb x l : bs) = (Node x l t, bs)\n    modify f (Node x l r, bs) = (Node (f x) l r, bs)\n    modify _ (Empty, bs)      = (Empty, bs)\n    attach t (_, bs)          = (t, bs)\n    topMost (t, []) = (t, [])\n    topMost z       = topMost (goUp z)\n    t0 =\n      Node 'A'\n        (Node 'B' (Node 'D' Empty Empty) (Node 'E' Empty Empty))\n        (Node 'C' Empty Empty)\n    zEdited       = (t0, []) -: goLeft -: goRight -: modify (const 'P')\n    (tUpdated, _) = topMost zEdited\nin (zEdited, tUpdated)",
+          "code": "data Tree a  = Empty | Node a (Tree a) (Tree a) deriving (Eq, Show)\ndata Crumb a = LeftCrumb a (Tree a) | RightCrumb a (Tree a) deriving (Eq, Show)\ntype Zipper a = (Tree a, [Crumb a])\n\n(-:) :: a -> (a -> b) -> b\nx -: f = f x\n\ngoLeft, goRight, goUp :: Zipper a -> Zipper a\ngoLeft  (Node x l r, bs) = (l, LeftCrumb x r : bs)\ngoRight (Node x l r, bs) = (r, RightCrumb x l : bs)\ngoUp (t, LeftCrumb x r : bs)  = (Node x t r, bs)\ngoUp (t, RightCrumb x l : bs) = (Node x l t, bs)\n\nmodify :: (a -> a) -> Zipper a -> Zipper a\nmodify f (Node x l r, bs) = (Node (f x) l r, bs)\nmodify _ (Empty, bs)      = (Empty, bs)\n\ntopMost :: Zipper a -> Zipper a\ntopMost (t, []) = (t, [])\ntopMost z       = topMost (goUp z)\n\nt0 :: Tree Char\nt0 = Node 'A'\n       (Node 'B' (Node 'D' Empty Empty) (Node 'E' Empty Empty))\n       (Node 'C' Empty Empty)\n\n-- >>> let zEdited = (t0, []) -: goLeft -: goRight -: modify (const 'P')\n-- >>> let (tUpdated, _) = topMost zEdited\n-- >>> (zEdited, tUpdated)",
+          "displayCode": "data Tree a  = Empty | Node a (Tree a) (Tree a) deriving (Eq, Show)\ndata Crumb a = LeftCrumb a (Tree a) | RightCrumb a (Tree a) deriving (Eq, Show)\ntype Zipper a = (Tree a, [Crumb a])\n\n(-:) :: a -> (a -> b) -> b\nx -: f = f x\n\ngoLeft, goRight, goUp :: Zipper a -> Zipper a\ngoLeft  (Node x l r, bs) = (l, LeftCrumb x r : bs)\ngoRight (Node x l r, bs) = (r, RightCrumb x l : bs)\ngoUp (t, LeftCrumb x r : bs)  = (Node x t r, bs)\ngoUp (t, RightCrumb x l : bs) = (Node x l t, bs)\n\nmodify :: (a -> a) -> Zipper a -> Zipper a\nmodify f (Node x l r, bs) = (Node (f x) l r, bs)\nmodify _ (Empty, bs)      = (Empty, bs)\n\ntopMost :: Zipper a -> Zipper a\ntopMost (t, []) = (t, [])\ntopMost z       = topMost (goUp z)\n\nt0 :: Tree Char\nt0 = Node 'A'\n       (Node 'B' (Node 'D' Empty Empty) (Node 'E' Empty Empty))\n       (Node 'C' Empty Empty)\n\n-- >>> let zEdited = (t0, []) -: goLeft -: goRight -: modify (const 'P')\n-- >>> let (tUpdated, _) = topMost zEdited\n-- >>> (zEdited, tUpdated)",
           "typeQuery": "flip",
           "expectedOutput": "((Node 'P' Empty Empty,[RightCrumb 'B' (Node 'D' Empty Empty),LeftCrumb 'A' (Node 'C' Empty Empty)]),Node 'A' (Node 'B' (Node 'D' Empty Empty) (Node 'P' Empty Empty)) (Node 'C' Empty Empty))"
         }
@@ -4647,8 +4693,8 @@
           "id": "ch14-fs-zipper",
           "title": "简易文件系统 Zipper：进入目录、重命名、新建文件与返回上级",
           "description": "在不可变目录树中进入 \"pics\" 文件夹，新建文件 \"lambda.png\" 并重命名目录，再一路 fsUp 返回根目录。",
-          "code": "data FSItem = File String String | Folder String [FSItem]\ndata FSCrumb = FSCrumb String [FSItem] [FSItem]\nlet (-:) x f = f x\n    nameIs name (Folder fn _) = name == fn\n    nameIs name (File fn _)   = name == fn\n    fsTo name (Folder folderName items, bs) =\n      let (ls, item:rs) = break (nameIs name) items\n      in (item, FSCrumb folderName ls rs : bs)\n    fsUp (item, FSCrumb name ls rs : bs) = (Folder name (ls ++ [item] ++ rs), bs)\n    fsRename newName (Folder _ items, bs) = (Folder newName items, bs)\n    fsRename newName (File _ dat, bs)     = (File newName dat, bs)\n    fsNewFile item (Folder folderName items, bs) = (Folder folderName (item : items), bs)\n    myDisk = Folder \"root\" [File \"readme.md\" \"LYAH\", Folder \"pics\" [File \"skull.jpg\" \"img\"]]\n    (updatedDisk, _) = (myDisk, []) -: fsTo \"pics\" -: fsNewFile (File \"lambda.png\" \"svg\") -: fsRename \"gallery\" -: fsUp\nin updatedDisk",
-          "displayCode": "data FSItem  = File String String | Folder String [FSItem]\ndata FSCrumb = FSCrumb String [FSItem] [FSItem]\nlet (-:) x f = f x\n    nameIs name (Folder fn _) = name == fn\n    nameIs name (File fn _)   = name == fn\n    fsTo name (Folder folderName items, bs) =\n      let (ls, item:rs) = break (nameIs name) items\n      in (item, FSCrumb folderName ls rs : bs)\n    fsUp (item, FSCrumb name ls rs : bs) =\n      (Folder name (ls ++ [item] ++ rs), bs)\n    fsRename newName (Folder _ items, bs) = (Folder newName items, bs)\n    fsRename newName (File _ dat, bs)     = (File newName dat, bs)\n    fsNewFile item (Folder folderName items, bs) =\n      (Folder folderName (item : items), bs)\n    myDisk =\n      Folder \"root\"\n        [ File \"readme.md\" \"LYAH\"\n        , Folder \"pics\" [File \"skull.jpg\" \"img\"]\n        ]\n    (updatedDisk, _) =\n      (myDisk, [])\n        -: fsTo \"pics\"\n        -: fsNewFile (File \"lambda.png\" \"svg\")\n        -: fsRename \"gallery\"\n        -: fsUp\nin updatedDisk",
+          "code": "data FSItem  = File String String | Folder String [FSItem] deriving (Eq, Show)\ndata FSCrumb = FSCrumb String [FSItem] [FSItem] deriving (Eq, Show)\ntype FSZipper = (FSItem, [FSCrumb])\n\n(-:) :: a -> (a -> b) -> b\nx -: f = f x\n\nnameIs :: String -> FSItem -> Bool\nnameIs name (Folder fn _) = name == fn\nnameIs name (File fn _)   = name == fn\n\nfsTo :: String -> FSZipper -> FSZipper\nfsTo name (Folder folderName items, bs) =\n  let (ls, item:rs) = break (nameIs name) items\n  in (item, FSCrumb folderName ls rs : bs)\n\nfsUp :: FSZipper -> FSZipper\nfsUp (item, FSCrumb name ls rs : bs) = (Folder name (ls ++ [item] ++ rs), bs)\n\nfsRename :: String -> FSZipper -> FSZipper\nfsRename newName (Folder _ items, bs) = (Folder newName items, bs)\nfsRename newName (File _ dat, bs)     = (File newName dat, bs)\n\nfsNewFile :: FSItem -> FSZipper -> FSZipper\nfsNewFile item (Folder folderName items, bs) = (Folder folderName (item : items), bs)\n\nmyDisk :: FSItem\nmyDisk = Folder \"root\" [File \"readme.md\" \"LYAH\", Folder \"pics\" [File \"skull.jpg\" \"img\"]]\n\n-- >>> fst $ (myDisk, []) -: fsTo \"pics\" -: fsNewFile (File \"lambda.png\" \"svg\") -: fsRename \"gallery\" -: fsUp",
+          "displayCode": "data FSItem  = File String String | Folder String [FSItem] deriving (Eq, Show)\ndata FSCrumb = FSCrumb String [FSItem] [FSItem] deriving (Eq, Show)\ntype FSZipper = (FSItem, [FSCrumb])\n\n(-:) :: a -> (a -> b) -> b\nx -: f = f x\n\nnameIs :: String -> FSItem -> Bool\nnameIs name (Folder fn _) = name == fn\nnameIs name (File fn _)   = name == fn\n\nfsTo :: String -> FSZipper -> FSZipper\nfsTo name (Folder folderName items, bs) =\n  let (ls, item:rs) = break (nameIs name) items\n  in (item, FSCrumb folderName ls rs : bs)\n\nfsUp :: FSZipper -> FSZipper\nfsUp (item, FSCrumb name ls rs : bs) = (Folder name (ls ++ [item] ++ rs), bs)\n\nfsRename :: String -> FSZipper -> FSZipper\nfsRename newName (Folder _ items, bs) = (Folder newName items, bs)\nfsRename newName (File _ dat, bs)     = (File newName dat, bs)\n\nfsNewFile :: FSItem -> FSZipper -> FSZipper\nfsNewFile item (Folder folderName items, bs) = (Folder folderName (item : items), bs)\n\nmyDisk :: FSItem\nmyDisk = Folder \"root\" [File \"readme.md\" \"LYAH\", Folder \"pics\" [File \"skull.jpg\" \"img\"]]\n\n-- >>> fst $ (myDisk, []) -: fsTo \"pics\" -: fsNewFile (File \"lambda.png\" \"svg\") -: fsRename \"gallery\" -: fsUp",
           "typeQuery": "break",
           "expectedOutput": "Folder \"root\" [File \"readme.md\" \"LYAH\",Folder \"gallery\" [File \"lambda.png\" \"svg\",File \"skull.jpg\" \"img\"]]"
         },
@@ -4657,9 +4703,10 @@
             "id": "ch14-safe-maybe-zipper",
             "title": "Maybe Monad + 二叉树/列表 Zipper：越界安全短路导航",
             "description": "将 goLeft / goRight / goUp 升级为返回 Maybe 的安全版本，用 (>>=) 链式导航并验证越界时返回 Nothing。",
-            "code": "data Tree a = Empty | Node a (Tree a) (Tree a)\ndata Crumb a = LeftCrumb a (Tree a) | RightCrumb a (Tree a)\nlet goLeft  (Node x l r, bs) = Just (l, LeftCrumb x r : bs)\n    goLeft  (Empty, _)       = Nothing\n    goRight (Node x l r, bs) = Just (r, RightCrumb x l : bs)\n    goRight (Empty, _)       = Nothing\n    goUp (t, LeftCrumb x r : bs)  = Just (Node x t r, bs)\n    goUp (t, RightCrumb x l : bs) = Just (Node x l t, bs)\n    goUp (_, [])                  = Nothing\n    t = Node 10 (Node 5 Empty Empty) (Node 20 Empty Empty)\n    okPath   = return (t, []) >>= goLeft >>= goUp >>= goRight\n    badDown  = return (t, []) >>= goLeft >>= goLeft >>= goLeft\n    badUp    = return (t, []) >>= goUp\nin (okPath, badDown, badUp)",
+            "code": "data Tree a  = Empty | Node a (Tree a) (Tree a) deriving (Eq, Show)\ndata Crumb a = LeftCrumb a (Tree a) | RightCrumb a (Tree a) deriving (Eq, Show)\ntype Zipper a = (Tree a, [Crumb a])\n\ngoLeft, goRight, goUp :: Zipper a -> Maybe (Zipper a)\ngoLeft  (Node x l r, bs) = Just (l, LeftCrumb x r : bs)\ngoLeft  (Empty, _)       = Nothing\ngoRight (Node x l r, bs) = Just (r, RightCrumb x l : bs)\ngoRight (Empty, _)       = Nothing\ngoUp (t, LeftCrumb x r : bs)  = Just (Node x t r, bs)\ngoUp (t, RightCrumb x l : bs) = Just (Node x l t, bs)\ngoUp (_, [])                  = Nothing\n\nt :: Tree Int\nt = Node 10 (Node 5 Empty Empty) (Node 20 Empty Empty)\n\n-- >>> (return (t, []) >>= goLeft >>= goUp >>= goRight, return (t, []) >>= goLeft >>= goLeft >>= goLeft, return (t, []) >>= goUp)",
             "typeQuery": "(>>=)",
-            "expectedOutput": "(Just (Node 20 Empty Empty,[RightCrumb 10 (Node 5 Empty Empty)]),Nothing,Nothing)"
+            "expectedOutput": "(Just (Node 20 Empty Empty,[RightCrumb 10 (Node 5 Empty Empty)]),Nothing,Nothing)",
+            "displayCode": "data Tree a  = Empty | Node a (Tree a) (Tree a) deriving (Eq, Show)\ndata Crumb a = LeftCrumb a (Tree a) | RightCrumb a (Tree a) deriving (Eq, Show)\ntype Zipper a = (Tree a, [Crumb a])\n\ngoLeft, goRight, goUp :: Zipper a -> Maybe (Zipper a)\ngoLeft  (Node x l r, bs) = Just (l, LeftCrumb x r : bs)\ngoLeft  (Empty, _)       = Nothing\ngoRight (Node x l r, bs) = Just (r, RightCrumb x l : bs)\ngoRight (Empty, _)       = Nothing\ngoUp (t, LeftCrumb x r : bs)  = Just (Node x t r, bs)\ngoUp (t, RightCrumb x l : bs) = Just (Node x l t, bs)\ngoUp (_, [])                  = Nothing\n\nt :: Tree Int\nt = Node 10 (Node 5 Empty Empty) (Node 20 Empty Empty)\n\n-- >>> (return (t, []) >>= goLeft >>= goUp >>= goRight, return (t, []) >>= goLeft >>= goLeft >>= goLeft, return (t, []) >>= goUp)"
           }
         ]
       }
@@ -4731,18 +4778,21 @@
       {
         "prompt": "在 List Zipper 中编写两个 O(1) 函数：deleteCur（删除当前光标焦点元素）与 goToStart（递归调用 goBack 回到列表最开头）。",
         "hint": "deleteCur 匹配 (x:xs, bs) 返回 (xs, bs)；goToStart 匹配 (xs, []) 为终止条件。",
-        "solution": "deleteCur :: ListZipper a -> ListZipper a\ndeleteCur (_:xs, bs) = (xs, bs)\ndeleteCur ([], bs)   = ([], bs)\n\ngoToStart :: ListZipper a -> ListZipper a\ngoToStart (xs, []) = (xs, [])\ngoToStart z        = goToStart (goBack z)",
-        "ghciCode": "let goBack (xs, b:bs) = (b:xs, bs); deleteCur (_:xs, bs) = (xs, bs); goToStart (xs, []) = (xs, []); goToStart z = goToStart (goBack z) in goToStart (deleteCur ([30,40], [20,10]))"
+        "solution": "deleteCur :: ListZipper a -> ListZipper a\ndeleteCur (_:xs, bs) = (xs, bs)\ndeleteCur ([], bs)   = ([], bs)\n\ngoToStart :: ListZipper a -> ListZipper a\ngoToStart (xs, []) = (xs, [])\ngoToStart z        = goToStart (goBack z)\n\n-- >>> goToStart (deleteCur ([30, 40], [20, 10]))",
+        "ghciCode": "let goBack (xs, b:bs) = (b:xs, bs); deleteCur (_:xs, bs) = (xs, bs); goToStart (xs, []) = (xs, []); goToStart z = goToStart (goBack z) in goToStart (deleteCur ([30,40], [20,10]))",
+        "expectedOutput": "([10,20,40],[])"
       },
       {
         "prompt": "将简易文件系统的 fsTo 与 fsUp 升级为安全版本 safeFsTo / safeFsUp（返回 Maybe FSZipper）：当目标文件名不存在于当前文件夹，或在根目录调用 safeFsUp 时返回 Nothing。",
         "hint": "对 break (nameIs name) items 的结果进行模式匹配：若右侧列表为空 []，说明未找到目标项，返回 Nothing。",
-        "solution": "safeFsTo :: Name -> FSZipper -> Maybe FSZipper\nsafeFsTo name (Folder folderName items, bs) =\n  case break (nameIs name) items of\n    (ls, item:rs) -> Just (item, FSCrumb folderName ls rs : bs)\n    (_,  [])      -> Nothing\nsafeFsTo _ _ = Nothing\n\nsafeFsUp :: FSZipper -> Maybe FSZipper\nsafeFsUp (item, FSCrumb name ls rs : bs) = Just (Folder name (ls ++ [item] ++ rs), bs)\nsafeFsUp (_, []) = Nothing"
+        "solution": "safeFsTo :: Name -> FSZipper -> Maybe FSZipper\nsafeFsTo name (Folder folderName items, bs) =\n  case break (nameIs name) items of\n    (ls, item:rs) -> Just (item, FSCrumb folderName ls rs : bs)\n    (_,  [])      -> Nothing\nsafeFsTo _ _ = Nothing\n\nsafeFsUp :: FSZipper -> Maybe FSZipper\nsafeFsUp (item, FSCrumb name ls rs : bs) = Just (Folder name (ls ++ [item] ++ rs), bs)\nsafeFsUp (_, [])                         = Nothing\n\n-- >>> (safeFsTo \"missing\" (myDisk, []), safeFsUp (myDisk, []))",
+        "expectedOutput": "(Nothing,Nothing)"
       },
       {
         "prompt": "在安全二叉树 Zipper 中，使用 return (t, []) >>= goRight >>= goLeft 为一棵二叉树导航，并对比目标节点存在与不存在两种情形的输出。",
         "hint": "确保 goLeft 与 goRight 对 Empty 返回 Nothing，再使用 >>= 连接。",
-        "solution": "当右子树的左节点存在时返回 Just (focus, breadcrumbs)；若中途遇到 Empty 则立刻短路返回 Nothing。"
+        "solution": "当右子树的左节点存在时返回 Just (focus, breadcrumbs)；若中途遇到 Empty 则立刻短路返回 Nothing。",
+        "isConceptual": true
       }
     ]
   }
