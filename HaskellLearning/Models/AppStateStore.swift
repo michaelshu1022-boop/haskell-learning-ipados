@@ -109,6 +109,7 @@ public final class AppStateStore {
 
     public var selectedReductionId: String? = "lazy-sharing"
     public var selectedTypeclassId: String? = "Monad"
+    public var selectedTypedHoleId: String? = nil
     public var selectedPatternId: String? = nil
     public var selectedHackageId: String? = nil
     public var hackageSearchQuery: String = ""
@@ -220,7 +221,14 @@ public final class AppStateStore {
     }
 
     public func jumpToTypeclass(_ id: String) {
+        selectedTypedHoleId = nil
         selectedTypeclassId = id
+        activeMode = .typeclass
+        showDirectoryInCompact = false
+    }
+
+    public func jumpToTypedHole(_ id: String) {
+        selectedTypedHoleId = id
         activeMode = .typeclass
         showDirectoryInCompact = false
     }

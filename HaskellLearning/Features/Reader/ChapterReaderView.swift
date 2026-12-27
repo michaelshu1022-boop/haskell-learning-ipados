@@ -21,6 +21,8 @@ public struct ChapterReaderView: View {
     @State private var revealedExerciseHints: Set<String> = []
     @State private var revealedExerciseSolutions: Set<String> = []
     @State private var checkedTakeaways: Set<String> = []
+    @State private var expandedAdvancedChapterIds: Set<Int> = []
+    @State private var expandedGhcExtChapterIds: Set<Int> = []
     @State private var hasSavedScratchpad: Bool = false
     @State private var showStandaloneScratchpad: Bool = false
 
@@ -1020,7 +1022,12 @@ public struct ChapterReaderView: View {
         let hasInsights = !knowledge.deepInsights.isEmpty
         let hasLinks = !knowledge.relatedReductionIds.isEmpty ||
             !knowledge.relatedTypeclassIds.isEmpty ||
+            !knowledge.recommendedHoleIds.isEmpty ||
+            !knowledge.advancedReductionIds.isEmpty ||
+            !knowledge.advancedTypeclassIds.isEmpty ||
             !chapter.hackageRefs.isEmpty
+        let isEarlyChapter = chapter.id <= 8
+        let areExtensionsExpanded = !isEarlyChapter || expandedGhcExtChapterIds.contains(chapter.id)
 
         if hasLaws || hasBridge || hasExtensions || hasInsights || hasLinks {
             VStack(alignment: .center, spacing: 28) {
@@ -1046,14 +1053,14 @@ public struct ChapterReaderView: View {
                     }
                 }
 
-                // Cross-Link Interactive Chips (Reduction, Typeclass, Hackage)
+                // Cross-Link Interactive Chips (Core Practice + Collapsible Forward Previews)
                 if hasLinks {
                     proseContainer {
                         crossLinksCard(chapter: chapter, knowledge: knowledge)
                     }
                 }
 
-                // GHC User's Guide Extension Cards
+                // GHC User's Guide Extension Cards (collapsed by default in Ch 1-8 to prevent cognitive overload)
                 if hasExtensions {
                     breakoutContainer {
                         VStack(alignment: .leading, spacing: 14) {
@@ -1062,10 +1069,39 @@ public struct ChapterReaderView: View {
                                     .font(EditorialFonts.subheading)
                                     .foregroundStyle(palette.ink)
                                 EditorialBadge("\(knowledge.ghcExtensions.count) 项", tone: .neutral)
+                                if isEarlyChapter {
+                                    EditorialBadge("入门可先跳过", tone: .warn)
+                                }
+                                Spacer(minLength: 4)
+                                if isEarlyChapter {
+                                    Button {
+                                        let toggle = {
+                                            if expandedGhcExtChapterIds.contains(chapter.id) {
+                                                expandedGhcExtChapterIds.remove(chapter.id)
+                                            } else {
+                                                expandedGhcExtChapterIds.insert(chapter.id)
+                                            }
+                                        }
+                                        if reduceMotion { toggle() } else { withAnimation(.easeOut(duration: 0.2)) { toggle() } }
+                                    } label: {
+                                        Label(
+                                            areExtensionsExpanded ? "收起扩展" : "展开查看",
+                                            systemImage: areExtensionsExpanded ? "chevron.up" : "chevron.down"
+                                        )
+                                    }
+                                    .buttonStyle(EditorialOutlineButtonStyle(compact: true))
+                                }
                             }
 
-                            ForEach(knowledge.ghcExtensions) { ext in
-                                ghcExtensionCard(ext)
+                            if areExtensionsExpanded {
+                                ForEach(knowledge.ghcExtensions) { ext in
+                                    ghcExtensionCard(ext)
+                                }
+                            } else {
+                                Text("初学前 8 章只需专注标准 Haskell 语法，现代 GHC 语言扩展已为你默认折叠，需要时随时展开查阅。")
+                                    .font(EditorialFonts.captionProse)
+                                    .foregroundStyle(palette.mutedInk)
+                                    .lineSpacing(4)
                             }
                         }
                     }
@@ -1238,11 +1274,13 @@ public struct ChapterReaderView: View {
 
     private func crossLinksCard(chapter: Chapter, knowledge: ChapterKnowledge) -> some View {
         let hackageItems = repository.hackageSignatures(for: chapter.hackageRefs)
+        let hasAdvanced = !knowledge.advancedReductionIds.isEmpty || !knowledge.advancedTypeclassIds.isEmpty
+        let showAdvanced = expandedAdvancedChapterIds.contains(chapter.id)
 
         return VStack(alignment: .leading, spacing: 14) {
             if !knowledge.relatedReductionIds.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("关联归约步进场景")
+                    Text("本章同步巩固 · 归约步进")
                         .font(EditorialFonts.monoBadge)
                         .foregroundStyle(palette.mutedInk)
 
@@ -1263,7 +1301,7 @@ public struct ChapterReaderView: View {
 
             if !knowledge.relatedTypeclassIds.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("关联类型类图谱节点")
+                    Text("本章同步巩固 · 类型类图谱")
                         .font(EditorialFonts.monoBadge)
                         .foregroundStyle(palette.mutedInk)
 
@@ -1276,6 +1314,34 @@ public struct ChapterReaderView: View {
                             }
                             .buttonStyle(EditorialOutlineButtonStyle(compact: true, tint: palette.accent))
                             .accessibilityLabel("在类型类图谱中查看 \(nodeId)")
+                        }
+                    }
+                }
+            }
+
+            if !knowledge.recommendedHoleIds.isEmpty {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("本章匹配练手 · Typed Holes 推导挑战")
+                        .font(EditorialFonts.monoBadge)
+                        .foregroundStyle(palette.mutedInk)
+
+                    EditorialWrapLayout(horizontalSpacing: 8, verticalSpacing: 8) {
+                        ForEach(knowledge.recommendedHoleIds, id: \.self) { holeId in
+                            let holeTitle = repository.typedHole(id: holeId)?.title ?? holeId
+                            let isSolved = store.solvedHoleIds.contains(holeId)
+                            Button {
+                                store.jumpToTypedHole(holeId)
+                            } label: {
+                                Label(
+                                    holeTitle,
+                                    systemImage: isSolved ? "checkmark.circle.fill" : "puzzlepiece.extension"
+                                )
+                            }
+                            .buttonStyle(EditorialOutlineButtonStyle(
+                                compact: true,
+                                tint: isSolved ? palette.verified : palette.accent
+                            ))
+                            .accessibilityLabel("前往 Typed Hole 挑战：\(holeTitle)")
                         }
                     }
                 }
@@ -1297,6 +1363,69 @@ public struct ChapterReaderView: View {
                             }
                             .buttonStyle(EditorialOutlineButtonStyle(compact: true))
                             .accessibilityLabel("在 Hackage 速查中查询 \(sig.name)")
+                        }
+                    }
+                }
+            }
+
+            if hasAdvanced {
+                HairlineDivider()
+
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(spacing: 8) {
+                        EditorialBadge("高阶前瞻", tone: .warn, systemImage: "sparkles")
+                        Text("涉及后续章节内容，初读可先跳过")
+                            .font(EditorialFonts.footnote)
+                            .foregroundStyle(palette.mutedInk)
+                        Spacer(minLength: 4)
+                        Button {
+                            let toggle = {
+                                if expandedAdvancedChapterIds.contains(chapter.id) {
+                                    expandedAdvancedChapterIds.remove(chapter.id)
+                                } else {
+                                    expandedAdvancedChapterIds.insert(chapter.id)
+                                }
+                            }
+                            if reduceMotion { toggle() } else { withAnimation(.easeOut(duration: 0.2)) { toggle() } }
+                        } label: {
+                            Label(
+                                showAdvanced ? "收起" : "展开",
+                                systemImage: showAdvanced ? "chevron.up" : "chevron.down"
+                            )
+                        }
+                        .buttonStyle(EditorialOutlineButtonStyle(compact: true))
+                    }
+
+                    if showAdvanced {
+                        if !knowledge.advancedReductionIds.isEmpty {
+                            EditorialWrapLayout(horizontalSpacing: 8, verticalSpacing: 8) {
+                                ForEach(knowledge.advancedReductionIds, id: \.self) { reductionId in
+                                    let scenario = repository.reductionScenario(id: reductionId)
+                                    let title = scenario?.shortTitle ?? reductionId
+                                    let chBadge = scenario.map { " · 第 \(String(format: "%02d", $0.relatedChapterId)) 章" } ?? ""
+                                    Button {
+                                        store.jumpToReduction(reductionId)
+                                    } label: {
+                                        Label("\(title)\(chBadge)", systemImage: "arrow.triangle.branch")
+                                    }
+                                    .buttonStyle(EditorialOutlineButtonStyle(compact: true))
+                                }
+                            }
+                        }
+
+                        if !knowledge.advancedTypeclassIds.isEmpty {
+                            EditorialWrapLayout(horizontalSpacing: 8, verticalSpacing: 8) {
+                                ForEach(knowledge.advancedTypeclassIds, id: \.self) { nodeId in
+                                    let node = repository.typeclassNode(id: nodeId)
+                                    let chBadge = node.map { " · 第 \(String(format: "%02d", $0.chapterId)) 章" } ?? ""
+                                    Button {
+                                        store.jumpToTypeclass(nodeId)
+                                    } label: {
+                                        Label("\(nodeId)\(chBadge)", systemImage: "point.3.connected.trianglepath.dotted")
+                                    }
+                                    .buttonStyle(EditorialOutlineButtonStyle(compact: true))
+                                }
+                            }
                         }
                     }
                 }
