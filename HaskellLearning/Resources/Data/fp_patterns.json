@@ -13,7 +13,10 @@
     "idiomaticCode": "{-# LANGUAGE DerivingStrategies #-}\nnewtype UserId  = UserId  { unUserId  :: Int } deriving stock (Eq, Ord, Show)\nnewtype OrderId = OrderId { unOrderId :: Int } deriving stock (Eq, Ord, Show)\n\ncancelOrder :: UserId -> OrderId -> String\ncancelOrder (UserId u) (OrderId o) = \"用户 #\" ++ show u ++ \" 取消订单 #\" ++ show o\n\n-- 若写 cancelOrder (OrderId 9988) (UserId 1001)，GHC 立即报类型不匹配编译错误！\nsafeCall :: String\nsafeCall = cancelOrder (UserId 1001) (OrderId 9988)",
     "ghciDemo": "cancelOrder (UserId 1001) (OrderId 9988)",
     "expectedOutput": "\"用户 #1001 取消订单 #9988\"",
-    "relatedChapterIds": [8, 11],
+    "relatedChapterIds": [
+      8,
+      11
+    ],
     "keyTakeaways": [
       "type 别名只做可读性提示，不提供任何类型隔离；需要语义边界时一律使用 newtype。",
       "newtype 必须恰有 1 个数据构造子和 1 个字段，因此 GHC 可在运行时完全擦除包装，零堆分配开销。",
@@ -31,14 +34,20 @@
     "problemStatement": "防御式编程中常见做法是到处写 validateEmail :: String -> Bool，校验通过后仍然把裸 String 传给下游函数。下游函数无法从类型签名确认上游是否真的校验过，只能被迫重复校验或祈祷调用方遵守口头约定（Shotgun Parsing 反模式）。",
     "solutionExplanation": "遵循 Alexis King 提出的“Parse, Don't Validate”原则：模块只导出类型名 Email（不导出构造子 MkEmail），同时导出智能构造器 mkEmail :: String -> Either String Email 与只读解包函数 unEmail :: Email -> String。一旦值被成功解析为 Email（或用 NonEmpty a 替代 [a] 表示非空列表），后续所有核心业务逻辑只需接收强类型即可，彻底消除防御性空值检查与运行期 head 崩溃。",
     "antiPatternCode": "-- 反模式：校验后仍传递裸 String / [a]，类型信息被直接丢弃\nvalidateEmail :: String -> Bool\nvalidateEmail s = '@' `elem` s && length s >= 3\n\nsendWelcome :: String -> String\nsendWelcome raw = if validateEmail raw\n  then \"Send to \" ++ raw\n  else error \"上游忘记校验邮箱了！\"",
-    "idiomaticCode": "module Domain.Email (Email, mkEmail, unEmail) where\n\nnewtype Email = MkEmail { unEmail :: String } deriving (Eq, Show)\n\nmkEmail :: String -> Either String Email\nmkEmail raw\n  | '@' `elem` raw && length raw >= 5 = Right (MkEmail raw)\n  | otherwise                         = Left (\"非法邮箱格式: \" ++ raw)\n\n-- 凡是能传入 sendWelcome 的值，在类型层面必然已通过边界解析\nsendWelcome :: Email -> String\nsendWelcome email = \"欢迎邮件已投递至 \" ++ unEmail email",
+    "idiomaticCode": "module Domain.Email (Email, mkEmail, unEmail) where\n\n-- 隐藏 MkEmail 构造子且不使用导出的 record field 选择器，\n-- 防止外部通过 `email { unEmail = \"invalid\" }` 绕过边界校验！\nnewtype Email = MkEmail String deriving (Eq, Show)\n\nunEmail :: Email -> String\nunEmail (MkEmail s) = s\n\nmkEmail :: String -> Either String Email\nmkEmail raw\n  | '@' `elem` raw && length raw >= 5 = Right (MkEmail raw)\n  | otherwise                         = Left (\"非法邮箱格式: \" ++ raw)\n\n-- 凡是能传入 sendWelcome 的值，在类型层面必然已通过边界解析\nsendWelcome :: Email -> String\nsendWelcome email = \"欢迎邮件已投递至 \" ++ unEmail email",
     "ghciDemo": "(mkEmail \"ada@haskell.org\", mkEmail \"bad\")",
-    "expectedOutput": "(Right (MkEmail {unEmail = \"ada@haskell.org\"}), Left \"非法邮箱格式: bad\")",
-    "relatedChapterIds": [4, 7, 8, 12],
+    "expectedOutput": "(Right (MkEmail \"ada@haskell.org\"), Left \"非法邮箱格式: bad\")",
+    "relatedChapterIds": [
+      4,
+      7,
+      8,
+      12
+    ],
     "keyTakeaways": [
       "校验（Validate）返回 Bool 后丢弃证明；解析（Parse）将证明编码进更精确的新类型中并持久保留。",
       "通过模块导出列表写 Email 而非 Email(..)，即可在编译器层面封锁外部绕过校验直接构造非法值。",
-      "优先用 Data.List.NonEmpty 表达“至少有一个元素”的不变量，从根源消灭 partial function head/tail。"
+      "优先用 Data.List.NonEmpty 表达“至少有一个元素”的不变量，从根源消灭 partial function head/tail。",
+      "导出 Smart Constructor 时切勿直接导出 record field 选择器，应提供只读普通函数 unEmail，避免外部用记录更新语法绕过不变量。"
     ]
   },
   {
@@ -55,7 +64,11 @@
     "idiomaticCode": "-- 编译期状态机：Draft -> Reviewed -> Published\ndata Draft\ndata Reviewed\ndata Published\n\nnewtype Doc state = Doc { docBody :: String } deriving Show\n\nnewDraft :: String -> Doc Draft\nnewDraft = Doc\n\nreview :: Doc Draft -> Doc Reviewed\nreview (Doc body) = Doc (body ++ \" [已审]\")\n\npublish :: Doc Reviewed -> Doc Published\npublish (Doc body) = Doc (body ++ \" [已发]\")\n\n-- publish (newDraft \"草案\")  <-- 直接编译失败！",
     "ghciDemo": "(publish . review . newDraft) \"Haskell 专著\"",
     "expectedOutput": "Doc {docBody = \"Haskell 专著 [已审] [已发]\"} :: Doc Published",
-    "relatedChapterIds": [3, 8, 11],
+    "relatedChapterIds": [
+      3,
+      8,
+      11
+    ],
     "keyTakeaways": [
       "幽灵类型参数在运行时零存在感、零内存开销，却能让编译器充当零成本形式化状态机检查器。",
       "同一机制广泛用于区分已转义/未转义 SQL、已认证/未认证请求以及 SI 物理量纲（米、秒、米/秒）。",
@@ -73,10 +86,13 @@
     "problemStatement": "单个 Monad 只能表达一种效应，而真实服务需要同时读取配置（Reader）、维护状态（State）、报告业务错误（Except）并执行网络/磁盘读写（IO）。直接手写多层嵌套 case 不仅冗长，而且 StateT s (Either e) a 与 ExceptT e (State s) a 在出错时的状态回滚语义截然不同，一旦堆错顺序会导致难以排查的事务 bug。",
     "solutionExplanation": "展开底层表示即可一眼看透堆叠顺序：StateT s (Either e) a 同构于 s -> Either e (a, s)，出错时返回 Left e，状态自动事务性回滚；而 ExceptT e (State s) a 同构于 s -> (Either e a, s)，即便返回 Left e 仍保留出错前的最新状态 s（适合保留失败日志或重试计数）。工程中常用“ReaderT Design Pattern”（ReaderT Env IO a）作为主栈，并对业务函数标注多态约束 (MonadReader Config m, MonadError AppErr m) => m a，实现无 lift 样板的清晰分层。",
     "antiPatternCode": "-- 反模式：把具体栈写死在每个函数签名中，充斥层层 lift . lift\ntype App a = ExceptT String (StateT Int (ReaderT Config IO)) a\n\nprocessItem :: App String\nprocessItem = do\n  cfg <- lift (lift ask)            -- 栈顺序一调整，所有 lift 全碎\n  n   <- lift get\n  lift (lift (lift (putStrLn \"ok\")))\n  pure (show n)",
-    "idiomaticCode": "-- 现代 mtl 风格：依赖最小能力约束而非具体变换器栈\nprocessItem :: (MonadReader Int m, MonadState Int m, MonadError String m) => m Int\nprocessItem = do\n  limit <- ask\n  count <- get\n  if count >= limit\n    then throwError \"超出配额上限\"\n    else do\n      modify (+ 1)\n      pure (count + 1)\n\n-- 两种栈顺序对比：\n-- StateT s (Either e) a  ~  s -> Either e (a, s)   (出错自动回滚状态)\n-- ExceptT e (State s) a  ~  s -> (Either e a, s)   (出错仍保留状态)",
-    "ghciDemo": "-- StateT 在外遇错回滚 vs ExceptT 在外遇错保留状态\n(runStateT action 0, runState (runExceptT action) 0)",
-    "expectedOutput": "(Left \"超出配额上限\", (Left \"超出配额上限\", 0))",
-    "relatedChapterIds": [12, 13],
+    "idiomaticCode": "import Control.Monad.Reader (MonadReader, ask)\nimport Control.Monad.State.Strict (MonadState, get, modify')\nimport Control.Monad.Except (MonadError, throwError)\n\n-- 现代 mtl 风格：依赖最小能力约束而非具体变换器栈\nprocessItem :: (MonadReader Int m, MonadState Int m, MonadError String m) => m Int\nprocessItem = do\n  limit <- ask\n  count <- get\n  modify' (+ 1)\n  if count >= limit\n    then throwError \"超出配额上限\"\n    else pure (count + 1)\n\n-- 两种栈顺序对比（当先 modify' (+1) 再 throwError 时）：\n-- StateT s (Either e) a  ~  s -> Either e (a, s)   (出错自动回滚，丢弃新状态)\n-- ExceptT e (State s) a  ~  s -> (Either e a, s)   (出错仍保留已修改状态 1)",
+    "ghciDemo": "-- 假设 limit = 0、初始 count = 0（先 modify' (+1) 后触发 throwError）：\n(runStateT (runReaderT processItem 0) 0, runState (runExceptT (runReaderT processItem 0)) 0)",
+    "expectedOutput": "(Left \"超出配额上限\", (Left \"超出配额上限\", 1))",
+    "relatedChapterIds": [
+      12,
+      13
+    ],
     "keyTakeaways": [
       "变换器栈不是可交换的：StateT 在外、ExceptT 在内遇错回滚状态；ExceptT 在外、StateT 在内遇错保留状态。",
       "生产后端推荐精简的 ReaderT Env IO 模式（搭配 IORef/TVar 处理共享并发状态），避免过深变换器栈带来的性能与维护负担。",
@@ -97,7 +113,12 @@
     "idiomaticCode": "{-# LANGUAGE BangPatterns #-}\nimport Data.List (foldl')\n\ndata Stats = Stats { sCount :: !Int, sTotal :: !Int } deriving Show\n\nsumStrict :: [Int] -> Int\nsumStrict = foldl' (+) 0\n\n-- 尾递归搭配 BangPatterns：每步迭代前将 !c 与 !t 强制至 WHNF，恒定 O(1) 空间\naccStatsStrict :: [Int] -> Stats\naccStatsStrict = go 0 0\n  where\n    go !c !t []     = Stats c t\n    go !c !t (x:xs) = go (c + 1) (t + x) xs",
     "ghciDemo": "(foldl' (+) 0 [1..100], accStatsStrict [10, 20, 30])",
     "expectedOutput": "(5050, Stats {sCount = 3, sTotal = 60})",
-    "relatedChapterIds": [1, 5, 6, 8],
+    "relatedChapterIds": [
+      1,
+      5,
+      6,
+      8
+    ],
     "keyTakeaways": [
       "foldl' 与 seq 只将表达式强制到 WHNF（最外层构造子）；若累加器是元组 (a, b)，仅强制外层 (,) 不会强制内部 a 和 b，必须使用带 ! 字段的严格自定义记录。",
       "现代 GHC 工程常对纯数据模型模块启用 StrictData 扩展，使未标 ~ 的字段默认严格，同时保留函数体与列表的惰性优势。",
@@ -118,7 +139,11 @@
     "idiomaticCode": "newtype Parser a = Parser { runParser :: String -> Maybe (a, String) }\n\n-- 仅需 Functor + Applicative + Alternative，即可声明式写出 BNF 级解析器：\nparsePair :: Parser (Int, Int)\nparsePair =\n  (,) <$> (char '(' *> intParser)\n      <*> (char ',' *> intParser <* char ')')\n\n-- 直观读法：\n--   (*>) 忽略左侧括号/逗号，保留右侧有效值\n--   (<*) 保留左侧有效值，消费并丢弃右侧括号\n--   (<|>) 在首个分支失败时回溯尝试备选文法",
     "ghciDemo": "runParser parsePair \"(12,34)!\"",
     "expectedOutput": "Just ((12, 34), \"!\")",
-    "relatedChapterIds": [10, 11, 13],
+    "relatedChapterIds": [
+      10,
+      11,
+      13
+    ],
     "keyTakeaways": [
       "(*>) 与 (<*) 是 Applicative 解析的精髓，能够优雅地跳过语法噪音（括号、逗号、空白）同时精准保留语义值。",
       "尽量在 Applicative 层完成解析（静态文法结构），仅在遇到上下文敏感文法时才升级使用 Monad (>>=)。",
@@ -139,7 +164,12 @@
     "idiomaticCode": "class Monad m => MonadLog m where\n  logInfo :: String -> m ()\n\nclass Monad m => MonadUserRepo m where\n  saveUser :: String -> m Int\n\n-- 业务核心：完全不出现 IO，类型签名精确宣告所需能力\nregisterUser :: (MonadLog m, MonadUserRepo m) => String -> m Int\nregisterUser name = do\n  logInfo (\"正在注册用户: \" ++ name)\n  uid <- saveUser name\n  logInfo (\"注册成功，ID = \" ++ show uid)\n  pure uid",
     "ghciDemo": "runWriter (registerUser \"Haskell\")  -- 在纯测试解释器中执行",
     "expectedOutput": "(7, [\"正在注册用户: Haskell\", \"注册成功，ID = 7\"])",
-    "relatedChapterIds": [8, 9, 12, 13],
+    "relatedChapterIds": [
+      8,
+      9,
+      12,
+      13
+    ],
     "keyTakeaways": [
       "在 Tagless Final 中，类型约束就是能力清单：看不见 MonadRepo 就绝对不可能动数据库。",
       "相比 Free Monad，Tagless Final 不需要每次构造与解释中间 AST，GHC 可通过特化内联获得接近手写代码的零开销性能。",
@@ -160,7 +190,12 @@
     "idiomaticCode": "-- Van Laarhoven Lens：标准函数复合 (.) 即可穿透任意层深\ntype Lens' s a = forall f. Functor f => (a -> f a) -> s -> f s\n\nview :: Lens' s a -> s -> a\nview l = getConst . l Const\n\nover :: Lens' s a -> (a -> a) -> s -> s\nover l f = runIdentity . l (Identity . f)\n\n-- 组合聚焦：company & manager . address . zipCode .~ \"200000\"",
     "ghciDemo": "over (_1 . _2) (+ 10) ((1, 2), 3)",
     "expectedOutput": "((1, 12), 3)",
-    "relatedChapterIds": [6, 8, 11, 14],
+    "relatedChapterIds": [
+      6,
+      8,
+      11,
+      14
+    ],
     "keyTakeaways": [
       "Lens 对标乘积类型（Product / 记录字段），Prism 对标和类型（Sum / 构造子分支），Traversal 可同时聚焦零或多个目标。",
       "与 Zipper 不同，Lens 不需要在数据结构中维护显式位置游标，而是把“聚焦路径”本身变成可复用、可组合的一等纯函数。",
@@ -178,14 +213,19 @@
     "problemStatement": "在传统业务对象中，订单或连接状态常用多个独立字段平铺：isPaid :: Bool、trackingNo :: Maybe String、cancelReason :: Maybe String。三个字段组合出大量毫无意义的非法状态（例如既已取消又有运单号，或未支付却带退款时间戳），每次新增状态都要全项目翻找 if/else 分支。",
     "solutionExplanation": "将每个合法阶段定义为和类型（Sum Type）的独立构造子，并仅在该构造子下挂载属于该阶段的数据：PendingOrder Amount | PaidOrder Amount TxId | ShippedOrder TxId TrackingNo | CancelledOrder Reason。状态转移函数 transition :: Order -> Event -> Either TransitionError Order 在开启 -Wincomplete-patterns 后，只要你增加一个新状态或新事件，GHC 会立刻精确指出所有尚未处理的匹配分支，把“遗漏状态”消灭在编译之前。",
     "antiPatternCode": "-- 反模式：布尔标志 + 多个 Maybe 平铺，存在海量非法状态组合\ndata OrderBad = OrderBad\n  { paid         :: Bool\n  , shipped      :: Bool\n  , trackingNo   :: Maybe String  -- 未发货时可能误填\n  , cancelReason :: Maybe String  -- 已发货时仍可能非空\n  }",
-    "idiomaticCode": "-- 规范写法：每个状态只携带该阶段必然存在的精确负载\ndata Order\n  = Pending   { amount :: Int }\n  | Paid      { amount :: Int, txId :: String }\n  | Shipped   { txId :: String, tracking :: String }\n  | Cancelled { reason :: String }\n  deriving (Eq, Show)\n\ndata OrderEvent = Pay String | Ship String | Cancel String\n\nstepOrder :: Order -> OrderEvent -> Either String Order\nstepOrder (Pending amt) (Pay tx)      = Right (Paid amt tx)\nstepOrder (Paid _ tx)   (Ship trk)    = Right (Shipped tx trk)\nstepOrder (Pending _)   (Cancel why)  = Right (Cancelled why)\nstepOrder cur           _             = Left (\"非法状态迁移: \" ++ show cur)",
+    "idiomaticCode": "-- 规范写法：多字段状态拆成独立 record 类型，彻底消除 -Wpartial-fields 偏函数隐患\ndata PaidInfo = PaidInfo\n  { paidAmount :: Int\n  , paidTxId   :: String\n  } deriving (Eq, Show)\n\ndata ShippedInfo = ShippedInfo\n  { shippedTxId :: String\n  , trackingNo  :: String\n  } deriving (Eq, Show)\n\ndata Order\n  = Pending   Int\n  | Paid      PaidInfo\n  | Shipped   ShippedInfo\n  | Cancelled String\n  deriving (Eq, Show)\n\ndata OrderEvent = Pay String | Ship String | Cancel String\n\nstepOrder :: Order -> OrderEvent -> Either String Order\nstepOrder (Pending amt) (Pay tx)       = Right (Paid (PaidInfo amt tx))\nstepOrder (Paid info)   (Ship trk)     = Right (Shipped (ShippedInfo (paidTxId info) trk))\nstepOrder (Pending _)   (Cancel why)   = Right (Cancelled why)\nstepOrder cur           _              = Left (\"非法状态迁移: \" ++ show cur)",
     "ghciDemo": "stepOrder (Pending 199) (Pay \"TX-88\") >>= (`stepOrder` Ship \"SF-1024\")",
-    "expectedOutput": "Right (Shipped {txId = \"TX-88\", tracking = \"SF-1024\"})",
-    "relatedChapterIds": [4, 8, 12],
+    "expectedOutput": "Right (Shipped (ShippedInfo {shippedTxId = \"TX-88\", trackingNo = \"SF-1024\"}))",
+    "relatedChapterIds": [
+      4,
+      8,
+      12
+    ],
     "keyTakeaways": [
       "用和类型的构造子隔离不同阶段的数据，使“非法状态在内存中根本无法被构造出来”。",
       "代数基数直觉：把乘积（3 个 Maybe × 2 个 Bool）改写为和类型，状态空间从笛卡尔积骤减为精确并集。",
-      "开启 -Wall / -Wincomplete-patterns 后，编译器成为全自动的状态转移表完备性验证器。"
+      "开启 -Wall / -Wincomplete-patterns 后，编译器成为全自动的状态转移表完备性验证器。",
+      "绝不在多构造子和类型（Sum Type）中直接混用部分记录字段，拆出独立 Payload 记录类型即可满足 GHC -Wpartial-fields 零偏函数安全要求。"
     ]
   },
   {
@@ -202,7 +242,12 @@
     "idiomaticCode": "{-# LANGUAGE DeriveFunctor #-}\n-- 1. 抽出非递归的基底函子（r 代表已经算好的子节点结果槽位）\ndata ExprF r = LitF Int | AddF r r | MulF r r deriving (Show, Functor)\n\n-- 2. 用 Fix 不动点重新打结得到任意深度的表达式树\nnewtype Fix f = Fix { unFix :: f (Fix f) }\n\n-- 3. 通用折叠（Catamorphism）：单层代数规则自动推广到整棵树\ncata :: Functor f => (f a -> a) -> Fix f -> a\ncata alg = alg . fmap (cata alg) . unFix\n\nevalAlg :: ExprF Int -> Int\nevalAlg (LitF n)   = n\nevalAlg (AddF l r) = l + r\nevalAlg (MulF l r) = l * r",
     "ghciDemo": "cata evalAlg (Fix (MulF (Fix (LitF 3)) (Fix (AddF (Fix (LitF 2)) (Fix (LitF 4))))))",
     "expectedOutput": "18",
-    "relatedChapterIds": [5, 6, 8, 11],
+    "relatedChapterIds": [
+      5,
+      6,
+      8,
+      11
+    ],
     "keyTakeaways": [
       "列表的 foldr 本质上就是 ListF 基底函子的 catamorphism，而 unfoldr 正是其对偶 anamorphism。",
       "把“做什么（Algebra f a -> a）”与“怎么递归（cata）”分离，让编译器优化（如 hylo = cata . ana 消除中间树）变得水到渠成。",
@@ -223,7 +268,11 @@
     "idiomaticCode": "import Control.Concurrent.STM\n\nwithdraw :: TVar Int -> Int -> STM ()\nwithdraw acc amt = do\n  bal <- readTVar acc\n  if bal < amt\n    then retry                      -- 余额不足时自动挂起，等待 TVar 变更后唤醒\n    else writeTVar acc (bal - amt)\n\ndeposit :: TVar Int -> Int -> STM ()\ndeposit acc amt = modifyTVar' acc (+ amt)\n\n-- 无缝组合两个 STM 动作，由 atomically 保证全局 ACID 原子性与无死锁\ntransfer :: TVar Int -> TVar Int -> Int -> IO ()\ntransfer from to amt = atomically $ do\n  withdraw from amt\n  deposit  to   amt",
     "ghciDemo": "do { a <- newTVarIO 100; b <- newTVarIO 50; transfer a b 30; atomically ((,) <$> readTVar a <*> readTVar b) }",
     "expectedOutput": "(70, 80)",
-    "relatedChapterIds": [9, 12, 13],
+    "relatedChapterIds": [
+      9,
+      12,
+      13
+    ],
     "keyTakeaways": [
       "类型系统禁止在 STM 内执行任意 IO，这正是乐观并发事务能够安全回滚与自动重试的数学保障。",
       "STM 事务天然具备可组合性：任意两个 STM 动作通过 (>>=) 或 orElse 拼接后仍是单个原子事务，零死锁风险。",
@@ -241,14 +290,19 @@
     "problemStatement": "传统的示例单元测试（Example-Based Testing）高度依赖开发者的想象力，很容易只覆盖“正常路径”而遗漏空列表、负数、重复元素、Unicode 代理对或极端嵌套树等隐蔽边界条件。",
     "solutionExplanation": "在 Haskell 中，纯函数的引用透明性使性质驱动测试（QuickCheck / Hedgehog）发挥出最大威力：你只需编写带全称量词直觉的属性函数（如 prop_reverseInvolutive xs = reverse (reverse xs) == xs，或验证编码/解码互逆 prop_roundTrip x = decode (encode x) == Right x，或直接验证 Functor/Monoid 定律）。QuickCheck 会基于 Arbitrary 类型类自动随机生成海量结构化测试数据；一旦发现反例，还能通过 shrink 算法自动将其精简为最小、最直观的失败输入（例如从 40 个元素的乱序列表缩小到 [1, 0]）。",
     "antiPatternCode": "-- 反模式：仅凭手工列举 3 组“顺手想到”的样例，容易漏掉负数/重复/空表边界\ntestSortBad :: Bool\ntestSortBad =\n  mySort [3, 1, 2] == [1, 2, 3]\n  && mySort [5, 4] == [4, 5]\n  && mySort []     == []",
-    "idiomaticCode": "-- 性质驱动测试：直接刻画排序与反转的普遍代数不变量\nprop_reverseInvolutive :: [Int] -> Bool\nprop_reverseInvolutive xs = reverse (reverse xs) == xs\n\nprop_sortIdempotent :: [Int] -> Bool\nprop_sortIdempotent xs = sort (sort xs) == sort xs\n\nprop_sortPreservesLength :: [Int] -> Bool\nprop_sortPreservesLength xs = length (sort xs) == length xs\n\nprop_monoidAssoc :: String -> String -> String -> Bool\nprop_monoidAssoc x y z = (x <> y) <> z == x <> (y <> z)",
+    "idiomaticCode": "import Data.List (sort)\n\n-- 性质驱动测试：组合多条正交不变量，防止恒等函数 id 蒙混过关\nisOrdered :: Ord a => [a] -> Bool\nisOrdered xs = and (zipWith (<=) xs (drop 1 xs))\n\nprop_sortOrdered :: [Int] -> Bool\nprop_sortOrdered xs = isOrdered (sort xs)\n\nprop_sortIdempotent :: [Int] -> Bool\nprop_sortIdempotent xs = sort (sort xs) == sort xs\n\nprop_sortPreservesLength :: [Int] -> Bool\nprop_sortPreservesLength xs = length (sort xs) == length xs\n\nprop_reverseInvolutive :: [Int] -> Bool\nprop_reverseInvolutive xs = reverse (reverse xs) == xs\n\nprop_monoidAssoc :: String -> String -> String -> Bool\nprop_monoidAssoc x y z = (x <> y) <> z == x <> (y <> z)",
     "ghciDemo": "quickCheck prop_reverseInvolutive",
     "expectedOutput": "+++ OK, passed 100 tests.",
-    "relatedChapterIds": [1, 3, 11],
+    "relatedChapterIds": [
+      1,
+      3,
+      11
+    ],
     "keyTakeaways": [
       "三大最实用的工程性质模板：往返互逆（decode . encode == id）、幂等性（f . f == f）以及参考实现对照（fastImpl x == naiveImpl x）。",
       "Haskell 的 Typeclass 定律（Eq、Ord、Monoid、Functor、Monad）本身就是现成的 QuickCheck 性质规格说明书。",
-      "反例自动收缩（Shrinking）能在发现 Bug 后瞬间把庞大随机输入压缩成最小复现样例，大幅缩短定位时间。"
+      "反例自动收缩（Shrinking）能在发现 Bug 后瞬间把庞大随机输入压缩成最小复现样例，大幅缩短定位时间。",
+      "单靠“幂等 + 保长”连恒等函数 id 都能通过测试，刻画排序必须同时检验有序性（isOrdered）与元素多重集守恒。"
     ]
   }
 ]
