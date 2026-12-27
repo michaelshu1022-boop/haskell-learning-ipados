@@ -1,5 +1,344 @@
 [
   {
+    "id": 0,
+    "slug": "toolchain-ghci-errors",
+    "partNumber": "第 00 章",
+    "lyahTitle": "Onboarding: Toolchain, GHCi & Reading GHC Errors",
+    "title": "环境起手式：GHCup、GHCi 与读懂 GHC 类型报错",
+    "subtitle": "参考 Effective Haskell / HPFFP / CIS 194 · 先建立快速反馈闭环，把编译器变成最好的结对搭档",
+    "stage": "onboarding",
+    "stageLabel": "第零阶段 · 环境与排错起手式",
+    "difficulty": "入门",
+    "readingMinutes": 15,
+    "summary": "在直接扎进纯函数、惰性求值与类型系统之前，先把现代 Haskell 的反馈循环打通：用 GHCup 装好 GHC 9.x、Cabal 与 HLS，熟练掌握 GHCi 的 :t / :i / :k / :r 探索四件套，学会用 Typed Holes (_) 让编译器反推代码，并能冷静读懂新手最常遇到的 5 类 GHC 报错。",
+    "epigraph": {
+      "quote": "A GHC type error is not a scolding; it is a formal conversation with your most patient pair programmer.",
+      "source": "现代 Haskell 工程实践（参考 Effective Haskell & HPFFP）"
+    },
+    "learningGoals": [
+      "了解 GHCup 一站式工具链（GHC、Cabal、HLS）以及 Haskell2010 / GHC2021 / GHC2024 语言版本差异",
+      "熟练使用 GHCi 四件套命令（:t、:i、:k、:l / :r）交互式查类型、查优先级、热加载源码",
+      "掌握 Typed Holes（_）开发法，借助编译器反推未知表达式的精确类型",
+      "能一眼定位并修复 5 类最高频 GHC 报错（类型不匹配、缺 Typeclass 实例、歧义类型变量、缩进排版错误、大小写作用域错误）"
+    ],
+    "relatedReduction": null,
+    "hackageRefs": [
+      "prelude-map",
+      "prelude-filter",
+      "prelude-compose",
+      "prelude-apply"
+    ],
+    "sections": [
+      {
+        "id": "ch00-ghcup-and-editions",
+        "heading": "一、现代 Haskell 工具链：GHCup、Cabal 与 GHC2021/GHC2024",
+        "lead": "学习 Haskell 切忌一上来在过时的环境教程里折腾数小时；现代社区已经统一使用 GHCup 管理全部工具。",
+        "content": [
+          "许多早年资料会让你下载老旧的 Haskell Platform，但在现代生态中它早已退役。今天无论 macOS、Linux 还是 Windows，官方唯一推荐的入口都是 **GHCup**（`https://www.haskell.org/ghcup/`）。通过 `ghcup tui` 可以在几分钟内同时安装四个核心组件：**GHC**（编译器，推荐 9.8 / 9.10+）、**cabal-install**（官方构建与包管理器）、**HLS**（Haskell Language Server，给 VS Code / Neovim 提供实时类型提示与补全），以及可选的 **Stack**。",
+          "另一个常让新手困惑的概念是**语言版本（Language Edition）**。Haskell 历经 `Haskell98`、`Haskell2010`、`GHC2021` 到 `GHC2024`：新版语言版本本质上是把社区验证稳定、几乎人人必开的语言扩展（例如 `NumericUnderscores`、`ImportQualifiedPost`、`BangPatterns`、`LambdaCase`）打包成默认集合。参考 *Effective Haskell* 的教学规范，本专著前 8 章示例坚持以最清晰的标准语法为主，凡用到现代扩展都会显式标注 `{-# LANGUAGE ... #-}` 与所属版本。",
+          "日常学习阶段，你只需要两种轻量工作流：做单行试验时直接终端输入 `ghci`；写多行函数文件（例如 `Main.hs`）时，在 `ghci` 中用 `:l Main.hs` 加载，修改保存后敲 `:r` 一键重载即可，完全无需每次手动重编。"
+        ],
+        "imperativeContrast": {
+          "title": "环境与交互工作流类比：Python / Rust vs 现代 Haskell",
+          "imperativeLabel": "Python / Rust 工具链对照",
+          "imperative": "# Python: pyenv + pip + python REPL\n# Rust:   rustup + cargo + rust-analyzer\n# 终端交互或运行单文件脚本",
+          "haskell": "-- Haskell 现代等价工具链：\n--   ghcup  <=> rustup / pyenv（管理编译器版本）\n--   cabal  <=> cargo / poetry（构建与依赖管理）\n--   HLS    <=> rust-analyzer（IDE 实时类型提示）\n--   ghci   <=> python REPL（交互求值 + 类型探针）",
+          "insight": "把 GHCup 类比成 Rust 的 rustup、Cabal 类比成 cargo、HLS 类比成 rust-analyzer，整个 Haskell 开发环境瞬间就不再神秘。"
+        },
+        "derivation": {
+          "title": "单文件学习的标准反馈闭环",
+          "steps": [
+            {
+              "expression": "ghci",
+              "note": "启动交互式解释器，准备快速验证表达式与类型"
+            },
+            {
+              "expression": ":l Demo.hs",
+              "note": "把本地模块加载进 GHCi 作用域，自动触发类型检查"
+            },
+            {
+              "expression": ":t myFunc",
+              "note": "核对编译器推导出的最通用多态类型是否符合预期"
+            },
+            {
+              "expression": ":r",
+              "note": "编辑器保存改动后热重载，秒级获得编译器反馈"
+            }
+          ]
+        },
+        "keyPoints": [
+          "统一用 GHCup 安装 GHC 9.x + Cabal + HLS，不要再找老旧的 Haskell Platform。",
+          "GHC2021 / GHC2024 是内置一组稳定扩展的语言版本，新项目推荐显式声明 default-language。",
+          "学习阶段保持“左编辑器 + 右 GHCi (:r)”的秒级反馈节奏。"
+        ],
+        "pitfall": {
+          "title": "把顶层模块定义直接整段粘贴进单行 GHCi",
+          "body": "在 `.hs` 源文件里可以写多行函数与缩进守卫；直接逐行粘贴到默认 GHCi 中容易因换行提前结束而报 parse error。若必须在 GHCi 中粘贴多行，请用 `:{` 和 `:}` 包裹。",
+          "wrongCode": "-- 直接在单行 GHCi 中回车拆行可能触发语法中断\nfact 0 = 1\nfact n = n * fact (n - 1)",
+          "rightCode": "-- 在 GHCi 中用 :{ 与 :} 开启多行块，或写入 .hs 后 :l 加载\n:{\nfact 0 = 1\nfact n = n * fact (n - 1)\n:}"
+        },
+        "code": {
+          "id": "ch00-ghci-workflow",
+          "title": "GHCi 起手命令与数字可读性体验",
+          "description": "在 GHCi 中开启类型自动打印、验证表达式求值与 GHC2021 默认支持的数字下划线分隔符。",
+          "code": "{-# LANGUAGE NumericUnderscores #-}\n\n-- 在 GHCi 中可运行 :set +t 让每次求值都附带类型输出\n-- >>> (1_000_000 + 234_567 :: Int, reverse \"GHCup\")",
+          "displayCode": "{-# LANGUAGE NumericUnderscores #-}\n\n-- 在 GHCi 中可运行 :set +t 让每次求值都附带类型输出\n-- >>> (1_000_000 + 234_567 :: Int, reverse \"GHCup\")",
+          "typeQuery": ":t (1_000_000 + 234_567 :: Int, reverse \"GHCup\")",
+          "expectedOutput": "(1234567,\"puCHG\")"
+        }
+      },
+      {
+        "id": "ch00-ghci-four-tools",
+        "heading": "二、GHCi 交互探索四件套：:t、:i、:k 与 :r",
+        "lead": "专业 Haskell 工程师从不死背所有标准库签名——他们每秒都在用 GHCi 的内省命令向编译器提问。",
+        "content": [
+          "如果说其他语言靠翻文档查 API，那么 Haskell 最强的自带文档就是 GHCi 本身。只需记住四个冒号命令，就能解决学习过程中 80% 的疑惑：",
+          "1. **`:t <expr>`（`:type`）**：查看任意值或表达式的类型签名（不会真正执行它！）。例如 `:t map` 返回 `(a -> b) -> [a] -> [b]`，`:t (+)` 返回 `Num a => a -> a -> a`（注意中缀运算符查类型时必须加括号）。",
+          "2. **`:i <name>`（`:info`）**：比 `:t` 更全面——它不仅显示类型，还会告诉你这个符号定义在哪个模块、**运算符结合方向与优先级**（如 `infixl 6 +`、`infixr 9 .`），以及某个类型类目前有哪些已加载实例！",
+          "3. **`:k <Type>`（`:kind`）**：查看“类型的类型”（第 8 章深入展开）。现在只需记住：具体类型（如 `Int`）的 Kind 是 `*`（新版亦写作 `Type`），而需要填一个类型参数的容器（如 `Maybe`）是 `* -> *`。",
+          "4. **`:l <file>` / `:r`（`:load` / `:reload`）**：加载源码文件并在修改后秒速重载；顺手加上 `:set -Wall` 还能在学习期就让编译器提醒你未覆盖的分支与未使用的变量。"
+        ],
+        "imperativeContrast": {
+          "title": "查 API 与运算符优先级：翻网页文档 vs GHCi 即时内省",
+          "imperativeLabel": "传统命令式查文档流程",
+          "imperative": "// 切出编辑器 -> 打开浏览器搜操作符优先级表\n// -> 翻文档看函数参数顺序与返回类型",
+          "haskell": "-- 在 GHCi 内一行直接拿到签名、定义模块与精确结合优先级：\nghci> :t ($)\n($) :: (a -> b) -> a -> b\nghci> :i ($)\ninfixr 0 $   -- 右结合，最低优先级 0",
+          "insight": "遇到看不懂优先级顺序或参数个数的陌生符号（如 <$>、>>=、$），第一时间敲 `:i (符号)` 就能看清全部真相。"
+        },
+        "derivation": {
+          "title": "用 :t 与 :i 拆解陌生表达式的 3 步法",
+          "steps": [
+            {
+              "expression": ":t map",
+              "note": "确认高阶函数签名：(a -> b) -> [a] -> [b]"
+            },
+            {
+              "expression": ":t map (+1)",
+              "note": "传入第一个参数后观察剩余签名：[Int] -> [Int]（或 Num a => [a] -> [a]）"
+            },
+            {
+              "expression": ":i (+)",
+              "note": "确认 (+) 是 infixl 6，从而明白为什么 map (+1) 需要括号包住 (+1)"
+            }
+          ]
+        },
+        "keyPoints": [
+          "查中缀运算符的类型或信息时必须套括号：`:t (+)`、`:i (.)`。",
+          "`:t` 仅做静态类型推导，不会触发求值或副作用。",
+          "养成在 GHCi 中开启 `:set -Wall` 的习惯，让编译器提前捕获隐患。"
+        ],
+        "pitfall": {
+          "title": "忘记给中缀运算符加括号导致 :t 报错",
+          "body": "在 Haskell 中，像 `+`、`.`、`++` 这样的符号默认处于中缀位置；直接写 `:t +` 会被解析器拒绝，必须套圆括号 `(+)` 将其作为普通值引用。",
+          "wrongCode": "ghci> :t ++\n<interactive>:1:1: error: parse error on input '++'",
+          "rightCode": "ghci> :t (++)\n(++) :: [a] -> [a] -> [a]"
+        },
+        "code": {
+          "id": "ch00-ghci-inspect",
+          "title": "使用 :t 观察部分应用的类型变化",
+          "description": "对照完整函数与填入一个参数后函数签名的自然缩减，提前建立读懂类型签名的直觉。",
+          "code": "-- >>> :t take\n-- >>> :t take 3\n-- >>> take 3 \"Haskell\"",
+          "displayCode": "-- >>> :t take\n-- >>> :t take 3\n-- >>> take 3 \"Haskell\"",
+          "typeQuery": ":t take 3",
+          "expectedOutput": "\"Has\""
+        }
+      },
+      {
+        "id": "ch00-typed-holes-workflow",
+        "heading": "三、把编译器当结对搭档：Typed Holes (_) 驱动开发",
+        "lead": "不知道表达式中间该填什么函数？放一个下划线 `_` 进去，GHC 会直接把答案的“类型模具”打印给你。",
+        "content": [
+          "Typed Holes（类型空洞）是现代 Haskell 最被低估的新手神器。只要在表达式中还没想清楚的位置写下一个单独的下划线 `_`（或带名字的 `_step`），GHC 编译时就会暂停并输出三项黄金信息：",
+          "1. **Found hole: `_ :: ...`**：精确告诉你这个坑里必须填入什么类型的函数或值；",
+          "2. **Relevant bindings**：列出当前作用域中已经存在的变量及其类型，方便你直接拼装；",
+          "3. **Valid hole fits**：GHC 甚至会主动扫描当前作用域和标准库，直接把能无缝塞进这个坑的候选函数名推荐给你！",
+          "这意味着在 Haskell 里写代码并不是“盲猜全写完再祈祷能跑”，而是像拼乐高一样，一边留 `_`、一边听编译器提示逐步细化。本应用左侧「类型类图谱」模块中内置了 15 道交互式 Typed Holes 推导挑战，学到第 6、8、11–13 章时系统会自动引导你逐一攻克。"
+        ],
+        "imperativeContrast": {
+          "title": "写到一半卡壳时：动态试错 vs Typed Holes 静态反推",
+          "imperativeLabel": "传统试错流程",
+          "imperative": "// 猜测一个 API 名字 -> 运行测试 -> 遇到运行时 TypeError\n// -> 打印日志排查到底是哪一步类型对不上",
+          "haskell": "-- 在卡壳处放一个空洞 _，让 GHC 直接反推缺失部件的精确类型：\nexample :: [Int] -> [Int]\nexample xs = filter _ xs\n-- GHC 诊断：\n--   Found hole: _ :: Int -> Bool\n--   Valid hole fits include: even, odd",
+          "insight": "把下划线 `_` 当作“向 GHC 提问的占位符”——只要类型模具吻合，很多时候只需按 Valid hole fits 选出最符合语义的纯函数即可。"
+        },
+        "derivation": {
+          "title": "Typed Hole 反推 `filter _ [1..6]` 的统一过程",
+          "steps": [
+            {
+              "expression": "filter :: (a -> Bool) -> [a] -> [a]",
+              "note": "查询外层函数 filter 的已知类型签名"
+            },
+            {
+              "expression": "[1..6] :: [Int]",
+              "note": "第二个实参将类型变量 a 统一为 Int"
+            },
+            {
+              "expression": "_ :: Int -> Bool",
+              "note": "由此唯一确定空洞必须是一个接收 Int 返回 Bool 的谓词（如 even、odd、(> 3)）"
+            }
+          ]
+        },
+        "keyPoints": [
+          "下划线 `_` 在模式匹配左侧表示“忽略参数”，在等号右侧表达式中则是“Typed Hole 类型空洞”。",
+          "支持命名空洞（如 `_combine`、`_pred`），可在同一函数里同时定位多处未完成逻辑。",
+          "读懂 Found hole 与 Valid hole fits 后，排错速度可提升数倍。"
+        ],
+        "pitfall": {
+          "title": "混淆模式匹配中的通配符 `_` 与表达式中的空洞 `_`",
+          "body": "在等号左边（如 `const x _ = x`），`_` 是合法的通配符模式，表示丢弃该参数；在等号右边（如 `f x = _ + 1`），`_` 是故意触发编译器诊断的 Typed Hole，生产代码提交前必须填完。",
+          "wrongCode": "-- 提交代码时遗留了未填完的空洞\nisAdult age = _ age",
+          "rightCode": "-- 根据 GHC 提示 Found hole: _ :: Int -> Bool 补全谓词\nisAdult :: Int -> Bool\nisAdult age = (>= 18) age"
+        },
+        "code": {
+          "id": "ch00-typed-hole-filled",
+          "title": "按 GHC 空洞提示补全谓词筛选",
+          "description": "根据 `filter _ [1..6]` 推导出的 `Int -> Bool` 模具，分别填入 `even` 与 `(> 3)` 验证。",
+          "code": "-- 原空洞表达式：filter _ [1..6]  ==>  Found hole: _ :: Int -> Bool\n-- >>> (filter even [1..6], filter (> 3) [1..6])",
+          "displayCode": "-- 原空洞表达式：filter _ [1..6]  ==>  Found hole: _ :: Int -> Bool\n-- >>> (filter even [1..6], filter (> 3) [1..6])",
+          "typeQuery": ":t filter even",
+          "expectedOutput": "([2,4,6],[4,5,6])"
+        }
+      },
+      {
+        "id": "ch00-reading-ghc-errors",
+        "heading": "四、新手必看：5 类最高频 GHC 编译错误逐行解剖",
+        "lead": "参考 Effective Haskell 的排错心法：GHC 报错信息虽长，但核心诊断永远藏在前三行。",
+        "content": [
+          "很多初学者被 GHC 一屏报错吓退，其实 90% 的早期报错都归属于以下 5 种固定模式，学会抓关键词就能秒解：",
+          "1. **`Couldn't match expected type 'A' with actual type 'B'`**（类型不匹配）：最常见原因有两个——**忘了给负数或子表达式加括号**（例如把 `double (x + 1)` 写成 `double x + 1`），或者把两个参数顺序写反。先盯住 `Expected` 和 `Actual` 两行对比即可。",
+          "2. **`No instance for (Num [Char])`** / **`No instance for (Show ...)`**（缺少 Typeclass 实例）：看到 `Num [Char]` 十有八九是误用 `+` 拼接字符串（Haskell 列表拼接用 `++` 或 `<>`，`+` 只给数值用）；看到 `Show` 则是自定义 `data` 忘了加 `deriving Show`。",
+          "3. **`Ambiguous type variable 'a0' arising from a use of 'read' / 'show'`**（多态类型歧义）：例如直接执行 `read \"42\"` 或 `show []`，编译器不知道你想把 `\"42\"` 解析成 `Int`、`Double` 还是 `Bool`。解决办法很简单：加上显式类型标注，如 `read \"42\" :: Int` 或 `[] :: [Int]`。",
+          "4. **`Parse error on input ...`**（缩进排版规则 Layout Rule 报错）：Haskell 用缩进界定 `do`、`let`、`where`、`case` 代码块。**切记全程使用空格缩进（推荐 2 空格），绝不混用 Tab**，并保证同一块内的语句左对齐。",
+          "5. **`Variable not in scope` / `Data constructor not in scope`**（大小写与导入报错）：Haskell 在词法层强制规定——**函数名与变量名必须小写字母开头，类型名与值构造子必须大写字母开头**；若拼写无误，检查是否遗漏顶部 `import`。"
+        ],
+        "imperativeContrast": {
+          "title": "字符串拼接与显式解析：JS 隐式强转 vs Haskell 编译期拦截",
+          "imperativeLabel": "JavaScript 静默隐式转换",
+          "imperative": "// JS 静默把数字转字符串，埋下隐蔽 Bug\n\"age: \" + 42        // => \"age: 42\"\n\"10\" - 2            // => 8\n\"10\" + 2            // => \"102\" （极其反直觉！）",
+          "haskell": "-- Haskell 拒绝一切隐式强转，编译期立刻报 No instance for (Num [Char])\n-- 必须显式表达意图：\n\"age: \" ++ show (42 :: Int)        -- => \"age: 42\"\n(read \"10\" :: Int) + 2             -- => 12",
+          "insight": "GHC 的严格不是为了刁难你，而是把其他语言在凌晨三点爆发的隐式类型 Bug，全部提前到你按下保存的那一秒。"
+        },
+        "derivation": {
+          "title": "拆解经典报错 `Couldn't match expected type 'Int' with actual type 'Int -> Int'`",
+          "steps": [
+            {
+              "expression": "double x = x + x",
+              "note": "假设已定义函数 double :: Int -> Int"
+            },
+            {
+              "expression": "double double 3",
+              "note": "函数应用左结合，被解析为 (double double) 3，把函数当成 Int 传给了 double！"
+            },
+            {
+              "expression": "double (double 3)",
+              "note": "补上括号（或写成 double $ double 3）即顺利通过并求值为 12"
+            }
+          ]
+        },
+        "keyPoints": [
+          "阅读 GHC 报错先看前 3 行：`Expected type`、`Actual type` 与报错位置行号。",
+          "看到 `Num [Char]` → 检查是否误用 `+` 拼接字符串；看到 `Ambiguous type variable` → 补 `:: 具体类型`。",
+          "函数/变量小写开头，类型/构造子大写开头；全程使用空格缩进，杜绝 Tab。"
+        ],
+        "pitfall": {
+          "title": "忘记给负数实参加括号导致被解析为减法",
+          "body": "写 `max 5 -3` 时，Haskell 会按中缀减法解析为 `(max 5) - 3`，报 `No instance for (Num (a -> a))`！负数作为函数参数时务必加括号 `max 5 (-3)`。",
+          "wrongCode": "max 5 -3   -- 被解析为 (max 5) - 3，直接类型报错！",
+          "rightCode": "max 5 (-3) -- 正确：把 -3 作为第二个参数传给 max，结果为 5"
+        },
+        "code": {
+          "id": "ch00-error-fixes-demo",
+          "title": "5 类高频报错的规范写法一次性验证",
+          "description": "演示显式字符串拼接、显式 read 类型标注、负数括号以及函数嵌套括号的正确写法。",
+          "code": "double :: Int -> Int\ndouble x = x + x\n\n-- >>> (\"age: \" ++ show (42 :: Int), (read \"10\" :: Int) + 2, max 5 (-3), double (double 3))",
+          "displayCode": "double :: Int -> Int\ndouble x = x + x\n\n-- >>> (\"age: \" ++ show (42 :: Int), (read \"10\" :: Int) + 2, max 5 (-3), double (double 3))",
+          "typeQuery": ":t double",
+          "expectedOutput": "(\"age: 42\",12,5,12)"
+        }
+      }
+    ],
+    "pitfallsSummary": [
+      {
+        "title": "在 GHCi 中查询运算符忘加括号",
+        "detail": "中缀运算符必须套圆括号后才能传给 `:t` 或 `:i`，例如 `:t (++)`、`:i ($)`。"
+      },
+      {
+        "title": "误把 `+` 当字符串拼接符",
+        "detail": "Haskell 列表/字符串拼接使用 `(++)` 或 `(<>)`，误用 `\"a\" + \"b\"` 会触发 `No instance for (Num [Char])`。"
+      },
+      {
+        "title": "多态函数结果无类型上下文导致歧义",
+        "detail": "`read \"42\"` 或 `show []` 需补显式类型注解（如 `read \"42\" :: Int`）以消除 `Ambiguous type variable`。"
+      },
+      {
+        "title": "负数作函数参数忘加括号",
+        "detail": "务必写作 `max 5 (-3)` 而非 `max 5 -3`，避免被解析为减法运算。"
+      }
+    ],
+    "takeaways": [
+      "已了解 GHCup（GHC + Cabal + HLS）与 GHCi 交互热重载（`:l` / `:r`）工作流",
+      "会用 `:t`、`:i`、`:k` 随时向 GHC 查询签名、结合优先级与种类",
+      "理解如何使用 Typed Holes（`_`）让编译器协助推导缺失代码",
+      "能识别并快速修复 5 类最常见的 GHC 编译错误"
+    ],
+    "nextChapterPreview": "工具链与排错心法已就绪！第 01 章正式进入 Haskell 的思维内核：什么是纯函数与引用透明性、为什么惰性求值能优雅驾驭无限数据流，以及如何用纯数据管道替代命令式循环。",
+    "quizzes": [
+      {
+        "id": "ch00-q1",
+        "question": "在 GHCi 中想查看中缀拼接运算符 `++` 的类型签名以及结合优先级，最恰当的命令是？",
+        "options": [
+          ":t ++",
+          ":i (++)",
+          ":k ++",
+          "typeof (++)"
+        ],
+        "correctIndex": 1,
+        "hint": "回忆哪个命令能同时展示类型签名与 infixr/infixl 优先级，以及中缀符号需要什么语法包裹。",
+        "explanation": "查询中缀运算符必须套圆括号 `(++)`，且 `:i`（`:info`）能同时给出类型签名、定义模块与优先级 `infixr 5 ++`。"
+      },
+      {
+        "id": "ch00-q2",
+        "question": "你在 GHCi 中输入 `\"score: \" + 100` 后，GHC 报错 `No instance for (Num [Char])`，根本原因与正确改法是？",
+        "options": [
+          "因为 100 太大超出 Int 范围，应改为 Integer",
+          "因为 (+) 只用于数值相加而字符串是 [Char]，应改为 \"score: \" ++ show 100",
+          "因为 Haskell 不支持字符串字面量，必须开启 OverloadedStrings",
+          "因为双引号只能表示单个字符，应改为单引号"
+        ],
+        "correctIndex": 1,
+        "hint": "Haskell 禁止隐式类型转换，且字符串拼接不使用 `+`。",
+        "explanation": "`(+)` 要求两侧都是 `Num` 数值实例；字符串是 `[Char]` 列表，拼接必须用 `(++)` 并先用 `show` 把数字转为字符串：`\"score: \" ++ show (100 :: Int)`。"
+      },
+      {
+        "id": "ch00-q3",
+        "question": "在 GHCi 中直接输入 `read \"42\"` 触发 `Ambiguous type variable 'a0' arising from a use of 'read'`，为什么？",
+        "options": [
+          "因为 \"42\" 不是合法的数字字符串",
+          "因为 read 是多态函数 Read a => String -> a，上下文未指明目标类型，补成 read \"42\" :: Int 即可",
+          "因为 read 不在默认 Prelude 中，需要 import Data.Read",
+          "因为 GHCi 禁止读取任何字符串"
+        ],
+        "correctIndex": 1,
+        "hint": "思考 `read :: Read a => String -> a` 返回的 `a` 可以是 `Int`、`Double`、`Integer` 等多种类型。",
+        "explanation": "`read` 仅靠输入字符串无法确定调用者想要 `Int`、`Double` 还是其他 `Read` 实例，加上显式类型标注 `read \"42\" :: Int` 即可消除歧义。"
+      }
+    ],
+    "exercises": [
+      {
+        "prompt": "修复下面这行包含 3 处经典新手错误的表达式，使其在 GHCi 中正确输出 `\"total=15\"`：\n`\"total=\" + show (max 10 -5 + read \"5\")`",
+        "hint": "逐一检查：字符串拼接符、负数 `-5` 的括号、`read \"5\"` 的类型上下文（以及 `max` 的优先级高于 `+`）。",
+        "solution": "\"total=\" ++ show (max 10 (-5) + (read \"5\" :: Int))",
+        "expectedOutput": "\"total=15\""
+      },
+      {
+        "prompt": "利用 Typed Hole 思维推导表达式 `map _ [\"hi\", \"haskell\"] :: [Int]` 中空洞 `_` 的类型，并填入标准库函数计算每个字符串的长度。",
+        "hint": "`map :: (a -> b) -> [a] -> [b]`，此处 `a ~ String`、`b ~ Int`，因此空洞类型为 `String -> Int`。",
+        "solution": "-- Found hole: _ :: String -> Int\n-- >>> map length [\"hi\", \"haskell\"]",
+        "expectedOutput": "[2,7]"
+      }
+    ]
+  },
+  {
     "id": 1,
     "slug": "intro-to-haskell",
     "partNumber": "第 01 章",
@@ -4731,7 +5070,7 @@
       "理解 List Zipper ([a], [a]) 左侧逆序栈的设计原理，知道为什么前进、后退、插删均为 O(1) 以及还原时为何必须 reverse。",
       "能将 Zipper 推广到多叉树（如文件系统 FSCrumb 存父名与左右兄弟列表），并用 Maybe Monad 与 (>>=) 将偏函数导航升级为全函数防越界管道。"
     ],
-    "nextChapterPreview": "至此你已完成全书 14 章从惰性求值、类型类、Monad 到不可变数据结构的主线学习。接下来建议转入站内的 H-99 九十九题按分类刷题巩固，再尝试用 Cabal/Stack 编写命令行工具、解析器（Megaparsec）或状态机项目，把纯函数抽象落到真实工程中。",
+    "nextChapterPreview": "你已经走完了 LYAH 14 章的全部函数式思维训练！最后一站第 15 章将带你跨越“学会语法”到“工程交付”的桥梁：用 Cabal、Data.Text、防 XSS 的 ADT/Smart Constructor、ReaderT Env IO 与 QuickCheck，从 0 搭起一个真实可维护的静态文档生成器。",
     "quizzes": [
       {
         "id": "ch14-q1",
@@ -4793,6 +5132,414 @@
         "hint": "确保 goLeft 与 goRight 对 Empty 返回 Nothing，再使用 >>= 连接。",
         "solution": "当右子树的左节点存在时返回 Just (focus, breadcrumbs)；若中途遇到 Empty 则立刻短路返回 Nothing。",
         "isConceptual": true
+      }
+    ]
+  },
+  {
+    "id": 15,
+    "slug": "modern-engineering-blog-generator",
+    "partNumber": "第 15 章",
+    "lyahTitle": "Modern Engineering: Building a Static Doc Generator",
+    "title": "现代工程实战：从 0 构建静态文档生成器",
+    "subtitle": "融合 Learn Haskell by Building a Blog Generator / Haskell in Depth / Production Haskell · 从“学会语法”跨越到“交付真实项目”",
+    "stage": "engineering",
+    "stageLabel": "第五阶段 · 现代工程落地",
+    "difficulty": "进阶",
+    "readingMinutes": 28,
+    "summary": "前 14 章打通了纯函数、ADT 与 Monad 思维，本章带你跨越从“Haskell 学生”到“Haskell 工程师”的最后一公里：以一个迷你静态文档/博客生成器（hs-docgen）贯穿全章，依次落地 Cabal 工程拆分、Text 生产字符串、防 XSS 的 ADT/Smart Constructor 封装、Either + ReaderT Env IO 架构、QuickCheck 属性测试与运行时空间泄漏排查。",
+    "epigraph": {
+      "quote": "Write most of your application as a pure, well-typed library, and keep Main.hs as a thin, boring executable shell.",
+      "source": "现代 Haskell 工程共识（Learn Haskell by Building a Blog Generator & Production Haskell）"
+    },
+    "learningGoals": [
+      "掌握现代 Cabal 工程结构：将 95% 纯业务逻辑放进 library，仅将 CLI 与 IO 入口放进 executable，并开启工程级告警开关",
+      "学会用 Data.Text / ByteString 与 OverloadedStrings 替代教学用 String，理解两者在内存与性能上的数量级差异",
+      "用 ADT 建模轻量 Markdown AST，并通过不导出构造子与字段选择器的 Html 封装在编译期杜绝 XSS 未转义漏洞",
+      "掌握工业界标配的 Either 领域错误 + ReaderT Env IO 依赖注入骨架，区分业务失败与 IO 异常",
+      "能够编写针对转义与解析不变量的 QuickCheck 属性测试，并掌握 GHC Profiling（+RTS -hy -s）排查 Thunk 空间泄漏的清单"
+    ],
+    "relatedReduction": null,
+    "hackageRefs": [
+      "foldable-foldl-strict",
+      "either-combinator",
+      "traversable-traverse",
+      "trans-reader",
+      "monadio-liftio",
+      "stm-atomically"
+    ],
+    "sections": [
+      {
+        "id": "ch15-cabal-project-layout",
+        "heading": "一、用 Cabal 拆分 library 纯核心与 executable 薄外壳",
+        "lead": "参考 Learn Haskell by Building a Blog Generator：真实工程绝不把几百行代码堆在一个 Main.hs 里。",
+        "content": [
+          "从练习题迈向工程项目的第一步，是用 `cabal init` 建立清晰的包描述文件（`hs-docgen.cabal`），并遵循一条黄金架构法则：**把几乎所有纯函数逻辑写进 `library`（`src/DocGen/...`），只让 `executable`（`app/Main.hs`）做命令行解析与文件读写。**",
+          "这样拆分带来三大立竿见影的工程收益：第一，测试套件（`test-suite`）可以直接 `import` 你的 `library` 模块，无需启动子进程即可对纯核心做毫秒级单测；第二，模块导出列表天然构成 API 封装边界；第三，`cabal repl` 可以直接加载整个工程及第三方依赖（如 `text`、`containers`），在 GHCi 里交互式调试任意内部函数。",
+          "同时，生产项目务必在 `.cabal` 的 `ghc-options` 中开启严格告警集：**`-Wall -Wcompat -Wpartial-fields -Wincomplete-uni-patterns`**。其中 `-Wpartial-fields` 会在你无意间给和类型写部分记录字段时直接亮红灯，`-Wincomplete-uni-patterns` 则会拦截 `let (x:xs) = ...` 这类不安全的局部模式解构。"
+        ],
+        "imperativeContrast": {
+          "title": "项目组织：单体脚本 vs Library/Executable 严格分层",
+          "imperativeLabel": "常见脚本写法（难测、强耦合）",
+          "imperative": "-- Main.hs 把参数解析、读文件、Markdown 解析、HTML 拼装全揉在 IO 里\nmain = do\n  content <- readFile \"post.md\"\n  writeFile \"post.html\" (\"<h1>\" ++ content ++ \"</h1>\")",
+          "haskell": "-- 生产分层（hs-docgen.cabal）：\n--   src/DocGen/Markup.hs   -- 纯 Markdown AST 解析\n--   src/DocGen/Html.hs     -- 封装防 XSS 的 Html 模块\n--   src/DocGen/Convert.hs  -- 纯转换管道 Markup -> Html\n--   app/Main.hs            -- 薄 IO 壳：仅负责读写文件与调用 DocGen.Convert\n--   test/Spec.hs           -- 直接导入 library 运行 QuickCheck 性质测试",
+          "insight": "把 `library` 和 `executable` 拆开后，你的核心业务模块里甚至不需要出现一行 `IO`，测试与重构成本直降一个数量级。"
+        },
+        "derivation": {
+          "title": "现代 Cabal 日常开发四步工作流",
+          "steps": [
+            {
+              "expression": "cabal build --ghc-options=\"-Wall -Wpartial-fields\"",
+              "note": "编译库与可执行文件，用严格告警守住代码质量"
+            },
+            {
+              "expression": "cabal repl lib:hs-docgen",
+              "note": "在项目上下文中启动 GHCi，直接交互试验库内函数"
+            },
+            {
+              "expression": "cabal test",
+              "note": "运行 Hspec / QuickCheck 自动化测试套件"
+            },
+            {
+              "expression": "cabal run hs-docgen -- --input docs/ --output dist/",
+              "note": "传递命令行参数运行最终产物"
+            }
+          ]
+        },
+        "keyPoints": [
+          "始终将纯核心置于 `library`，把 `executable` 压薄到只负责装配与 IO 边界。",
+          "标配开启 `-Wall -Wcompat -Wpartial-fields -Wincomplete-uni-patterns`。",
+          "使用 `default-language: GHC2021`（或 `GHC2024`）统一团队语言基线。"
+        ],
+        "pitfall": {
+          "title": "把所有依赖和源码直接塞进 `executable` 导致测试无法导入",
+          "body": "在 Cabal 中，`test-suite` 只能依赖 `library`，不能导入 `executable` 的私有模块。一开始就拆出 `library` 只需多写 6 行 `.cabal` 配置，却能省去后期大重构。",
+          "wrongCode": "executable hs-docgen\n  main-is: Main.hs\n  other-modules: Markup, Html  -- test-suite 无法直接复用！",
+          "rightCode": "library\n  exposed-modules: DocGen.Markup, DocGen.Html, DocGen.Convert\n  default-language: GHC2021\n  ghc-options: -Wall -Wpartial-fields\n\nexecutable hs-docgen\n  main-is: Main.hs\n  build-depends: base, hs-docgen"
+        },
+        "code": {
+          "id": "ch15-cabal-skeleton",
+          "title": "生产级纯核心模块与薄入口演示",
+          "description": "用清晰的纯函数管道分离“标题解析”与“渲染”，体现 library 核心零 IO 耦合的设计。",
+          "code": "-- 模拟 src/DocGen/Convert.hs 纯核心（零 IO）\nrenderTitle :: String -> String\nrenderTitle raw = \"<h1>\" ++ raw ++ \"</h1>\"\n\nprocessDoc :: String -> String\nprocessDoc = unlines . map renderTitle . filter (not . null) . lines\n\n-- >>> processDoc \"Haskell Engineering\\n\\nCabal Best Practices\\n\"",
+          "displayCode": "-- 模拟 src/DocGen/Convert.hs 纯核心（零 IO）\nrenderTitle :: String -> String\nrenderTitle raw = \"<h1>\" ++ raw ++ \"</h1>\"\n\nprocessDoc :: String -> String\nprocessDoc = unlines . map renderTitle . filter (not . null) . lines\n\n-- >>> processDoc \"Haskell Engineering\\n\\nCabal Best Practices\\n\"",
+          "typeQuery": ":t processDoc",
+          "expectedOutput": "\"<h1>Haskell Engineering</h1>\\n<h1>Cabal Best Practices</h1>\\n\""
+        }
+      },
+      {
+        "id": "ch15-text-and-containers",
+        "heading": "二、告别教学 String：Data.Text、ByteString 与 Map.Strict",
+        "lead": "参考 Haskell in Depth：教学书里到处都是 String，但真正上线服务必须用 Text 与 ByteString。",
+        "content": [
+          "前 14 章为了让你聚焦语言核心概念，沿用了 `Prelude` 默认的 `String`（即 `[Char]` 单向链表）。在 64 位 GHC 上，链表里**每一个字符都要消耗约 24–40 字节的堆节点与指针开销**；处理几百 MB 文本或高并发 HTTP 请求时，`String` 会迅速带来巨量 GC 压力。",
+          "现代 Haskell 工程对文本与字节流有极其清晰的选型标准：",
+          "- **`Data.Text`（`text` 包）**：面向人类可读的 Unicode 文本（JSON 字段、HTML、Markdown、日志）。自 `text-2.0` 起底层直接采用**紧凑 UTF-8 字节数组**，内存占用缩小一个数量级，且支持流融合；开启 `{-# LANGUAGE OverloadedStrings #-}` 后，双引号字面量可直接作为 `Text` 使用。",
+          "- **`Data.ByteString`（`bytestring` 包）**：面向原始二进制字节（网络套接字、文件压缩、加密哈希、原始 UTF-8 HTTP Body）。",
+          "- **`Data.Map.Strict` / `Data.IntMap.Strict`（`containers` 包）**：替代关联列表 `[(k, v)]`，不仅查询从 O(n) 降到 O(log n)，而且在值槽位强制 WHNF，防止 `M.insertWith (+)` 在高频聚合时累积巨型 Thunk 链。"
+        ],
+        "imperativeContrast": {
+          "title": "高频词频统计：教学 String 关联列表 vs Text + Map.Strict",
+          "imperativeLabel": "教学写法（O(n²) + 链表开销）",
+          "imperative": "-- String 是 [Char] 链表，lookup 关联列表 O(n)\n-- 高频累加还容易在惰性 Map 里堆积未求值 Thunk",
+          "haskell": "{-# LANGUAGE OverloadedStrings #-}\nimport Data.Text (Text)\nimport qualified Data.Text as T\nimport qualified Data.Map.Strict as M\nimport Data.List (foldl')\n\nwordFreq :: Text -> M.Map Text Int\nwordFreq = foldl' (\\acc w -> M.insertWith (+) w 1 acc) M.empty . T.words . T.toLower",
+          "insight": "只用 10 行不到，就同时避开了 String 链表内存爆炸、关联列表 O(n) 退化、惰性 foldl 栈溢出与惰性 Map 值位 Thunk 泄漏四大生产陷阱。"
+        },
+        "derivation": {
+          "title": "生产容器选型速查决策链",
+          "steps": [
+            {
+              "expression": "人类可读文本 / Unicode?",
+              "note": "选 Data.Text（配合 OverloadedStrings，默认用 Strict 版）"
+            },
+            {
+              "expression": "原始字节 / 网络报文 / 磁盘二进制?",
+              "note": "选 Data.ByteString（大流式处理选 Lazy ByteString 或 streaming/conduit）"
+            },
+            {
+              "expression": "键值映射 / 集合去重?",
+              "note": "选 Data.Map.Strict / Data.HashMap.Strict / Data.Set"
+            }
+          ]
+        },
+        "keyPoints": [
+          "`String` 仅适合教学示例与极短配置文件路径，真实业务文本一律首选 `Data.Text`。",
+          "始终 `import qualified Data.Text as T` 与 `import qualified Data.Map.Strict as M`，避免遮蔽 `Prelude` 函数。",
+          "`OverloadedStrings` 让 `\"hello\"` 通过 `IsString` 类型类自动适配 `Text` 与 `ByteString`。"
+        ],
+        "pitfall": {
+          "title": "误导导入 `Data.Map`（默认惰性）执行高频计数",
+          "body": "`import qualified Data.Map as M` 默认指向 `Data.Map.Lazy`！用 `M.insertWith (+) k 1 acc` 处理百万条日志时，每个键对应的 value 会堆满 `((1+1)+1)+...` 的 Thunk。计数与聚合场景务必显式导入 `Data.Map.Strict`。",
+          "wrongCode": "import qualified Data.Map as M  -- 默认是 Lazy Map，值槽位会堆积 Thunk！",
+          "rightCode": "import qualified Data.Map.Strict as M  -- 写入即强制 value 到 WHNF"
+        },
+        "code": {
+          "id": "ch15-strict-freq-demo",
+          "title": "使用严格左折叠与 Map.Strict 统计文档词频",
+          "description": "展示 `foldl'` 配合 `Data.Map.Strict` 与 `Data.Char.toLower` 的严格词频统计（在仅含 `base` + `containers` 环境下可直接运行）。",
+          "code": "import Data.Char (toLower)\nimport Data.List (foldl')\nimport qualified Data.Map.Strict as M\n\nwordFreq :: String -> M.Map String Int\nwordFreq = foldl' (\\acc w -> M.insertWith (+) w 1 acc) M.empty . words . map toLower\n\n-- 生产中只需把 String 换为 Data.Text，words 换为 T.words，map toLower 换为 T.toLower\n-- >>> M.toList (wordFreq \"Haskell text Text haskell strict\")",
+          "displayCode": "import Data.Char (toLower)\nimport Data.List (foldl')\nimport qualified Data.Map.Strict as M\n\nwordFreq :: String -> M.Map String Int\nwordFreq = foldl' (\\acc w -> M.insertWith (+) w 1 acc) M.empty . words . map toLower\n\n-- 生产中只需把 String 换为 Data.Text，words 换为 T.words，map toLower 换为 T.toLower\n-- >>> M.toList (wordFreq \"Haskell text Text haskell strict\")",
+          "typeQuery": ":t wordFreq",
+          "expectedOutput": "[(\"haskell\",2),(\"strict\",1),(\"text\",2)]"
+        }
+      },
+      {
+        "id": "ch15-adt-and-safe-html",
+        "heading": "三、ADT 建模 Markdown AST 与零 XSS 漏洞的 Html 封装",
+        "lead": "用类型系统把安全不变量焊死在编译期：如果未转义字符串根本无法构造出 Html 值，XSS 漏洞就从根源消失。",
+        "content": [
+          "在 *Learn Haskell by Building a Blog Generator* 中，最精彩的一课是用两层纯类型构筑文档生成器：",
+          "1. **输入层 AST（`Structure`）**：先将原始 Markdown 文本解析为清晰的代数数据类型，例如 `Heading Int String`、`Paragraph String`、`CodeBlock String`——后续不论要渲染成 HTML、PDF 还是 JSON 目录，都只需遍历这棵强类型 AST，而不再反复切割原始字符串。",
+          "2. **输出层安全封装（`Html`）**：定义 `newtype Html = Html String`，但在模块导出列表里**只导出类型名 `Html` 和智能构造子（`h1_`、`p_`、`code_`、`renderHtml`），绝不导出值构造子 `Html` 本身，也绝不导出 record field 选择器！**",
+          "因为外部代码拿到一个 `Html` 值的唯一合法途径就是调用模块提供的构造子，而所有构造子内部都强制经过 `escapeHtml` 转义 `<`、`>`、`&`、`\"`、`'`，所以编译器在静态期就数学化地保证了：**任何类型为 `Html` 的值必然是安全转义后的 HTML，不可能掺杂未过滤的 `<script>` 注入！** 同时为 `Html` 实现 `Semigroup` / `Monoid` 实例，就能用 `<>` 和 `foldMap` 像拼乐高一样组合任意复杂页面。"
+        ],
+        "imperativeContrast": {
+          "title": "防 XSS 转义：靠开发者自觉 vs 类型级不可绕过封装",
+          "imperativeLabel": "字符串拼接（漏掉一次 escape 即产生漏洞）",
+          "imperative": "// 任意开发者只要忘调一次 escapeHtml(userInput)\nconst html = `<p>${userInput}</p>`;  // 线上直接触发 XSS！",
+          "haskell": "module DocGen.Html (Html, h1_, p_, renderHtml) where\n\nnewtype Html = Html String deriving (Eq, Show)\n\nrenderHtml :: Html -> String\nrenderHtml (Html s) = s\n\ninstance Semigroup Html where\n  Html a <> Html b = Html (a <> b)\ninstance Monoid Html where\n  mempty = Html \"\"\n\np_ :: String -> Html\np_ txt = Html (\"<p>\" ++ escapeHtml txt ++ \"</p>\")",
+          "insight": "把安全策略从“写进代码规范文档祈祷没人忘”升级为“不通过 escapeHtml 根本造不出 Html 类型”，这正是“Parse, don't validate”的终极威力。"
+        },
+        "derivation": {
+          "title": "Markdown 行流 → AST → 安全 Html 的三段纯管道",
+          "steps": [
+            {
+              "expression": "parseLine \"# Hello <World>\"",
+              "note": "识别前缀 `# `，产出结构化 AST：Heading 1 \"Hello <World>\""
+            },
+            {
+              "expression": "convertStructure (Heading 1 \"Hello <World>\")",
+              "note": "调用安全构造子 h1_，自动触发 escapeHtml"
+            },
+            {
+              "expression": "renderHtml ...",
+              "note": "输出转义完备的安全片段：\"<h1>Hello &lt;World&gt;</h1>\""
+            }
+          ]
+        },
+        "keyPoints": [
+          "用独立 `Structure` ADT 表示文档语义，将“解析文法”与“目标渲染”彻底解耦。",
+          "借助 `newtype Html` + 隐藏构造子 + 不导出 record field 选择器，在类型层封死 XSS 注入路径。",
+          "给 `Html` 实现 `Semigroup` / `Monoid`，用 `foldMap convertStructure doc` 一行渲染整篇文档。"
+        ],
+        "pitfall": {
+          "title": "在 Smart Constructor 模块里不小心写成了 `module DocGen.Html (Html(..))`",
+          "body": "导出列表里的 `(..)` 会把值构造子 `Html` 一并暴露出去，让外部代码能直接写 `Html \"<script>alert(1)</script>\"` 绕过全部转义逻辑！务必只写 `(Html, h1_, p_, renderHtml)`。",
+          "wrongCode": "module DocGen.Html (Html(..), p_) where  -- (..) 暴露了裸构造子，安全防线形同虚设！",
+          "rightCode": "module DocGen.Html (Html, h1_, p_, renderHtml) where  -- 仅导出类型名与安全组合子"
+        },
+        "code": {
+          "id": "ch15-safe-html-ast",
+          "title": "迷你 Markdown AST 解析与防 XSS Html 渲染器",
+          "description": "完整串联 ADT 解析、escapeHtml 转义与 Monoid 组合，直接验证 `<script>` 标签被自动转义。",
+          "code": "data Structure = Heading Int String | Paragraph String deriving (Eq, Show)\nnewtype Html = Html String deriving (Eq, Show)\n\ninstance Semigroup Html where\n  Html a <> Html b = Html (a <> b)\ninstance Monoid Html where\n  mempty = Html \"\"\n\nrenderHtml :: Html -> String\nrenderHtml (Html s) = s\n\nescapeChar :: Char -> String\nescapeChar '<'  = \"&lt;\"\nescapeChar '>'  = \"&gt;\"\nescapeChar '&'  = \"&amp;\"\nescapeChar '\"'  = \"&quot;\"\nescapeChar c    = [c]\n\nescapeHtml :: String -> String\nescapeHtml = concatMap escapeChar\n\nh1_, p_ :: String -> Html\nh1_ s = Html (\"<h1>\" ++ escapeHtml s ++ \"</h1>\")\np_  s = Html (\"<p>\" ++ escapeHtml s ++ \"</p>\")\n\nparseLine :: String -> Structure\nparseLine ('#':' ':rest) = Heading 1 rest\nparseLine line           = Paragraph line\n\nconvert :: Structure -> Html\nconvert (Heading _ s) = h1_ s\nconvert (Paragraph s) = p_ s\n\n-- >>> renderHtml (foldMap (convert . parseLine) [\"# Guide\", \"Safe <script>\"])",
+          "displayCode": "data Structure = Heading Int String | Paragraph String deriving (Eq, Show)\nnewtype Html = Html String deriving (Eq, Show)\n\ninstance Semigroup Html where\n  Html a <> Html b = Html (a <> b)\ninstance Monoid Html where\n  mempty = Html \"\"\n\nrenderHtml :: Html -> String\nrenderHtml (Html s) = s\n\nescapeChar :: Char -> String\nescapeChar '<'  = \"&lt;\"\nescapeChar '>'  = \"&gt;\"\nescapeChar '&'  = \"&amp;\"\nescapeChar '\"'  = \"&quot;\"\nescapeChar c    = [c]\n\nescapeHtml :: String -> String\nescapeHtml = concatMap escapeChar\n\nh1_, p_ :: String -> Html\nh1_ s = Html (\"<h1>\" ++ escapeHtml s ++ \"</h1>\")\np_  s = Html (\"<p>\" ++ escapeHtml s ++ \"</p>\")\n\nparseLine :: String -> Structure\nparseLine ('#':' ':rest) = Heading 1 rest\nparseLine line           = Paragraph line\n\nconvert :: Structure -> Html\nconvert (Heading _ s) = h1_ s\nconvert (Paragraph s) = p_ s\n\n-- >>> renderHtml (foldMap (convert . parseLine) [\"# Guide\", \"Safe <script>\"])",
+          "typeQuery": ":t convert",
+          "expectedOutput": "\"<h1>Guide</h1><p>Safe &lt;script&gt;</p>\""
+        }
+      },
+      {
+        "id": "ch15-errors-and-readert",
+        "heading": "四、结构化错误边界与 ReaderT Env IO 生产骨架",
+        "lead": "参考 Production Haskell 与 Haskell in Depth：不要堆叠五六层 Monad Transformer，一层 ReaderT Env IO 就能撑起绝大多数生产服务。",
+        "content": [
+          "初学完第 13 章的 Monad Transformer 后，新手常陷入“过度堆叠”的误区，写出 `ExceptT Err (StateT S (WriterT Log (ReaderT Env IO)))` 这样又慢又难维护的深层栈。工业界（如 Matt Parsons 在 *Production Haskell* 中大力推崇的 **ReaderT Design Pattern**）总结出了远比深层堆叠更稳健的架构：",
+          "1. **只读配置与并发句柄放进 `Env`，统一走 `ReaderT Env IO`**：数据库连接池、HTTP Client、日志函数、站点标题配置全部装进不可变记录 `AppEnv`；若真有跨线程共享可变状态，把 `TVar`（STM）放进 `AppEnv` 中，既享受 `IO` 异常安全又避免 `StateT` 遇异常丢状态的坑。",
+          "2. **可预期的领域错误用强类型 `Either DomainError a`**：在纯核心层（例如解析空文档、标题层级非法、缺少必填 Frontmatter）返回显式 `Either DocError a`，让调用方在类型签名里一眼看到所有可能失败分支；只在最外层 `IO` 边界将其渲染为友好的退出码与 CLI 错误消息。",
+          "3. **用独立 `newtype App a` + `GeneralizedNewtypeDeriving` 隔离具体栈**：未来即使调整底层实现，业务函数签名也几乎无需改动。"
+        ],
+        "imperativeContrast": {
+          "title": "错误处理与依赖注入：隐式异常+全局变量 vs Either + ReaderT Env IO",
+          "imperativeLabel": "隐式全局配置与未声明异常",
+          "imperative": "// 函数签名看不出会抛什么异常，也看不出偷偷读了哪些全局配置\nString buildPage(String raw) { ... }",
+          "haskell": "data DocError = EmptyDocument | InvalidHeading Int deriving (Eq, Show)\ndata AppEnv   = AppEnv { envSiteTitle :: String, envStrictMode :: Bool }\n\n-- 纯解析：所有业务错误显式出现在返回类型 Either DocError 中\nparseDoc :: [String] -> Either DocError [Structure]\n-- 应用外壳：仅依赖只读环境 AppEnv 与 IO\nnewtype App a = App { unApp :: ReaderT AppEnv IO a }",
+          "insight": "纯核心层用 `Either DocError a` 做穷尽错误处理，应用外壳层用 `ReaderT AppEnv IO` 统一注入依赖——简单、高速、异常安全。"
+        },
+        "derivation": {
+          "title": "三层蛋糕架构（Three-Layer Haskell Cake）数据流",
+          "steps": [
+            {
+              "expression": "Layer 3 · 纯领域核心",
+              "note": "parseDoc :: [String] -> Either DocError [Structure]（100% 纯函数，无 IO）"
+            },
+            {
+              "expression": "Layer 2 · 能力接口层",
+              "note": "MonadReader AppEnv m => m ...（仅声明所需最小配置与能力）"
+            },
+            {
+              "expression": "Layer 1 · 薄 IO 编排层",
+              "note": "runReaderT app env（读取磁盘文件、执行渲染、统一打印错误与退出码）"
+            }
+          ]
+        },
+        "keyPoints": [
+          "领域内可恢复错误定义成独立和类型 `data DocError = ...` 并用 `Either DocError a` 显式传播。",
+          "后端/CLI 服务优先选择扁平的 `ReaderT Env IO`，不要把 `StateT` / `WriterT` 叠在 `IO` 外面。",
+          "保持 80%+ 代码停留在纯领域层，应用外壳层只做胶水编排。"
+        ],
+        "pitfall": {
+          "title": "把 `StateT` 或 `WriterT` 叠在 `IO` 外层遇到异步异常时丢失状态与日志",
+          "body": "在 Haskell 中，一旦底层的 `IO` 抛出异常（如文件不存在或超时），外层 `StateT` / `WriterT` 尚未返回的新状态和缓冲日志会被直接丢弃！因此凡是涉及 `IO` 的可变状态或日志，应放入 `ReaderT Env IO` 的 `TVar` / 日志回调中。",
+          "wrongCode": "type BadApp a = WriterT [String] (StateT Int IO) a  -- IO 抛异常时日志全丢！",
+          "rightCode": "data Env = Env { envLog :: String -> IO (), envCounter :: TVar Int }\ntype GoodApp a = ReaderT Env IO a  -- 异常安全且无嵌套性能损耗"
+        },
+        "code": {
+          "id": "ch15-either-domain-pipeline",
+          "title": "纯领域 Either 错误边界与环境配置注入",
+          "description": "演示强类型 `DocError` 校验空文档，并结合只读 `AppEnv` 站点标题拼装完整页面标题。",
+          "code": "data DocError = EmptyDocument | MissingTitle deriving (Eq, Show)\ndata AppEnv   = AppEnv { envSiteTitle :: String } deriving (Eq, Show)\n\nvalidateLines :: [String] -> Either DocError [String]\nvalidateLines [] = Left EmptyDocument\nvalidateLines (firstLine:rest)\n  | take 2 firstLine == \"# \" = Right (drop 2 firstLine : rest)\n  | otherwise                = Left MissingTitle\n\nbuildBanner :: AppEnv -> [String] -> Either DocError String\nbuildBanner env ls = do\n  (title:_) <- validateLines ls\n  pure (envSiteTitle env ++ \" | \" ++ title)\n\n-- >>> let env = AppEnv \"Lambda Blog\" in (buildBanner env [\"# Monads\", \"Body\"], buildBanner env [], buildBanner env [\"No heading\"])",
+          "displayCode": "data DocError = EmptyDocument | MissingTitle deriving (Eq, Show)\ndata AppEnv   = AppEnv { envSiteTitle :: String } deriving (Eq, Show)\n\nvalidateLines :: [String] -> Either DocError [String]\nvalidateLines [] = Left EmptyDocument\nvalidateLines (firstLine:rest)\n  | take 2 firstLine == \"# \" = Right (drop 2 firstLine : rest)\n  | otherwise                = Left MissingTitle\n\nbuildBanner :: AppEnv -> [String] -> Either DocError String\nbuildBanner env ls = do\n  (title:_) <- validateLines ls\n  pure (envSiteTitle env ++ \" | \" ++ title)\n\n-- >>> let env = AppEnv \"Lambda Blog\" in (buildBanner env [\"# Monads\", \"Body\"], buildBanner env [], buildBanner env [\"No heading\"])",
+          "typeQuery": ":t buildBanner",
+          "expectedOutput": "(Right \"Lambda Blog | Monads\",Left EmptyDocument,Left MissingTitle)"
+        }
+      },
+      {
+        "id": "ch15-testing-and-profiling",
+        "heading": "五、QuickCheck 性质测试与运行时 Thunk 空间泄漏排查",
+        "lead": "参考 Haskell in Depth Part 3：把正确性交给性质测试，把性能瓶颈交给 GHC Profiler 而不是凭感觉猜。",
+        "content": [
+          "当你的静态文档生成器跑通后，工程上还差最后两道保险：**自动化性质测试（Property-Based Testing）**与**运行时内存/性能体检（Profiling）**。",
+          "在测试层面，除了用 Hspec 写若干具体样例的单元测试，Haskell 最具威力的武器是 **QuickCheck**——直接声明系统必须恒成立的业务不变量，让框架随机生成数百组边界输入（空串、含 `<script>`、极端 Unicode、超长行）并自动把失败反例收缩（Shrink）到最小复现：",
+          "- 安全不变量：`prop_escapeNoRawAngle s = '<' `notElem` escapeHtml s && '>' `notElem` escapeHtml s`；",
+          "- 代数不变量：验证你手写的 `Semigroup`/`Monoid`/`Functor` 实例严格满足结合律与单位律。",
+          "在性能与内存层面，惰性求值最常见的问题是**空间泄漏（Space Leak）**——堆上悄悄累积了数百万个未求值的 Thunk。不要靠肉眼盲猜，直接使用 GHC 内置分析器三板斧：",
+          "1. 编译并运行汇总统计：`cabal run hs-docgen -- +RTS -s`，观察 `maximum residency`（峰值常驻堆）与 GC 耗时占比；",
+          "2. 开启堆剖析：`cabal run --enable-profiling hs-docgen -- +RTS -p -hy`，一眼揪出是哪一个函数或构造子在疯狂堆积 Thunk；",
+          "3. 针对性严格化：用 `foldl'` 替换 `foldl`，用 `modify'` 替换 `modify`，给长期驻留的领域记录开启 `{-# LANGUAGE StrictData #-}` 或严格字段 `!`。"
+        ],
+        "imperativeContrast": {
+          "title": "验证转义安全：3 条手工用例 vs 性质驱动不变量",
+          "imperativeLabel": "仅测几条固定样例",
+          "imperative": "assert(escapeHtml(\"<b>\") == \"&lt;b&gt;\");\n// 若某天重构漏掉 '>' 或嵌套 '&'，固定样例极易漏检",
+          "haskell": "-- QuickCheck 性质：对任意随机生成的字符串 s，转义结果绝不含裸 '<' 或 '>'\nprop_noRawAngles :: String -> Bool\nprop_noRawAngles s =\n  let out = escapeHtml s\n  in '<' `notElem` out && '>' `notElem` out",
+          "insight": "性质测试迫使你用数学语言提炼出真正的核心契约，往往在代码上线前就能帮你抓出最刁钻的边界反例。"
+        },
+        "derivation": {
+          "title": "定位并消灭空间泄漏的 4 步工程清单",
+          "steps": [
+            {
+              "expression": "+RTS -s",
+              "note": "检查峰值堆内存（maximum residency）是否随输入线性暴涨"
+            },
+            {
+              "expression": "cabal run --enable-profiling -- +RTS -p -hy",
+              "note": "生成时间热点（.prof）与按类型分布的堆剖析图（.hp）"
+            },
+            {
+              "expression": "替换 foldl -> foldl' / Map.Lazy -> Map.Strict",
+              "note": "消除累加器与容器值槽位上的未求值 Thunk 链"
+            },
+            {
+              "expression": "{-# LANGUAGE StrictData #-} / !acc",
+              "note": "对热点统计记录与尾递归累加器强制 WHNF，再跑 +RTS -s 验证内存回归 O(1)"
+            }
+          ]
+        },
+        "keyPoints": [
+          "Hspec（具体场景规格）+ QuickCheck（普遍不变量与代数定律）构成 Haskell 测试黄金组合。",
+          "性能调优前永远先用 `+RTS -s` 与 `-p -hy` 测量，拒绝过早优化与盲猜。",
+          "牢记空间泄漏四大解药：`foldl'`、`modify'`、`Data.Map.Strict` 与 `StrictData` / `BangPatterns`。"
+        ],
+        "pitfall": {
+          "title": "只测试“无害的弱性质”导致 Bug 漏网",
+          "body": "例如验证排序函数时，如果只写 `length (mySort xs) == length xs` 和 `mySort (mySort xs) == mySort xs`，连什么都不干的 `id` 函数都能 100% 通过！写性质测试时务必组合多条正交不变量（如安全性 + 保真性/可逆性）。",
+          "wrongCode": "prop_weakEscape s = length (escapeHtml s) >= length s  -- 恒返回一堆空格也能通过！",
+          "rightCode": "prop_safeAngles s = all (`notElem` escapeHtml s) \"<>\"   -- 直接验证核心安全不变量"
+        },
+        "code": {
+          "id": "ch15-property-and-strict-stats",
+          "title": "检验安全转义不变量与严格统计聚合",
+          "description": "结合 `StrictData` 思想与 `BangPatterns` 编写 O(1) 空间的文档统计器，并检验转义安全性质。",
+          "code": "{-# LANGUAGE BangPatterns #-}\n\ndata DocStats = DocStats { dsLines :: !Int, dsChars :: !Int } deriving (Eq, Show)\n\ncountStats :: [String] -> DocStats\ncountStats = go 0 0\n  where\n    go !l !c []     = DocStats l c\n    go !l !c (x:xs) = go (l + 1) (c + length x) xs\n\nescapeHtml :: String -> String\nescapeHtml = concatMap (\\c -> case c of { '<' -> \"&lt;\"; '>' -> \"&gt;\"; _ -> [c] })\n\nprop_noRawAngles :: String -> Bool\nprop_noRawAngles s = all (`notElem` escapeHtml s) \"<>\"\n\n-- >>> (countStats [\"# Title\", \"Hello\", \"<script>\"], all prop_noRawAngles [\"\", \"<b>hi</b>\", \"a < b && b > c\"])",
+          "displayCode": "{-# LANGUAGE BangPatterns #-}\n\ndata DocStats = DocStats { dsLines :: !Int, dsChars :: !Int } deriving (Eq, Show)\n\ncountStats :: [String] -> DocStats\ncountStats = go 0 0\n  where\n    go !l !c []     = DocStats l c\n    go !l !c (x:xs) = go (l + 1) (c + length x) xs\n\nescapeHtml :: String -> String\nescapeHtml = concatMap (\\c -> case c of { '<' -> \"&lt;\"; '>' -> \"&gt;\"; _ -> [c] })\n\nprop_noRawAngles :: String -> Bool\nprop_noRawAngles s = all (`notElem` escapeHtml s) \"<>\"\n\n-- >>> (countStats [\"# Title\", \"Hello\", \"<script>\"], all prop_noRawAngles [\"\", \"<b>hi</b>\", \"a < b && b > c\"])",
+          "typeQuery": ":t countStats",
+          "expectedOutput": "(DocStats {dsLines = 3, dsChars = 20},True)"
+        }
+      }
+    ],
+    "pitfallsSummary": [
+      {
+        "title": "生产环境继续沿用教学 `String` 与 `Data.Map.Lazy`",
+        "detail": "`[Char]` 链表开销极大，Lazy Map 在值槽位易堆积 Thunk；真实项目一律优先 `Data.Text`、`ByteString` 与 `Data.Map.Strict`。"
+      },
+      {
+        "title": "导出 Smart Constructor 模块时暴露裸构造子或字段选择器",
+        "detail": "写 `module M (Html(..))` 或导出 record field 选择器会让外部绕过转义/校验不变量，务必只导出类型名与普通函数。"
+      },
+      {
+        "title": "在 `IO` 外层堆叠多层 `StateT` / `WriterT`",
+        "detail": "不仅增加性能开销，而且底层 `IO` 抛异常时会直接丢失状态与日志；优先采用扁平的 `ReaderT Env IO` 架构。"
+      },
+      {
+        "title": "不经 Profiling 盲目优化性能",
+        "detail": "先用 `+RTS -s` 与 `+RTS -p -hy` 定位真正的 Thunk 热点，再用 `foldl'` / `StrictData` / `BangPatterns` 精准治理。"
+      }
+    ],
+    "takeaways": [
+      "会用 Cabal 拆分 `library` 纯核心与 `executable` 薄外壳，并开启 `-Wall -Wpartial-fields`",
+      "清楚 `Text`、`ByteString` 与 `Data.Map.Strict` 在生产工程中的选型边界",
+      "能够用 ADT + 隐藏构造子的 `newtype` 在编译期守住业务与安全不变量",
+      "掌握 `Either DomainError` + `ReaderT Env IO` 架构，并会用 QuickCheck 与 GHC Profiling 守护质量与性能"
+    ],
+    "nextChapterPreview": "恭喜走完从第 00 章工具链起手式到第 15 章现代工程落地的完整 16 章学习阶梯！接下来你可以自由前往「实战模式」研读 12 篇工业级架构对比，或在「概念卡片」的「第五阶段 · 现代工程与进阶专题」中攻克 Comonad、Profunctor、Van Laarhoven Lens、STM 与 Recursion Schemes。",
+    "quizzes": [
+      {
+        "id": "ch15-q1",
+        "question": "在 Cabal 工程中，为什么强烈建议将核心业务代码放进 `library` 而只在 `executable` 中保留极薄的 `Main.hs`？",
+        "options": [
+          "因为 Cabal 禁止在 executable 中定义超过 2 个函数",
+          "因为 test-suite 只能导入 library 模块，拆分后既便于纯函数单测与复用，又清晰隔离了 IO 边界",
+          "因为 library 中的代码不会进行类型检查，编译更快",
+          "因为 executable 不能使用 Data.Text"
+        ],
+        "correctIndex": 1,
+        "hint": "思考单元测试套件如何导入你的纯逻辑函数，以及如何避免 IO 污染业务核心。",
+        "explanation": "把核心业务放入 `library` 后，`test-suite` 与 `cabal repl` 都能直接导入并测试纯逻辑，而 `executable` 只做参数解析与 IO 编排，这是现代 Haskell 工程的标准组织方式。"
+      },
+      {
+        "id": "ch15-q2",
+        "question": "为了在编译期彻底杜绝外部代码绕过 `escapeHtml` 构造出未转义的 `Html`，模块 `DocGen.Html` 应该如何导出？",
+        "options": [
+          "module DocGen.Html (Html(..), p_, renderHtml) where",
+          "module DocGen.Html (Html, p_, renderHtml) where -- 隐藏构造子且不导出 record field 选择器",
+          "type Html = String -- 使用类型别名最安全",
+          "直接在注释里提醒调用者不要传 <script>"
+        ],
+        "correctIndex": 1,
+        "hint": "回忆 `(..)` 和导出 record field 选择器会给外部带来什么权限。",
+        "explanation": "只导出类型名 `Html` 而不导出构造子 `Html`（也避免导出 record field 选择器），调用者就只能通过内置转义的 `p_` / `h1_` 构造 `Html`，从类型系统根源消除未转义漏洞。"
+      },
+      {
+        "id": "ch15-q3",
+        "question": "为什么工业界后端服务更推荐扁平的 `ReaderT Env IO`，而不是把 `WriterT [Log]` 或 `StateT S` 叠在 `IO` 外层？",
+        "options": [
+          "因为 IO 不能和 Monad Transformer 一起使用",
+          "因为底层 IO 抛出异常时，外层 StateT / WriterT 的状态变更与缓冲日志会全部丢失，而 ReaderT Env IO 可搭配日志回调与 STM TVar 保证异常安全",
+          "因为 ReaderT 不需要任何类型签名",
+          "因为 GHC2024 已经删除了 StateT 和 WriterT"
+        ],
+        "correctIndex": 1,
+        "hint": "思考 `IO` 抛出运行时异常（如网络超时）时，`runWriterT` 是否还有机会把 `(a, w)` 正常返回。",
+        "explanation": "当底层 `IO` 异常中断控制流时，外层 `WriterT` / `StateT` 根本来不及返回二元组 `(a, w)` 或 `(a, s)`，导致日志和状态瞬间蒸发；采用 `ReaderT Env IO` 将日志器与 `TVar` 装入只读 `Env` 既异常安全又少一层装箱开销。"
+      }
+    ],
+    "exercises": [
+      {
+        "prompt": "为本章的迷你 Markdown AST 增加一个无序列表项构造子 `ListItem String`，并实现安全 HTML 构造子 `li_ :: String -> Html` 与 `convert` 分支，渲染 `[\"- Pure\", \"- Lazy <O(1)>\"]`。",
+        "hint": "匹配前缀 `\"- \"` 构造 `ListItem rest`，在 `li_` 中调用 `escapeHtml` 包装 `<li>...</li>`。",
+        "solution": "data Structure = Heading Int String | Paragraph String | ListItem String deriving (Eq, Show)\nnewtype Html = Html String deriving (Eq, Show)\ninstance Semigroup Html where Html a <> Html b = Html (a <> b)\ninstance Monoid Html where mempty = Html \"\"\nrenderHtml (Html s) = s\nescapeHtml = concatMap (\\c -> case c of { '<' -> \"&lt;\"; '>' -> \"&gt;\"; _ -> [c] })\nli_ s = Html (\"<li>\" ++ escapeHtml s ++ \"</li>\")\nparseLine ('-':' ':rest) = ListItem rest\nparseLine line           = Paragraph line\nconvert (ListItem s) = li_ s\nconvert (Paragraph s) = Html (\"<p>\" ++ escapeHtml s ++ \"</p>\")\nconvert (Heading _ s) = Html (\"<h1>\" ++ escapeHtml s ++ \"</h1>\")\n\n-- >>> renderHtml (foldMap (convert . parseLine) [\"- Pure\", \"- Lazy <O(1)>\"])",
+        "expectedOutput": "\"<li>Pure</li><li>Lazy &lt;O(1)&gt;</li>\""
+      },
+      {
+        "prompt": "使用 `Data.Map.Strict` 与 `foldl'` 编写一个纯函数 `countByFirstChar :: [String] -> M.Map Char Int`，统计非空字符串列表中每个首字母出现的次数，并测试 `[\"haskell\", \"html\", \"cabal\", \"\", \"hls\"]`。",
+        "hint": "对空字符串忽略，对 `(c:_)` 用 `M.insertWith (+) c 1 acc` 更新严格 Map。",
+        "solution": "import Data.List (foldl')\nimport qualified Data.Map.Strict as M\n\ncountByFirstChar :: [String] -> M.Map Char Int\ncountByFirstChar = foldl' step M.empty\n  where\n    step acc []    = acc\n    step acc (c:_) = M.insertWith (+) c 1 acc\n\n-- >>> M.toList (countByFirstChar [\"haskell\", \"html\", \"cabal\", \"\", \"hls\"])",
+        "expectedOutput": "[('c',1),('h',3)]"
+      },
+      {
+        "prompt": "写一条 QuickCheck 风格的不变量函数 `prop_escapeIdempotentCheck :: String -> Bool`，验证：`escapeHtml` 对不含 `<`、`>`、`&`、`\"` 的纯字母数字串保持完全不变（恒等性）。",
+        "hint": "若 `all (`notElem` \"<>&\\\"\") s`，则 `escapeHtml s == s`；用含与不含特殊字符的样例验证。",
+        "solution": "prop_escapePreservesSafe :: String -> Bool\nprop_escapePreservesSafe s\n  | all (`notElem` \"<>&\\\"\") s = escapeHtml s == s\n  | otherwise                 = True\n\n-- >>> all prop_escapePreservesSafe [\"Haskell9\", \"doc-gen_2026\", \"<a>\"]",
+        "expectedOutput": "True"
       }
     ]
   }

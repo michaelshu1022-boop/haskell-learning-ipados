@@ -1,5 +1,79 @@
 [
   {
+    "chapterId": 0,
+    "ghcExtensions": [
+      {
+        "name": "NumericUnderscores",
+        "pragma": "{-# LANGUAGE NumericUnderscores #-}",
+        "since": "GHC 8.6.1",
+        "status": "GHC2021 / GHC2024 默认启用",
+        "summary": "允许在数字字面量中插入下划线提升可读性（如 1_000_000），零运行时开销。",
+        "example": "timeoutMs :: Int\ntimeoutMs = 30_000"
+      }
+    ],
+    "deepInsights": [
+      {
+        "title": "把 GHC 编译器当结对编程搭档（Type-Driven Development）",
+        "tag": "工作流心法",
+        "source": "Effective Haskell & HPFFP",
+        "body": "在 Haskell 中，先写下清晰的函数类型签名，再用下划线 `_` 占坑让 GHC 通过 Typed Holes 与 Valid hole fits 提示缺失部件，能把原本靠运行试错的调试时间前移到毫秒级编译期。",
+        "code": "-- 先写类型签名，再用 _ 向 GHC 提问：\nkeepEvens :: [Int] -> [Int]\nkeepEvens xs = filter _ xs\n-- Found hole: _ :: Int -> Bool (Valid hole fits: even, odd)"
+      },
+      {
+        "title": "看懂 GHC 报错的三行法则",
+        "tag": "排错指南",
+        "source": "Effective Haskell Ch 01",
+        "body": "面对一屏 GHC 报错不要慌：第一行看错误类别（Couldn't match / No instance / Ambiguous / Parse error），第二三行对比 Expected type 与 Actual type，90% 的新手问题都能在 10 秒内定位。",
+        "code": "-- 常见误区对照：\n-- \"a\" + \"b\"       => No instance for (Num [Char]) -> 改用 ++\n-- read \"42\"       => Ambiguous type variable      -> 改用 (read \"42\" :: Int)\n-- max 5 -3        => 缺少括号被当成减法            -> 改用 max 5 (-3)"
+      }
+    ],
+    "relatedReductionIds": [],
+    "relatedTypeclassIds": [],
+    "advancedReductionIds": [
+      "lazy-sharing"
+    ],
+    "advancedTypeclassIds": [
+      "Eq",
+      "Ord"
+    ],
+    "recommendedHoleIds": [],
+    "mentalModel": {
+      "title": "先建反馈闭环，让类型检查器替你做 80% 的排错工作",
+      "analogy": "GHCi 是你的交互显微镜（:t 查类型、:i 查优先级与实例、:r 秒级重载），Typed Holes (_) 是随时可问的智能填空槽，而 GHC 报错则是严谨但极有耐心的结对搭档。",
+      "coreFormula": ":t expr  (查类型)   ·   :i (op)  (查优先级/实例)   ·   _  (空洞反推)",
+      "whyItMatters": "跨过“怕看 GHC 报错”和“不知如何用 GHCi 查签名”这两道心理门槛，后续 15 章的纯函数、ADT 与 Monad 学习效率将成倍提升。"
+    },
+    "keyLaws": [
+      {
+        "name": "词法大小写黄金律",
+        "formula": "函数 / 变量 → 小写开头 (myFunc, x)   ·   类型 / 构造子 → 大写开头 (Int, Just)",
+        "meaning": "Haskell 在语法层面严格区分值空间与类型/构造子空间，违反大小写规则会直接触发 Parse error 或 Not in scope。"
+      },
+      {
+        "name": "运算符查询加括号法则",
+        "formula": ":t (+)  合法   vs   :t +  语法错误",
+        "meaning": "将中缀运算符作为普通值传递给 :t、:i 或高阶函数时，必须用圆括号包裹。"
+      },
+      {
+        "name": "缩进排版律 (Layout Rule)",
+        "formula": "同一 do / let / where 块左对齐，全程空格缩进（杜绝 Tab）",
+        "meaning": "对齐列号决定了表达式块的归属范围，保持统一 2 空格缩进可杜绝绝大多数 Parse error。"
+      }
+    ],
+    "engineeringBridge": [
+      {
+        "ecosystem": "Rust",
+        "concept": "rustup + cargo + rust-analyzer",
+        "comparison": "GHCup 精准对标 rustup，Cabal 对标 cargo，HLS 对标 rust-analyzer；GHC 的 Typed Holes 与 Rust 的 todo!() / 编译器类型提示一脉相承。"
+      },
+      {
+        "ecosystem": "Swift / TypeScript",
+        "concept": "编译器驱动重构与类型推断",
+        "comparison": "像在 Swift / TypeScript 中依赖编译器红线逐步重构一样，在 Haskell 中改完数据结构后跟着 GHC 报错清单逐个修复即可保证全局一致。"
+      }
+    ]
+  },
+  {
     "chapterId": 1,
     "ghcExtensions": [
       {
@@ -1281,5 +1355,99 @@
     "advancedReductionIds": [],
     "advancedTypeclassIds": [],
     "recommendedHoleIds": []
+  },
+  {
+    "chapterId": 15,
+    "ghcExtensions": [
+      {
+        "name": "OverloadedStrings",
+        "pragma": "{-# LANGUAGE OverloadedStrings #-}",
+        "since": "GHC 6.8.1",
+        "status": "按需启用",
+        "summary": "让双引号字符串字面量通过 IsString 类型类多态化，直接书写 Data.Text 与 ByteString 字面量而无需满屏 T.pack。",
+        "example": "{-# LANGUAGE OverloadedStrings #-}\nimport Data.Text (Text)\ngreeting :: Text\ngreeting = \"Hello, Production Haskell!\""
+      },
+      {
+        "name": "StrictData",
+        "pragma": "{-# LANGUAGE StrictData #-}",
+        "since": "GHC 8.0.1",
+        "status": "按需启用",
+        "summary": "让模块内所有自定义数据类型的字段默认具备严格标注 (!)，在领域模型与状态统计记录中从源头消灭隐蔽 Thunk 堆积。",
+        "example": "{-# LANGUAGE StrictData #-}\ndata DocStats = DocStats { dsLines :: Int, dsChars :: Int }"
+      },
+      {
+        "name": "DerivingVia",
+        "pragma": "{-# LANGUAGE DerivingVia #-}",
+        "since": "GHC 8.6.1",
+        "status": "按需启用（隐含 DerivingStrategies）",
+        "summary": "在工程 newtype 与应用栈中精准复用已有实例（如借助 Monoid/ReaderT 派生语义），减少样板代码且清晰可审计。",
+        "example": "newtype Html = Html Text\n  deriving (Eq, Show, Semigroup, Monoid) via Text"
+      }
+    ],
+    "deepInsights": [
+      {
+        "title": "为什么工业界偏爱扁平的 ReaderT Env IO（Three-Layer Cake）",
+        "tag": "生产架构",
+        "source": "Production Haskell & Haskell in Depth",
+        "body": "在 IO 之上层层堆叠 StateT / WriterT / ExceptT 不仅造成多层装箱性能损耗，更致命的是当底层 IO 抛出异步异常时，外层 StateT/WriterT 持有的状态与日志会全部丢失。将配置、日志器与 STM TVar 统一收进不可变 AppEnv 走 ReaderT Env IO，同时在纯领域层用 Either DomainError 表达业务错误，是经过大规模生产验证的最佳平衡。",
+        "code": "data AppEnv = AppEnv { envLog :: Text -> IO (), envStats :: TVar DocStats }\nnewtype App a = App { unApp :: ReaderT AppEnv IO a }"
+      },
+      {
+        "title": "Parse, Don't Validate：用模块导出边界焊死安全不变量",
+        "tag": "类型安全设计",
+        "source": "Learn Haskell by Building a Blog Generator",
+        "body": "与其在业务代码各处重复调用 validate 或 escape，不如把原始字符串在系统边界一次性解析/构造为隐藏构造子的 newtype（如 Html、Email），且切忌导出 record field 选择器——这样后续任何函数只需接收 Html 类型即可在编译期确信它已安全转义。",
+        "code": "module DocGen.Html (Html, h1_, p_, renderHtml) where\nnewtype Html = Html Text  -- 构造子不导出，外部无法绕过 escapeHtml"
+      }
+    ],
+    "relatedReductionIds": [
+      "fold-comparison",
+      "reader-env-injection",
+      "applicative-validation"
+    ],
+    "relatedTypeclassIds": [
+      "Semigroup",
+      "Monoid",
+      "MonadReader",
+      "MonadIO"
+    ],
+    "advancedReductionIds": [],
+    "advancedTypeclassIds": [],
+    "recommendedHoleIds": [],
+    "mentalModel": {
+      "title": "薄 IO 外壳 + 纯核心库 + 类型级不变量 = 可维护的现代 Haskell 工程",
+      "analogy": "把应用想成一座三层蛋糕：最底层是 100% 纯函数领域库（ADT + Either + Text），中间层用 ReaderT Env IO 注入配置与日志，最顶层 Main.hs 只是一层极薄的 CLI 与文件 IO 胶水。",
+      "coreFormula": "Cabal Library (Pure ADT + Text + Either)  +  ReaderT Env IO  +  QuickCheck & +RTS -hy",
+      "whyItMatters": "真正把前 14 章的函数式思想转化为可编译、可测试、无内存泄漏、敢上线的生产级软件。"
+    },
+    "keyLaws": [
+      {
+        "name": "纯核心与薄外壳分离律",
+        "formula": "library (Pure Domain)  ←──  executable Main.hs (Thin IO Shell)",
+        "meaning": "确保 test-suite 可以直接导入并毫秒级验证全部核心逻辑，无需 mock 整个操作系统。"
+      },
+      {
+        "name": "Smart Constructor 封装不变量",
+        "formula": "module M (T, mkT, unT) where   -- 隐藏值构造子与 record field 选择器",
+        "meaning": "让非法或未转义状态在类型系统中不可表示，将运行时防御前移到编译期。"
+      },
+      {
+        "name": "空间泄漏治理四件套",
+        "formula": "foldl'  ·  modify'  ·  Data.Map.Strict  ·  StrictData / +RTS -hy",
+        "meaning": "用测量驱动性能调优，以严格累加器和严格容器消除隐蔽 Thunk 堆积。"
+      }
+    ],
+    "engineeringBridge": [
+      {
+        "ecosystem": "Rust",
+        "concept": "lib.rs + main.rs、newtype 封装与 cargo test",
+        "comparison": "Cabal 的 library/executable 拆分与 Rust 的 lib.rs/main.rs 如出一辙；Data.Text 的 UTF-8 数组则直接对标 Rust 的 String/&str。"
+      },
+      {
+        "ecosystem": "Swift / TypeScript 后端",
+        "concept": "依赖注入容器与领域错误建模",
+        "comparison": "ReaderT Env IO 对应依赖注入容器（无全局单例污染），Either DocError 对应 Swift Result / TypeScript 判别联合错误类型。"
+      }
+    ]
   }
 ]
