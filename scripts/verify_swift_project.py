@@ -514,13 +514,13 @@ def audit_resources(repo_root: Path, referenced_lotties: Set[str], report: Audit
         except Exception as exc:
             report.error(f"Invalid JSON in {jf.relative_to(repo_root)}: {exc}")
 
-    # Validate V2 enriched dataset counts
+    # Validate V2 enriched dataset counts (16 chapters: Ch 00 Onboarding + LYAH 01-14 + Ch 15 Modern Engineering)
     expected_list_counts = {
-        "chapters.json": 14,
-        "chapter_knowledge.json": 14,
+        "chapters.json": 16,
+        "chapter_knowledge.json": 16,
         "reduction_scenarios.json": 12,
         "fp_patterns.json": 12,
-        "flashcards.json": 56,
+        "flashcards.json": 63,
         "hackage_signatures.json": 45,
         "animations_manifest.json": 11,
     }
@@ -632,9 +632,14 @@ def audit_resources(repo_root: Path, referenced_lotties: Set[str], report: Audit
                 if hid not in hole_ids:
                     report.error(f"chapter_knowledge.json Ch {cid}: dangling recommendedHoleId '{hid}'")
 
+    hsig_data = parsed_datasets.get("hackage_signatures.json")
+    hsig_ids = {s["id"] for s in hsig_data if isinstance(s, dict) and "id" in s} if isinstance(hsig_data, list) else set()
     if isinstance(ch_data, list):
         for ch in ch_data:
             cid = ch.get("id")
+            for ref in ch.get("hackageRefs", []):
+                if hsig_ids and ref not in hsig_ids:
+                    report.error(f"chapters.json Ch {cid}: dangling hackageRef '{ref}'")
             for idx, ex in enumerate(ch.get("exercises", []), start=1):
                 if not ex.get("isConceptual") and not (ex.get("expectedOutput") or "").strip():
                     report.error(f"chapters.json Ch {cid} Exercise {idx}: missing expectedOutput")

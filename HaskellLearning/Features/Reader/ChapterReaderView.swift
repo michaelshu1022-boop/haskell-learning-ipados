@@ -126,8 +126,8 @@ public struct ChapterReaderView: View {
                     Text("未找到第 \(effectiveChapterId) 章内容")
                         .font(EditorialFonts.sectionHeading)
                         .foregroundStyle(palette.ink)
-                    Button("返回第 01 章") {
-                        navigateToChapter(1)
+                    Button("返回第 00 章") {
+                        navigateToChapter(AppStateStore.minChapterId)
                     }
                     .buttonStyle(EditorialPrimaryButtonStyle(compact: true))
                 }
@@ -210,6 +210,11 @@ public struct ChapterReaderView: View {
                     // 8. Per-Chapter Study Notes & Apple Pencil Scratchpad
                     proseContainer {
                         notesAndScratchpadSection(chapter)
+                    }
+
+                    // 8.5 Per-Chapter Learning Loop Summary Card
+                    proseContainer {
+                        chapterStudyLoopCard(chapter: chapter, knowledge: activeKnowledge)
                     }
 
                     // 9. Next Chapter Preview
@@ -2063,6 +2068,104 @@ public struct ChapterReaderView: View {
         }
     }
 
+    // MARK: - 8.5 Per-Chapter Learning Loop Summary Card
+
+    private func chapterStudyLoopCard(chapter: Chapter, knowledge: ChapterKnowledge?) -> some View {
+        let answeredQuizzes = chapter.quizzes.filter { q in
+            store.quizAnswers[q.id] == q.correctIndex
+        }.count
+        let chapterCards = repository.flashcards(forChapter: chapter.id)
+        let masteredChapterCards = chapterCards.filter { (store.flashcardMastery[$0.id] ?? 0) == 3 }.count
+        let stageForCards: Int = {
+            switch chapter.id {
+            case 0: return 0
+            case 1...2: return 1
+            case 3...7: return 2
+            case 8...11: return 3
+            case 12...14: return 4
+            default: return 5
+            }
+        }()
+        let reductionIds = knowledge?.relatedReductionIds ?? []
+        let holeIds = knowledge?.recommendedHoleIds ?? []
+        let solvedChapterHoles = holeIds.filter { store.solvedHoleIds.contains($0) }.count
+
+        return VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 8) {
+                EditorialBadge("STUDY LOOP · 本章学习闭环", tone: .accent, systemImage: "arrow.triangle.2.circlepath")
+                Spacer(minLength: 4)
+                if store.completedChapterIds.contains(chapter.id) {
+                    EditorialBadge("已精读", tone: .verified, systemImage: "checkmark.seal.fill")
+                }
+            }
+
+            Text("按「精读 → 随堂测验 → 归约/空洞 → 刷卡巩固」节奏收尾本章，再进入下一章。")
+                .font(EditorialFonts.captionProse)
+                .foregroundStyle(palette.secondaryInk)
+                .lineSpacing(4)
+
+            EditorialWrapLayout(horizontalSpacing: 8, verticalSpacing: 8) {
+                if !chapter.quizzes.isEmpty {
+                    EditorialBadge(
+                        "测验答对 \(answeredQuizzes)/\(chapter.quizzes.count)",
+                        tone: answeredQuizzes == chapter.quizzes.count ? .verified : .neutral,
+                        systemImage: "checkmark.circle"
+                    )
+                }
+
+                if !chapterCards.isEmpty {
+                    Button {
+                        store.jumpToFlashcards(stage: stageForCards)
+                    } label: {
+                        Label(
+                            "刷本章阶段记忆卡（\(masteredChapterCards)/\(chapterCards.count)）",
+                            systemImage: "rectangle.on.rectangle.angled"
+                        )
+                    }
+                    .buttonStyle(EditorialOutlineButtonStyle(
+                        compact: true,
+                        tint: masteredChapterCards == chapterCards.count ? palette.verified : palette.accent
+                    ))
+                }
+
+                if let firstReduction = reductionIds.first {
+                    let redTitle = repository.reductionScenario(id: firstReduction)?.shortTitle ?? firstReduction
+                    Button {
+                        store.jumpToReduction(firstReduction)
+                    } label: {
+                        Label("推演：\(redTitle)", systemImage: "arrow.triangle.branch")
+                    }
+                    .buttonStyle(EditorialOutlineButtonStyle(compact: true, tint: palette.accent))
+                }
+
+                if let firstHole = holeIds.first {
+                    Button {
+                        store.jumpToTypedHole(firstHole)
+                    } label: {
+                        Label(
+                            "Typed Holes（\(solvedChapterHoles)/\(holeIds.count)）",
+                            systemImage: "puzzlepiece.extension"
+                        )
+                    }
+                    .buttonStyle(EditorialOutlineButtonStyle(
+                        compact: true,
+                        tint: solvedChapterHoles == holeIds.count ? palette.verified : palette.accent
+                    ))
+                }
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            RoundedRectangle(cornerRadius: EditorialMetrics.plateCornerRadius, style: .continuous)
+                .fill(palette.folio)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: EditorialMetrics.plateCornerRadius, style: .continuous)
+                .strokeBorder(palette.hairline, lineWidth: palette.isHighContrast ? 1.5 : 1)
+        )
+    }
+
     // MARK: - 9. Next Chapter Preview
 
     private func nextChapterPreviewCard(chapter: Chapter, previewText: String) -> some View {
@@ -2217,7 +2320,7 @@ public struct ChapterReaderView: View {
     // MARK: - Helpers
 
     private func navigateToChapter(_ targetId: Int) {
-        let clamped = min(max(targetId, 1), 14)
+        let clamped = min(max(targetId, AppStateStore.minChapterId), AppStateStore.maxChapterId)
         internalSectionTarget = nil
         scrollTargetSectionId = nil
         if chapterIdOverride != nil {
