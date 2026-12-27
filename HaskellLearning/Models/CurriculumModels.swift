@@ -199,6 +199,7 @@ public struct ChapterExercise: Codable, Hashable, Sendable, Identifiable {
     public let solution: String
     public let ghciCode: String?
     public let expectedOutput: String?
+    public let isConceptual: Bool?
 
     public var id: String { prompt }
 
@@ -207,13 +208,15 @@ public struct ChapterExercise: Codable, Hashable, Sendable, Identifiable {
         hint: String,
         solution: String,
         ghciCode: String? = nil,
-        expectedOutput: String? = nil
+        expectedOutput: String? = nil,
+        isConceptual: Bool? = nil
     ) {
         self.prompt = prompt
         self.hint = hint
         self.solution = solution
         self.ghciCode = ghciCode
         self.expectedOutput = expectedOutput
+        self.isConceptual = isConceptual
     }
 }
 
